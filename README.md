@@ -205,7 +205,7 @@ sudo bash /root/ai-virtual-office-baru/deploy/pindah-nama.sh
 
 `pindah-nama.sh` memindahkan instalasi lama (`/opt/studio-shorts`, kalau ada) ke `/opt/ai-virtual-office`, menyambungkannya ke repo, lalu memasang layanan `ai-virtual-office`. `.env`, `data/`, `rahasia/`, dan `out/` tidak tersentuh.
 
-Setelah itu, setiap ada perubahan di repo cukup jalankan `sudo office-update`. Perintah ini menarik kode, merapikan izin file (satpam tetap milik root), memasang dependensi kalau berubah, lalu menjalankan ulang layanan. Jangan mengedit kode langsung di server. Kalau terlanjur, perubahan itu disimpan di `git stash` supaya tidak hilang.
+Setelah itu, setiap ada perubahan di repo cukup jalankan `sudo office-update`. Untuk melihat versi yang sedang jalan: `git -C /opt/ai-virtual-office log --oneline -5`. Perintah ini menarik kode, merapikan izin file (satpam tetap milik root), memasang dependensi kalau berubah, lalu menjalankan ulang layanan. Jangan mengedit kode langsung di server. Kalau terlanjur, perubahan itu disimpan di `git stash` supaya tidak hilang.
 
 **VS Code Remote-SSH:** pasang ekstensi *Remote - SSH*, tekan F1 → *Remote-SSH: Connect to Host* → `bytex-id@IP-VPS`, lalu buka folder `/opt/ai-virtual-office`. Dari sana kamu bisa membaca kode dan log, dan membuka terminal server.
 
