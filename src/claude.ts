@@ -1,0 +1,93 @@
+import Anthropic from '@anthropic-ai/sdk'
+import { spawn } from 'node:child_process'
+import { mkdtempSync } from 'node:fs'
+import { tmpdir } from 'node:os'
+import { join } from 'node:path'
+import { z } from 'zod'
+
+// Dua cara memanggil Claude, dipilih lewat CLAUDE_MODE di .env:
+//   cli = `claude -p` memakai login Claude Pro/Max di laptop (tanpa API key)
+//   api = Anthropic API dengan ANTHROPIC_API_KEY (untuk VPS yang jalan 24 jam)
+const MODE = process.env.CLAUDE_MODE || 'cli'
+const MODEL = process.env.CLAUDE_MODEL || 'claude-opus-5-5'
+
+type Tanya<T extends z.ZodType> = {
+  sistem: string
+  pesan: string
+  skema: T
+  webSearch?: boolean
+}
+
+/** Minta jawaban JSON yang sesuai skema zod. Gagal validasi = lempar error, orchestrator akan mencoba ulang. */
+export async function tanyaClaude<T extends z.ZodType>(t: Tanya<T>): Promise<z.infer<T>> {
+  const skemaJson = z.toJSONSchema(t.skema) as Record<string, unknown>
+  delete skemaJson.$schema
+  const mentah = MODE === 'api' ? await lewatApi(t, skemaJson) : await lewatCli(t, skemaJson)
+  return t.skema.parse(mentah)
+}
+
+let klien: Anthropic | undefined
+
+async function lewatApi(t: Tanya<z.ZodType>, skema: Record<string, unknown>) {
+  klien ??= new Anthropic()
+  // Web search dan output terstruktur dipisah: riset menulis teks bebas berisi JSON,
+  // tahap lain memakai output_config.format yang dijamin valid.
+  skema = bersihkan(skema) as Record<string, unknown>
+  const stream = klien.messages.stream({
+    model: MODEL,
+    max_tokens: 32000,
+    thinking: { type: 'adaptive' },
+    output_config: t.webSearch ? { effort: 'medium' } : { effort: 'medium', format: { type: 'json_schema', schema: skema } },
+    tools: t.webSearch ? [{ type: 'web_search_20260209', name: 'web_search', max_uses: 10 }] : undefined,
+    system: t.webSearch ? `${t.sistem}\n\nBalas akhir HANYA dengan satu objek JSON sesuai skema ini:\n${JSON.stringify(skema)}` : t.sistem,
+    messages: [{ role: 'user', content: t.pesan }],
+  })
+  const res = await stream.finalMessage()
+  if (res.stop_reason === 'refusal') throw new Error('Claude menolak permintaan ini')
+  const teks = res.content.flatMap((b) => (b.type === 'text' ? [b.text] : [])).join('')
+  return ambilJson(teks)
+}
+
+async function lewatCli(t: Tanya<z.ZodType>, skema: Record<string, unknown>) {
+  // Jalan di folder kosong supaya Claude Code tidak membaca file proyek ini.
+  const folder = mkdtempSync(join(tmpdir(), 'studio-'))
+  const args = ['-p', '--output-format', 'json', '--json-schema', JSON.stringify(skema), '--append-system-prompt', t.sistem]
+  if (process.env.CLAUDE_CLI_MODEL) args.push('--model', process.env.CLAUDE_CLI_MODEL)
+  if (t.webSearch) args.push('--allowedTools', 'WebSearch', 'WebFetch')
+
+  const keluaran = await new Promise<string>((selesai, gagal) => {
+    // Prompt lewat stdin, bukan argumen: aman dari masalah tanda kutip di Windows.
+    const p = spawn(process.env.CLAUDE_BIN || 'claude', args, { cwd: folder, shell: false })
+    let out = ''
+    let err = ''
+    p.stdout.on('data', (d) => (out += d))
+    p.stderr.on('data', (d) => (err += d))
+    p.on('error', gagal)
+    p.on('close', (kode) => (kode === 0 ? selesai(out) : gagal(new Error(`claude keluar dengan kode ${kode}: ${err.slice(0, 500)}`))))
+    p.stdin.end(t.pesan)
+  })
+  const hasil = JSON.parse(keluaran)
+  if (hasil.is_error) throw new Error(`claude -p gagal: ${String(hasil.result).slice(0, 500)}`)
+  return hasil.structured_output ?? ambilJson(hasil.result)
+}
+
+/** Output terstruktur API tidak menerima batas panjang; zod tetap memeriksanya setelah jawaban datang. */
+function bersihkan(s: unknown): unknown {
+  if (Array.isArray(s)) return s.map(bersihkan)
+  if (!s || typeof s !== 'object') return s
+  const hasil: Record<string, unknown> = {}
+  for (const [k, v] of Object.entries(s)) {
+    if (['maxItems', 'maxLength', 'minLength'].includes(k)) continue
+    if (k === 'minItems' && typeof v === 'number' && v > 1) continue
+    hasil[k] = bersihkan(v)
+  }
+  return hasil
+}
+
+/** Ambil objek JSON pertama dari teks (kadang dibungkus ```json). */
+function ambilJson(teks: string) {
+  const awal = teks.indexOf('{')
+  const akhir = teks.lastIndexOf('}')
+  if (awal < 0 || akhir < awal) throw new Error(`Jawaban tidak berisi JSON: ${teks.slice(0, 200)}`)
+  return JSON.parse(teks.slice(awal, akhir + 1))
+}

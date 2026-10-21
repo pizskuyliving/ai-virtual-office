@@ -1,0 +1,149 @@
+<!doctype html>
+<html lang="id">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>AI Virtual Office</title>
+<style>
+  :root { --bg:#0f1115; --kartu:#171a21; --garis:#262a33; --teks:#e8eaee; --redup:#8b93a1; --hijau:#3ddc84; --oranye:#f5a524; --biru:#4c8dff; --merah:#ff5d5d; }
+  * { box-sizing: border-box; }
+  body { margin:0; background:var(--bg); color:var(--teks); font:14px/1.45 system-ui, sans-serif; }
+  main { max-width:1200px; margin:0 auto; padding:24px 16px 60px; }
+  h1 { font-size:20px; margin:0 0 4px; }
+  .sub { color:var(--redup); margin-bottom:20px; }
+  form.ide { display:flex; gap:8px; flex-wrap:wrap; margin-bottom:20px; }
+  input, button { font:inherit; border-radius:8px; border:1px solid var(--garis); background:#1d212a; color:var(--teks); padding:9px 12px; }
+  input[name=topik] { flex:1 1 320px; }
+  button { cursor:pointer; background:#2a3242; }
+  button.utama { background:var(--biru); border-color:var(--biru); color:#fff; }
+  button.bahaya { background:transparent; border-color:var(--merah); color:var(--merah); }
+  .agen { display:flex; gap:8px; flex-wrap:wrap; margin-bottom:24px; }
+  .agen span { background:var(--kartu); border:1px solid var(--garis); border-radius:999px; padding:5px 12px; font-size:12px; }
+  .agen b { margin-right:4px; }
+  .agen .bekerja { border-color:var(--hijau); color:var(--hijau); }
+  .grid { display:grid; grid-template-columns:repeat(auto-fill, minmax(340px, 1fr)); gap:14px; }
+  .kartu { display:flex; gap:14px; background:var(--kartu); border:1px solid var(--garis); border-radius:12px; padding:14px; }
+  .thumb { flex:0 0 92px; height:164px; border-radius:8px; background:#0b0d10 center/cover; display:grid; place-items:center; color:var(--redup); }
+  .isi { min-width:0; flex:1; }
+  .label { display:inline-block; font-size:12px; padding:2px 9px; border-radius:999px; border:1px solid; margin-right:6px; }
+  .tayang { color:var(--hijau); } .terjadwal { color:var(--biru); } .produksi { color:var(--redup); } .bos { color:var(--oranye); } .gagal { color:var(--merah); }
+  .views { font-size:12px; color:var(--redup); }
+  .judul { font-weight:600; margin:8px 0 2px; }
+  .topik { color:var(--redup); font-size:12px; margin-bottom:8px; }
+  .tahap { display:flex; flex-wrap:wrap; gap:4px 10px; font:12px ui-monospace, monospace; }
+  .tahap i { display:inline-block; width:7px; height:7px; border-radius:50%; margin-right:4px; background:#3a3f4a; }
+  .tahap .s i { background:var(--hijau); } .tahap .k i { background:var(--oranye); } .tahap .s, .tahap .k { color:var(--teks); } .tahap span { color:#5d6472; }
+  .aksi { margin-top:10px; display:flex; gap:6px; flex-wrap:wrap; align-items:center; }
+  .aksi input { padding:6px 8px; font-size:12px; }
+  .catatan { font-size:12px; color:var(--oranye); margin-top:6px; word-break:break-word; }
+  details { margin-top:28px; color:var(--redup); }
+  pre { white-space:pre-wrap; font-size:12px; }
+  a { color:var(--biru); }
+</style>
+</head>
+<body>
+<main>
+  <h1>AI Virtual Office</h1>
+  <div class="sub">Ide masuk → agen bekerja → kamu setujui → tayang di YouTube</div>
+
+  <form class="ide" id="formIde">
+    <input name="topik" placeholder="Topik video, mis. Post-it lahir dari lem yang gagal" required>
+    <input name="seri" placeholder="Seri (opsional)">
+    <button class="utama">Tambah ide</button>
+  </form>
+
+  <div class="agen" id="agen"></div>
+  <div class="grid" id="grid"></div>
+
+  <details><summary>Log aktivitas</summary><pre id="log"></pre></details>
+</main>
+<script>
+const TAHAP = ['riset', 'naskah', 'suara', 'ilustrasi', 'animasi', 'qc', 'paket', 'bos', 'youtube', 'sosmed']
+const NAMA = { riset:'Riset', naskah:'Naskah', suara:'Suara', ilustrasi:'Gambar', animasi:'Animasi', qc:'QC', paket:'Paket', bos:'✅ Bos', youtube:'YouTube', sosmed:'Sosmed' }
+const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&':'&amp;', '<':'&lt;', '>':'&gt;', '"':'&quot;', "'":'&#39;' }[c]))
+
+async function api(url, body) {
+  const r = await fetch(url, body ? { method:'POST', headers:{ 'Content-Type':'application/json' }, body:JSON.stringify(body) } : undefined)
+  if (!r.ok) alert((await r.json().catch(() => ({}))).error ?? r.statusText)
+  return r.json()
+}
+
+function label(v) {
+  if (v.status === 'gagal') return '<span class="label gagal">Gagal</span>'
+  if (v.tahap === 'tayang') {
+    const nanti = v.publish_at && Date.parse(v.publish_at) > Date.now()
+    return nanti ? '<span class="label terjadwal">Terjadwal</span>' : '<span class="label tayang">Tayang</span>'
+  }
+  if (v.tahap === 'bos') return '<span class="label bos">Menunggu Bos</span>'
+  return '<span class="label produksi">Dalam produksi</span>'
+}
+
+function titik(v) {
+  const kini = v.tahap === 'tayang' ? TAHAP.length : TAHAP.indexOf(v.tahap)
+  return TAHAP.map((t, i) => `<span class="${i < kini ? 's' : i === kini ? 'k' : ''}"><i></i>${NAMA[t]}</span>`).join('')
+}
+
+function kartu(v) {
+  const paket = v.paket ? JSON.parse(v.paket) : null
+  const naskah = v.naskah ? JSON.parse(v.naskah) : null
+  const judul = paket?.judul ?? naskah?.judul ?? v.topik
+  const thumb = v.thumb_path ? `style="background-image:url('/${esc(v.thumb_path)}?${v.id}')"` : ''
+  let aksi = ''
+  if (v.tahap === 'bos') aksi = `
+    <div class="aksi">
+      <a href="/${esc(v.video_path)}" target="_blank">Tonton</a>
+      <input type="datetime-local" id="jadwal-${v.id}" title="Jadwal tayang (kosong = langsung)">
+      <button class="utama" onclick="setujui(${v.id})">Setujui</button>
+      <button class="bahaya" onclick="tolak(${v.id})">Tolak</button>
+    </div>`
+  if (v.status === 'gagal') aksi = `<div class="aksi"><button onclick="ulang(${v.id})">Coba lagi</button></div>`
+  const link = v.youtube_id ? ` · <a href="https://youtube.com/shorts/${esc(v.youtube_id)}" target="_blank">buka</a>` : ''
+  return `
+    <div class="kartu">
+      <div class="thumb" ${thumb}>${v.thumb_path ? '' : '▶'}</div>
+      <div class="isi">
+        ${label(v)}<span class="views">${Number(v.views).toLocaleString('id-ID')} views${link}</span>
+        <div class="judul">${esc(judul)}</div>
+        <div class="topik">${esc(v.seri ?? 'Tanpa seri')} · ${esc(v.dibuat?.slice(0, 10))}</div>
+        <div class="tahap">${titik(v)}</div>
+        ${v.sosmed ? `<div class="topik">Repliz: ${Object.keys(JSON.parse(v.sosmed)).length} akun dijadwalkan</div>` : ''}
+        ${v.catatan ? `<div class="catatan">${esc(v.catatan)}</div>` : ''}
+        ${aksi}
+      </div>
+    </div>`
+}
+
+async function muat() {
+  const [video, agen, log] = await Promise.all([api('/api/video'), api('/api/agen'), api('/api/log')])
+  document.getElementById('grid').innerHTML = video.map(kartu).join('') || '<div class="sub">Belum ada video. Tambahkan ide di atas.</div>'
+  document.getElementById('agen').innerHTML = agen.map((a) => `<span class="${a.keadaan}"><b>${esc(a.nama)}</b>${esc(a.peran)} · ${a.keadaan === 'bekerja' ? 'BEKERJA' : 'ISTIRAHAT'}</span>`).join('')
+  document.getElementById('log').textContent = log.map((l) => `${l.waktu}  ${l.agen}${l.video_id ? ' #' + l.video_id : ''}  ${l.pesan}`).join('\n')
+}
+
+async function setujui(id) {
+  const nilai = document.getElementById('jadwal-' + id).value
+  await api(`/api/video/${id}/setujui`, { publish_at: nilai ? new Date(nilai).toISOString() : null })
+  muat()
+}
+async function tolak(id) {
+  const catatan = prompt('Apa yang harus diperbaiki?')
+  if (catatan === null) return
+  const jadikanAturan = confirm('Jadikan aturan gaya untuk semua video berikutnya?\n\nOK = ya, Cancel = hanya untuk video ini')
+  await api(`/api/video/${id}/tolak`, { catatan, jadikanAturan })
+  muat()
+}
+async function ulang(id) { await api(`/api/video/${id}/ulang`, {}); muat() }
+
+document.getElementById('formIde').addEventListener('submit', async (e) => {
+  e.preventDefault()
+  const f = new FormData(e.target)
+  await api('/api/video', { topik: f.get('topik'), seri: f.get('seri') })
+  e.target.reset()
+  muat()
+})
+
+muat()
+setInterval(muat, 5000)
+</script>
+</body>
+</html>

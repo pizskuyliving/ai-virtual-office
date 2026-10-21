@@ -1,0 +1,17 @@
+# Satu manajer = satu layanan Remote Control. Muncul di aplikasi Claude (HP) dan claude.ai/code.
+#   systemctl enable --now manajer@riset manajer@produksi manajer@analis
+[Unit]
+Description=Manajer %i (Claude Code Remote Control)
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+User=studio
+WorkingDirectory=/opt/ai-virtual-office/kantor/%i
+Environment=PATH=/opt/ai-virtual-office/kantor/bin:/home/studio/.local/bin:/usr/local/bin:/usr/bin:/bin
+ExecStart=/home/studio/.local/bin/claude remote-control --name "Manajer %i" --permission-mode default
+Restart=always
+RestartSec=30
+
+[Install]
+WantedBy=multi-user.target

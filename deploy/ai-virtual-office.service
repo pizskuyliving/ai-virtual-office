@@ -1,0 +1,17 @@
+[Unit]
+Description=AI Virtual Office (pipeline + dashboard)
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+User=studio
+WorkingDirectory=/opt/ai-virtual-office
+ExecStart=/usr/bin/npx tsx --env-file=.env src/server.ts
+Restart=always
+RestartSec=10
+Environment=NODE_ENV=production
+Environment=NODE_NO_WARNINGS=1
+Environment=PATH=/home/studio/.local/bin:/usr/local/bin:/usr/bin:/bin
+
+[Install]
+WantedBy=multi-user.target

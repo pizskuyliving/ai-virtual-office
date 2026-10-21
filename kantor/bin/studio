@@ -1,0 +1,6 @@
+#!/usr/bin/env bash
+# Alat kerja manajer. Selalu dijalankan dari folder proyek, di mana pun manajer berada.
+cd "$(dirname "$(readlink -f "$0")")/../.." || exit 1
+export MAKS_IDE_PER_HARI="${MAKS_IDE_PER_HARI:-5}"
+export NODE_NO_WARNINGS=1
+exec node_modules/.bin/tsx src/studio.ts "$@"

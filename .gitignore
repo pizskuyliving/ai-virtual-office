@@ -1,0 +1,13 @@
+node_modules/
+.env
+rahasia/
+data/
+out/
+remotion/public/audio/
+remotion/public/gambar/
+kantor/satpam.settings.json
+kantor/laporan/*
+!kantor/laporan/.gitkeep
+remotion/public/sfx/
+kantor/*/catatan.md
+uji-*.mts
