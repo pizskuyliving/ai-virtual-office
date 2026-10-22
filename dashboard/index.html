@@ -39,6 +39,12 @@
   details { margin-top:28px; color:var(--redup); }
   pre { white-space:pre-wrap; font-size:12px; }
   a { color:var(--biru); }
+  .thumb.bisa { cursor:pointer; position:relative; }
+  .thumb.bisa::after { content:'▶'; position:absolute; inset:0; display:grid; place-items:center; font-size:26px; color:#fff; text-shadow:0 2px 8px #000; opacity:.85; }
+  #pemutar { position:fixed; inset:0; background:rgba(0,0,0,.85); display:none; place-items:center; z-index:10; padding:16px; }
+  #pemutar.buka { display:grid; }
+  #pemutar video { height:min(88vh, 900px); max-width:100%; aspect-ratio:9/16; background:#000; border-radius:12px; }
+  #pemutar button { position:absolute; top:14px; right:14px; }
 </style>
 </head>
 <body>
@@ -54,6 +60,11 @@
 
   <div class="agen" id="agen"></div>
   <div class="grid" id="grid"></div>
+
+  <div id="pemutar" onclick="if (event.target === this) tutup()">
+    <button onclick="tutup()">✕ Tutup</button>
+    <video id="video" controls playsinline preload="metadata"></video>
+  </div>
 
   <details><summary>Log aktivitas</summary><pre id="log"></pre></details>
 </main>
@@ -91,7 +102,7 @@ function kartu(v) {
   let aksi = ''
   if (v.tahap === 'bos') aksi = `
     <div class="aksi">
-      <a href="/${esc(v.video_path)}" target="_blank">Tonton</a>
+      <button onclick="putar('${esc(v.video_path)}')">▶ Tonton</button>
       <input type="datetime-local" id="jadwal-${v.id}" title="Jadwal tayang (kosong = langsung)">
       <button class="utama" onclick="setujui(${v.id})">Setujui</button>
       <button class="bahaya" onclick="tolak(${v.id})" title="Minta revisi: naskah dan suara dibuat ulang">Tolak</button>
@@ -101,7 +112,7 @@ function kartu(v) {
   const link = v.youtube_id ? ` · <a href="https://youtube.com/shorts/${esc(v.youtube_id)}" target="_blank">buka</a>` : ''
   return `
     <div class="kartu">
-      <div class="thumb" ${thumb}>${v.thumb_path ? '' : '▶'}</div>
+      <div class="thumb ${v.video_path ? 'bisa' : ''}" ${thumb} ${v.video_path ? `onclick="putar('${esc(v.video_path)}')" title="Putar video"` : ''}>${v.thumb_path || v.video_path ? '' : '▶'}</div>
       <div class="isi">
         ${label(v)}<span class="views">${Number(v.views).toLocaleString('id-ID')} views${link}</span>
         <div class="judul">${esc(judul)}</div>
@@ -138,6 +149,21 @@ async function buang(id) {
   await api(`/api/video/${id}/buang`, {})
   muat()
 }
+// Video diputar langsung di halaman (server mendukung streaming), tanpa mengunduh.
+function putar(path) {
+  const el = document.getElementById('video')
+  el.src = '/' + path + '?t=' + Date.now()
+  document.getElementById('pemutar').classList.add('buka')
+  el.play().catch(() => {})
+}
+function tutup() {
+  const el = document.getElementById('video')
+  el.pause()
+  el.removeAttribute('src')
+  el.load()
+  document.getElementById('pemutar').classList.remove('buka')
+}
+document.addEventListener('keydown', (e) => { if (e.key === 'Escape') tutup() })
 async function ulang(id) { await api(`/api/video/${id}/ulang`, {}); muat() }
 
 document.getElementById('formIde').addEventListener('submit', async (e) => {
