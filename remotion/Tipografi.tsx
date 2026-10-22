@@ -197,7 +197,7 @@ const Layar = ({ r, p, terakhir }: { r: Rencana; p: Palet; terakhir: boolean }) 
           </Sequence>
         ) : null}
         <IkonMelayang ikon={r.a.ikon ?? []} atas={atasPeraga} adaFoto={Boolean(r.foto)} mulai={r.mulaiPeraga + 4} kunci={r.kunci} />
-        {r.a.tahun ? <Tahun teks={r.a.tahun} p={p} mulai={Math.max(4, (r.reaksi ? LAMA_REAKSI : 0) + 4)} /> : null}
+        {labelTahun(r.a) ? <Tahun teks={labelTahun(r.a)} p={p} mulai={Math.max(4, (r.reaksi ? LAMA_REAKSI : 0) + 4)} /> : null}
       </AbsoluteFill>
 
       {r.sapu ? <Sapuan p={p} /> : null}
@@ -242,6 +242,13 @@ const BarisTeks = ({ b, atas, mulai, p, r, fps }: { b: Baris; atas: number; mula
       })}
     </div>
   )
+}
+
+/** Label tahun ikut tahun yang tertulis di layar adegan ini, supaya tidak pernah bertentangan (lapis pengaman kedua). */
+function labelTahun(a: A) {
+  const diLayar: string[] = (a.layar ?? []).join(' ').match(/\b(1[0-9]{3}|20[0-9]{2})\b/g) ?? []
+  const t = (a.tahun ?? '').trim()
+  return diLayar.length && !diLayar.includes(t) ? (diLayar[0] ?? t) : t
 }
 
 /** Foto asli topik (Wikimedia) dalam bingkai putih, meluncur dari kanan lalu zoom pelan di dalam bingkai. */
