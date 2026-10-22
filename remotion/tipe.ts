@@ -8,10 +8,25 @@ export const POSE = ['berdiri', 'kaget', 'menunjuk', 'berpikir', 'senang'] as co
 // Suasana adegan menentukan gerak kamera dan efek suara. Musik dipilih sekali per video.
 export const SUASANA = ['kejutan', 'misteri', 'serius', 'lucu', 'tenang', 'senang'] as const
 export const MUSIK = ['ceria', 'misteri', 'santai'] as const
+// Alat peraga grafis di tengah layar (gaya tipografi). Lihat remotion/Peraga.tsx.
+export const PERAGA = ['browser', 'form', 'folder', 'angka', 'timeline', 'checklist', 'stempel', 'grafik', 'ikon'] as const
 
 export const Adegan = z.strictObject({
   narasi: z.string().describe('Kalimat yang dibaca pengisi suara'),
-  teks_layar: z.string().describe('2-5 kata kunci yang muncul besar di layar'),
+  teks_layar: z.string().describe('2-5 kata inti adegan; kata terpanjangnya jadi tulisan raksasa samar di latar'),
+  layar: z
+    .array(z.string())
+    .min(1)
+    .max(4)
+    .describe('Teks yang muncul baris demi baris saat diucapkan, total 3-9 kata, diambil dari kata-kata narasi. Baris KAPITAL SEMUA tampil besar dan tebal, baris huruf kecil tampil kecil (kata penghubung). Kata yang paling penting diapit bintang, mis. ["the glue", "*FAILED*"]'),
+  peraga: z.enum(PERAGA).describe('Grafik di tengah layar: browser (situs/internet), form (login/daftar), folder (dokumen/rahasia), angka (angka besar yang menghitung), timeline (urutan tahun), checklist (daftar poin), stempel (vonis tegas), grafik (naik/turun), ikon (emoji properti besar)'),
+  peraga_isi: z
+    .string()
+    .describe('Isi peraga, singkat dalam bahasa video: browser=alamat situs, form=judul form, folder=label folder, angka=angka + satuan (mis. "150 countries"), timeline=2-4 tahun dipisah | (mis. "1968|1974|1980"), checklist=2-3 poin dipisah |, stempel=1-2 kata vonis, grafik=label, ikon=kosong'),
+  foto: z
+    .string()
+    .describe('2-4 kata bahasa Inggris untuk mencari foto asli di Wikimedia Commons: benda, tempat, atau penemuan nyata dari fakta adegan ini, mis. "Post-it note", "3M headquarters". Utamakan benda dan tempat, bukan wajah orang. Kosong kalau tidak ada yang cocok'),
+  ikon: z.array(z.string()).max(3).describe('1-3 emoji kecil yang cocok dengan adegan, melayang di ruang kosong, mis. ["📌","✨"]'),
   latar: z.enum(LATAR),
   pose: z.enum(POSE),
   suasana: z.enum(SUASANA).describe('Rasa adegan ini: kejutan (fakta mengejutkan), misteri, serius, lucu, tenang, atau senang'),
@@ -35,6 +50,6 @@ export type PropsShort = {
   audio: string | null
   kata: Kata[]
   durasi: number
-  /** Gambar latar per adegan dari agen Ilustrator (path di remotion/public), null = latar kartun. */
+  /** Gambar per adegan dari agen Ilustrator (path di remotion/public), null = tanpa gambar. Gaya tipografi: kartu foto; gaya kartun: latar. */
   gambar?: (string | null)[]
 }

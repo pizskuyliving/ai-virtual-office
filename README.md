@@ -247,7 +247,7 @@ Saat diblokir, manajer diminta melapor ke Bos, bukan mencari jalan lain. Hasil u
 
 **Jatah:** maksimal 5 ide baru per hari, diatur di `kantor/bin/studio` (`MAKS_IDE_PER_HARI`). Tujuannya supaya kuota Claude dan ElevenLabs tidak habis.
 
-**Hasil kerja terjadwal** tersimpan di `kantor/laporan/` (misalnya `riset-2026-10-20.md`), dan log-nya di `log-<manajer>.txt`. Jadwal bisa diubah di `deploy/cron.txt`, lalu pasang ulang dengan `crontab -u studio /opt/ai-virtual-office/deploy/cron.txt`.
+**Hasil kerja terjadwal** tersimpan di `kantor/laporan/` (misalnya `riset-2026-10-20.md`), dan log-nya di `log-<manajer>.txt`. Jadwal ini **mati secara bawaan**. Untuk menyalakannya, tambahkan `JADWAL_OTOMATIS=1` di `.env` lalu jalankan `sudo office-update`. Untuk mematikannya lagi, hapus baris itu lalu jalankan `sudo office-update`. Waktunya bisa diubah di `deploy/cron.txt`. Backup harian jam 03:00 selalu jalan.
 
 Coba di laptop (opsional, butuh Git Bash atau WSL): jalankan `npm run satpam`, lalu `cd kantor/riset` dan `claude --settings ../satpam.settings.json`.
 

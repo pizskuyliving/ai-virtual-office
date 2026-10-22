@@ -45,7 +45,7 @@ db.exec(`
 `)
 // Database lama belum punya kolom yang ditambahkan belakangan.
 const kolomAda = (db.prepare('PRAGMA table_info(video)').all() as { name: string }[]).map((k) => k.name)
-for (const k of ['sosmed', 'gambar']) if (!kolomAda.includes(k)) db.exec(`ALTER TABLE video ADD COLUMN ${k} TEXT`)
+for (const k of ['sosmed', 'gambar', 'kredit']) if (!kolomAda.includes(k)) db.exec(`ALTER TABLE video ADD COLUMN ${k} TEXT`)
 
 // Pustaka gambar dari agen Ilustrator, supaya gambar bisa dipakai ulang (hemat biaya fal.ai).
 db.exec(`
@@ -58,6 +58,8 @@ db.exec(`
     dibuat        TEXT DEFAULT CURRENT_TIMESTAMP
   );
 `)
+// Kredit foto (lisensi CC) per gambar, ditempel ke deskripsi video.
+if (!(db.prepare('PRAGMA table_info(gambar)').all() as { name: string }[]).some((k) => k.name === 'kredit')) db.exec('ALTER TABLE gambar ADD COLUMN kredit TEXT')
 
 export type Video = {
   id: number
@@ -76,6 +78,8 @@ export type Video = {
   youtube_id: string | null
   sosmed: string | null
   gambar: string | null
+  /** JSON string[]: kredit foto berlisensi CC yang wajib dicantumkan. */
+  kredit: string | null
   publish_at: string | null
   views: number
   percobaan: number

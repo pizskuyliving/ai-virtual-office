@@ -1,5 +1,6 @@
 import express from 'express'
 import { timingSafeEqual } from 'node:crypto'
+import { rmSync } from 'node:fs'
 import { db, simpan, ambil, catat } from './db.ts'
 import { mulaiOrchestrator } from './orchestrator.ts'
 import { tambahGaya } from './gaya.ts'
@@ -33,7 +34,7 @@ app.use(express.static('dashboard'))
 app.use('/out', express.static('out'))
 
 app.get('/api/video', (_req, res) => {
-  res.json(db.prepare('SELECT id, topik, seri, tahap, status, paket, naskah, catatan, youtube_id, sosmed, publish_at, views, thumb_path, video_path, dibuat FROM video ORDER BY id DESC').all())
+  res.json(db.prepare('SELECT id, topik, seri, tahap, status, paket, naskah, catatan, youtube_id, sosmed, publish_at, views, thumb_path, video_path, dibuat FROM video WHERE tahap != ? ORDER BY id DESC').all('dibuang'))
 })
 
 app.get('/api/agen', (_req, res) => {
@@ -67,6 +68,17 @@ app.post('/api/video/:id/tolak', (req, res) => {
   // Bos menjawab OK di dialog "Jadikan aturan gaya" = catatan ini berlaku untuk semua naskah berikutnya.
   if (req.body.jadikanAturan) tambahGaya(String(req.body.catatan ?? ''), `ditolak di video #${v.id}`)
   catat(v.id, 'Bos', `ditolak: ${req.body.catatan ?? ''}`)
+  res.json({ ok: true })
+})
+
+// Buang = video tidak dipakai sama sekali. Datanya tetap di database (supaya topiknya tidak diulang),
+// hanya file video dan thumbnail yang dihapus. Video yang sedang dikerjakan agen harus ditunggu dulu.
+app.post('/api/video/:id/buang', (req, res) => {
+  const v = ambil(Number(req.params.id))
+  if (!v || v.status === 'jalan' || ['tayang', 'youtube', 'sosmed', 'dibuang'].includes(v.tahap)) return res.status(400).json({ error: 'video ini tidak bisa dibuang sekarang (sedang dikerjakan atau sudah diunggah)' })
+  for (const f of [v.video_path, v.thumb_path]) if (f) rmSync(f, { force: true })
+  simpan(v.id, { tahap: 'dibuang', status: 'selesai' })
+  catat(v.id, 'Bos', 'dibuang')
   res.json({ ok: true })
 })
 

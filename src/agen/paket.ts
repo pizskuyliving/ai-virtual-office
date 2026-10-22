@@ -15,6 +15,9 @@ export async function agenPaket(v: Video) {
     pesan: `Naskah:\n${v.naskah}\n\nRiset (untuk sumber):\n${v.riset}`,
     skema: Paket,
   })
+  // Kredit foto CC BY / CC BY-SA wajib dicantumkan. Ditempel di kode, bukan diserahkan ke AI.
+  const kredit: string[] = v.kredit ? JSON.parse(v.kredit) : []
+  if (kredit.length) paket.deskripsi = `${paket.deskripsi.trim()}\n\nPhotos:\n${kredit.map((k) => `- ${k}`).join('\n')}`.slice(0, 4900)
   // Berhenti di tahap Bos: tidak ada pekerja otomatis, menunggu tombol di dashboard.
   return { paket: JSON.stringify(paket), tahap: 'bos' }
 }

@@ -3,8 +3,10 @@ import { db, catat, type Video } from '../db.ts'
 import type { Naskah } from '../../remotion/tipe.ts'
 import { miripTeks } from '../kemiripan.ts'
 
-// Agen Ilustrator: satu gambar latar per adegan lewat fal.ai (FLUX schnell, ± $0,003 per gambar).
-// Tanpa FAL_KEY: langsung lanjut, video memakai latar kartun bawaan (gratis).
+// Agen Ilustrator: satu gambar per adegan.
+// - Tanpa FAL_KEY (default): foto asli dari Wikimedia Commons, gratis, hanya lisensi bebas pakai
+//   (domain publik, CC0, CC BY, CC BY-SA). Kreditnya disimpan dan ditempel di deskripsi YouTube.
+// - Dengan FAL_KEY: gambar latar buatan fal.ai (FLUX schnell, ± $0,003 per gambar).
 const MODEL = process.env.FAL_MODEL || 'fal-ai/flux/schnell'
 const DASAR = process.env.FAL_BASE_URL || 'https://fal.run'
 // Gaya yang sama di semua gambar = ciri khas channel. Bisa diubah di .env.
@@ -14,10 +16,58 @@ const GAYA = process.env.FAL_GAYA || 'flat vector illustration background, soft 
 const BATAS_MIRIP = 0.6
 const JEDA_PAKAI_ULANG = 5
 
-type Baris = { id: number; prompt: string; path: string; terakhir_video: number | null }
+type Baris = { id: number; prompt: string; path: string; terakhir_video: number | null; kredit: string | null }
+
+// Wikimedia meminta User-Agent yang jelas untuk bot.
+const UA = 'AIVirtualOffice/1.0 (https://github.com/pizskuyliving/ai-virtual-office)'
+const API_WIKI = 'https://commons.wikimedia.org/w/api.php'
+// Hanya lisensi yang boleh dipakai komersial dan diubah. NC (non-komersial) dan ND (tanpa ubahan) ditolak.
+const LISENSI_OK = /^(public domain|pd\b|cc0|cc by(-sa)? \d|cc-by(-sa)?-\d)/i
+const LISENSI_TOLAK = /\bnc\b|\bnd\b|-nc|-nd|fair use|non-free/i
+
+const tanpaHtml = (s: string) => s.replace(/<[^>]*>/g, '').replace(/\s+/g, ' ').trim()
+
+type FotoWiki = { id: number; url: string; kredit: string }
+
+/** Cari foto berlisensi bebas di Wikimedia Commons, urut sesuai relevansi pencarian. */
+async function cariFotoWiki(kueri: string): Promise<FotoWiki[]> {
+  const q = new URLSearchParams({
+    action: 'query',
+    format: 'json',
+    generator: 'search',
+    gsrnamespace: '6',
+    gsrsearch: `${kueri} filetype:bitmap`,
+    gsrlimit: '12',
+    prop: 'imageinfo',
+    iiprop: 'url|extmetadata|size|mime',
+    iiurlwidth: '900',
+  })
+  const r = await fetch(`${API_WIKI}?${q}`, { headers: { 'User-Agent': UA }, signal: AbortSignal.timeout(30_000) })
+  if (!r.ok) throw new Error(`Wikimedia ${r.status}`)
+  type Info = { thumburl?: string; width: number; height: number; mime: string; extmetadata?: Record<string, { value?: string }> }
+  const data = (await r.json()) as { query?: { pages?: Record<string, { pageid: number; index: number; title: string; imageinfo?: Info[] }> } }
+  return Object.values(data.query?.pages ?? {})
+    .sort((a, b) => a.index - b.index)
+    .flatMap((p) => {
+      const ii = p.imageinfo?.[0]
+      const m = ii?.extmetadata ?? {}
+      const lisensi = tanpaHtml(m.LicenseShortName?.value ?? '')
+      if (!ii?.thumburl || !/jpeg|png/.test(ii.mime) || ii.width < 500 || ii.height < 350) return []
+      if (!LISENSI_OK.test(lisensi) || LISENSI_TOLAK.test(lisensi)) return []
+      const pembuat = tanpaHtml(m.Artist?.value ?? '').slice(0, 80) || 'unknown'
+      const judul = p.title.replace(/^File:/, '').replace(/\.[a-z]+$/i, '')
+      return [{ id: p.pageid, url: ii.thumburl, kredit: `"${judul}" by ${pembuat}, ${lisensi}, via Wikimedia Commons` }]
+    })
+}
+
+async function unduh(url: string): Promise<Buffer> {
+  const r = await fetch(url, { headers: { 'User-Agent': UA }, signal: AbortSignal.timeout(60_000) })
+  if (!r.ok) throw new Error(`unduh gambar gagal: ${r.status}`)
+  return Buffer.from(await r.arrayBuffer())
+}
 
 function cariGambarLama(prompt: string, videoId: number, sudahDipakai: Set<number>) {
-  const semua = db.prepare('SELECT id, prompt, path, terakhir_video FROM gambar ORDER BY id DESC LIMIT 500').all() as Baris[]
+  const semua = db.prepare('SELECT id, prompt, path, terakhir_video, kredit FROM gambar ORDER BY id DESC LIMIT 500').all() as Baris[]
   let terbaik: Baris | undefined
   let skor = 0
   for (const g of semua) {
@@ -49,44 +99,65 @@ async function buatGambar(prompt: string): Promise<Buffer> {
 }
 
 export async function agenIlustrator(v: Video) {
-  if (!process.env.FAL_KEY) return { gambar: null, tahap: 'animasi' }
   const naskah: Naskah = JSON.parse(v.naskah!)
+  const pakaiFal = Boolean(process.env.FAL_KEY)
   mkdirSync('remotion/public/gambar', { recursive: true })
   const dipakai = new Set<number>()
+  const fotoDipakai = new Set<string>()
   const hasil: (string | null)[] = []
+  const kredit = new Set<string>()
   let baru = 0
   let ulang = 0
 
   for (const [i, a] of naskah.adegan.entries()) {
-    const prompt = (a.ilustrasi ?? '').trim()
-    if (!prompt) {
+    // Kunci pustaka dibedakan supaya foto Wikimedia tidak tertukar dengan gambar fal.ai.
+    const kueri = (pakaiFal ? a.ilustrasi : a.foto)?.trim() ?? ''
+    if (!kueri) {
       hasil.push(null)
       continue
     }
+    const prompt = pakaiFal ? kueri : `wiki:${kueri}`
     const lama = cariGambarLama(prompt, v.id, dipakai)
     if (lama) {
       dipakai.add(lama.id)
       db.prepare('UPDATE gambar SET terakhir_video = ?, dipakai = dipakai + 1 WHERE id = ?').run(v.id, lama.id)
       hasil.push(lama.path)
+      if (lama.kredit) kredit.add(lama.kredit)
       ulang++
       continue
     }
     try {
-      const isi = await buatGambar(prompt)
-      const r = db.prepare('INSERT INTO gambar (prompt, path, terakhir_video) VALUES (?, ?, ?)').run(prompt, '', v.id)
+      let isi: Buffer
+      let ket: string | null = null
+      let asal = ''
+      if (pakaiFal) isi = await buatGambar(kueri)
+      else {
+        const pilihan = (await cariFotoWiki(kueri)).find((f) => !fotoDipakai.has(f.url))
+        if (!pilihan) {
+          catat(v.id, 'Laras', `adegan ${i + 1}: tidak ada foto bebas pakai untuk "${kueri}"`)
+          hasil.push(null)
+          continue
+        }
+        fotoDipakai.add(pilihan.url)
+        isi = await unduh(pilihan.url)
+        ket = pilihan.kredit
+        asal = `wm${pilihan.id}-`
+      }
+      const r = db.prepare('INSERT INTO gambar (prompt, path, terakhir_video, kredit) VALUES (?, ?, ?, ?)').run(prompt, '', v.id, ket)
       const id = Number(r.lastInsertRowid)
-      const path = `gambar/${id}.jpg`
+      const path = `gambar/${asal}${id}.jpg`
       writeFileSync(`remotion/public/${path}`, isi)
       db.prepare('UPDATE gambar SET path = ? WHERE id = ?').run(path, id)
       dipakai.add(id)
       hasil.push(path)
+      if (ket) kredit.add(ket)
       baru++
     } catch (e) {
-      // Satu gambar gagal (mis. saldo habis) tidak menggagalkan video: adegan itu memakai latar kartun.
-      catat(v.id, 'Laras', `adegan ${i + 1} pakai latar kartun: ${e instanceof Error ? e.message : e}`)
+      // Satu gambar gagal (mis. jaringan atau saldo habis) tidak menggagalkan video: adegan itu tanpa gambar.
+      catat(v.id, 'Laras', `adegan ${i + 1} tanpa gambar: ${e instanceof Error ? e.message : e}`)
       hasil.push(null)
     }
   }
-  catat(v.id, 'Laras', `${baru} gambar baru, ${ulang} dipakai ulang dari pustaka`)
-  return { gambar: JSON.stringify(hasil), tahap: 'animasi' }
+  catat(v.id, 'Laras', `${baru} gambar baru, ${ulang} dipakai ulang dari pustaka (${pakaiFal ? 'fal.ai' : 'Wikimedia Commons'})`)
+  return { gambar: JSON.stringify(hasil), kredit: kredit.size ? JSON.stringify([...kredit]) : null, tahap: 'animasi' }
 }

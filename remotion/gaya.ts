@@ -84,3 +84,20 @@ export function buatGaya(judul: string, adegan: z.infer<typeof Adegan>[]): GayaV
     }),
   }
 }
+
+// ---------- gaya tipografi ----------
+// Satu warna latar polos per video + satu warna aksen untuk kata terpenting.
+// panel = warna kartu/jendela UI, tinta = warna teks di atas latar, gelap = garis dan teks di atas panel.
+
+export type Palet = { nama: string; latar: string; tinta: string; aksen: string; panel: string; gelap: string; tintaAksen: string }
+
+const PALET: Palet[] = [
+  { nama: 'merah', latar: '#D42A2F', tinta: '#FFFFFF', aksen: '#FFD43B', panel: '#F3EBDD', gelap: '#151515', tintaAksen: '#151515' },
+  { nama: 'hitam', latar: '#121212', tinta: '#F2F2F2', aksen: '#FF7A1A', panel: '#202020', gelap: '#F2F2F2', tintaAksen: '#121212' },
+  { nama: 'biru', latar: '#1E3FD0', tinta: '#FFFFFF', aksen: '#FF5A36', panel: '#F3EBDD', gelap: '#151515', tintaAksen: '#FFFFFF' },
+  { nama: 'krem', latar: '#EEE5D3', tinta: '#151515', aksen: '#E63946', panel: '#FFFFFF', gelap: '#151515', tintaAksen: '#FFFFFF' },
+  { nama: 'hijau', latar: '#0E5A48', tinta: '#F6F1E7', aksen: '#FFC23A', panel: '#F6F1E7', gelap: '#151515', tintaAksen: '#151515' },
+]
+
+/** Palet dipilih dari judul: judul sama = warna sama, judul beda = warna bergilir. */
+export const buatPalet = (judul: string) => pilih(PALET, `${judul}|palet`)

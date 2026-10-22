@@ -6,7 +6,7 @@ import { join } from 'node:path'
 const RATE = 32000
 const FOLDER = 'remotion/public/sfx'
 // Naikkan angka ini kalau rumus suara diubah, supaya file lama dibuat ulang.
-const VERSI = 1
+const VERSI = 2
 
 function simpanWav(nama: string, data: Float32Array) {
   let puncak = 0
@@ -120,6 +120,53 @@ function kilau() {
   return out
 }
 
+/** Rentetan ketikan keyboard, sekitar 0,5 detik. */
+function ketik() {
+  const n = Math.round(RATE * 0.55)
+  const out = new Float32Array(n)
+  const acak = derau(23)
+  const jeda = [0, 0.07, 0.13, 0.21, 0.27, 0.36, 0.42, 0.5]
+  jeda.forEach((j, k) => {
+    const a = Math.round(j * RATE)
+    const nada = 1600 + (k % 3) * 400
+    for (let i = a; i < Math.min(n, a + RATE * 0.03); i++) {
+      const t = (i - a) / RATE
+      out[i] += (acak() * 0.7 + Math.sin(2 * Math.PI * nada * t) * 0.5) * Math.exp(-t * 160) * (0.7 + (k % 2) * 0.3)
+    }
+  })
+  return out
+}
+
+/** Dentum pendek untuk stempel: hentakan rendah + derau tebal. */
+function dentum() {
+  const n = Math.round(RATE * 0.4)
+  const out = new Float32Array(n)
+  const acak = derau(31)
+  let fase = 0
+  let lp = 0
+  for (let i = 0; i < n; i++) {
+    const t = i / RATE
+    fase += (2 * Math.PI * (55 + 140 * Math.exp(-t * 30))) / RATE
+    lp += 0.25 * (acak() - lp)
+    out[i] = Math.sin(fase) * Math.exp(-t * 11) + lp * Math.exp(-t * 35) * 1.2
+  }
+  return out
+}
+
+/** Desir pendek untuk teks kecil yang masuk dari samping. */
+function swipe() {
+  const n = Math.round(RATE * 0.22)
+  const out = new Float32Array(n)
+  const acak = derau(41)
+  let lp = 0
+  for (let i = 0; i < n; i++) {
+    const t = i / n
+    lp += (0.1 + 0.5 * t) * (acak() - lp)
+    out[i] = lp * Math.sin(Math.PI * t) ** 2
+  }
+  return out
+}
+
 // ---------- musik latar (loop 16 bar) ----------
 
 type Gaya = { bpm: number; akor: number[][]; skala: number[]; drum: 'penuh' | 'ringan' | 'lofi'; terang: number }
@@ -207,7 +254,7 @@ function musik(nama: keyof typeof GAYA) {
   return out
 }
 
-export const FILE_SFX = ['whoosh', 'pop', 'ding', 'boom', 'klik', 'kilau', 'musik-ceria', 'musik-misteri', 'musik-santai'] as const
+export const FILE_SFX = ['whoosh', 'pop', 'ding', 'boom', 'klik', 'kilau', 'ketik', 'dentum', 'swipe', 'musik-ceria', 'musik-misteri', 'musik-santai'] as const
 
 /** Buat semua file suara kalau belum ada. Aman dipanggil berkali-kali. */
 export function siapkanAudio() {
@@ -220,6 +267,9 @@ export function siapkanAudio() {
   simpanWav('boom.wav', boom())
   simpanWav('klik.wav', klik())
   simpanWav('kilau.wav', kilau())
+  simpanWav('ketik.wav', ketik())
+  simpanWav('dentum.wav', dentum())
+  simpanWav('swipe.wav', swipe())
   for (const m of ['ceria', 'misteri', 'santai'] as const) simpanWav(`musik-${m}.wav`, musik(m))
   writeFileSync(tanda, '')
 }

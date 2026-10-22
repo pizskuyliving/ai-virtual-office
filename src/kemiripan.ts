@@ -24,12 +24,13 @@ export function miripTeks(a: string, b: string, bigram = true) {
   return sama / (A.size + B.size - sama)
 }
 
-/** Porsi adegan yang latar+pose-nya sama di urutan yang sama. */
+/** Porsi adegan yang susunan visualnya sama di urutan yang sama: peraga (gaya tipografi) atau latar+pose (gaya kartun). */
 export function miripVisual(a: Naskah, b: Naskah) {
   const n = Math.max(a.adegan.length, b.adegan.length)
+  const ciri = (x: Naskah['adegan'][number]) => (x.layar?.length ? `p:${x.peraga}` : `k:${x.latar}|${x.pose}`)
   let sama = 0
   for (let i = 0; i < Math.min(a.adegan.length, b.adegan.length); i++) {
-    if (a.adegan[i].latar === b.adegan[i].latar && a.adegan[i].pose === b.adegan[i].pose) sama++
+    if (ciri(a.adegan[i]) === ciri(b.adegan[i])) sama++
   }
   return sama / n
 }
@@ -54,7 +55,7 @@ export function cekKemiripan(topik: string, n: Naskah, lain: Pembanding[]): Temu
     const t = Math.max(miripTeks(topik, v.topik, false), miripTeks(n.judul, v.naskah.judul, false))
     if (t >= BATAS_TOPIK) temuan.push({ jenis: 'topik', id: v.id, skor: t, pesan: `Topik/judul mirip video #${v.id} ("${v.naskah.judul}").` })
     const s = miripVisual(n, v.naskah)
-    if (s >= BATAS_VISUAL) temuan.push({ jenis: 'visual', id: v.id, skor: s, pesan: `Susunan latar dan pose ${Math.round(s * 100)}% sama dengan video #${v.id}. Variasikan latar dan pose.` })
+    if (s >= BATAS_VISUAL) temuan.push({ jenis: 'visual', id: v.id, skor: s, pesan: `Susunan visual (peraga atau latar+pose) ${Math.round(s * 100)}% sama dengan video #${v.id}. Variasikan peraga, latar, dan pose.` })
   }
   // Pola cetakan: 2 kata pembuka yang sama (mis. "Tahukah kamu, ...") sudah dipakai 2 video lain atau lebih.
   const awal = (s: string) => kata(s).slice(0, 2).join(' ')

@@ -94,9 +94,10 @@ function kartu(v) {
       <a href="/${esc(v.video_path)}" target="_blank">Tonton</a>
       <input type="datetime-local" id="jadwal-${v.id}" title="Jadwal tayang (kosong = langsung)">
       <button class="utama" onclick="setujui(${v.id})">Setujui</button>
-      <button class="bahaya" onclick="tolak(${v.id})">Tolak</button>
+      <button class="bahaya" onclick="tolak(${v.id})" title="Minta revisi: naskah dan suara dibuat ulang">Tolak</button>
+      <button onclick="buang(${v.id})" title="Tidak dipakai sama sekali">Buang</button>
     </div>`
-  if (v.status === 'gagal') aksi = `<div class="aksi"><button onclick="ulang(${v.id})">Coba lagi</button></div>`
+  if (v.status === 'gagal') aksi = `<div class="aksi"><button onclick="ulang(${v.id})">Coba lagi</button><button onclick="buang(${v.id})">Buang</button></div>`
   const link = v.youtube_id ? ` · <a href="https://youtube.com/shorts/${esc(v.youtube_id)}" target="_blank">buka</a>` : ''
   return `
     <div class="kartu">
@@ -130,6 +131,11 @@ async function tolak(id) {
   if (catatan === null) return
   const jadikanAturan = confirm('Jadikan aturan gaya untuk semua video berikutnya?\n\nOK = ya, Cancel = hanya untuk video ini')
   await api(`/api/video/${id}/tolak`, { catatan, jadikanAturan })
+  muat()
+}
+async function buang(id) {
+  if (!confirm('Buang video ini? Video tidak dibuat ulang dan hilang dari daftar.')) return
+  await api(`/api/video/${id}/buang`, {})
   muat()
 }
 async function ulang(id) { await api(`/api/video/${id}/ulang`, {}); muat() }

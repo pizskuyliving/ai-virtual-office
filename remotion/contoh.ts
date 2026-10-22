@@ -3,14 +3,15 @@ import type { Kata, Naskah, PropsShort } from './tipe'
 // Data contoh untuk Remotion Studio (npm run studio), supaya bisa melihat
 // tampilan tanpa menjalankan pipeline.
 const naskah: Naskah = {
-  judul: 'Biji yang Menempel di Anjing, Lahirlah Velcro',
+  judul: 'The Post-it Note Started as a Failed Glue Nobody Wanted',
   musik: 'ceria',
   adegan: [
-    { narasi: 'Tahun 1941, seorang insinyur pulang berburu dengan anjing yang penuh biji berduri.', teks_layar: 'Penuh biji berduri', latar: 'gunung', pose: 'kaget', suasana: 'kejutan', properti: '🐕', tahun: '1941', ilustrasi: 'Swiss alpine meadow, 1940s, burdock burrs on bushes, morning light' },
-    { narasi: 'Namanya George de Mestral. Bukannya kesal, ia malah penasaran.', teks_layar: 'George de Mestral', latar: 'gunung', pose: 'berpikir', suasana: 'misteri', properti: '🌰', tahun: '1941', ilustrasi: 'close-up of spiky burdock burrs on a wool coat, alpine cabin' },
-    { narasi: 'Di bawah mikroskop, ia melihat ribuan kait kecil yang mencengkeram bulu dan kain.', teks_layar: 'Ribuan kait kecil', latar: 'lab', pose: 'menunjuk', suasana: 'serius', properti: '🔬', tahun: '', ilustrasi: '1940s home workshop with a brass microscope on a wooden desk' },
-    { narasi: 'Ia butuh sepuluh tahun lebih untuk meniru kait itu dari nilon.', teks_layar: 'Sepuluh tahun', latar: 'lab', pose: 'berdiri', suasana: 'tenang', properti: '🧵', tahun: '1955', ilustrasi: '1950s textile workshop, spools of nylon thread, looms' },
-    { narasi: 'Hasilnya Velcro, yang sekarang ada di sepatu, tas, sampai baju astronot.', teks_layar: 'Velcro', latar: 'kota', pose: 'senang', suasana: 'senang', properti: '👟', tahun: '', ilustrasi: 'modern city street with sneakers, backpacks and a space shuttle poster' },
+    { narasi: 'In 1968, a scientist tried to make the strongest glue ever. He failed completely.', teks_layar: 'The glue failed', layar: ['a scientist tried to make', 'the STRONGEST GLUE', '*FAILED*'], peraga: 'stempel', peraga_isi: 'FAILED', latar: 'lab', pose: 'kaget', suasana: 'kejutan', properti: '🧪', tahun: '1968', foto: 'Spencer Silver 3M laboratory', ikon: ["🧪","💥"], ilustrasi: '' },
+    { narasi: 'His name was Spencer Silver, and his glue barely stuck to anything.', teks_layar: 'Barely sticky', layar: ['Spencer Silver', 'his glue', '*BARELY* STUCK'], peraga: 'form', peraga_isi: 'Lab notebook', latar: 'lab', pose: 'berpikir', suasana: 'misteri', properti: '🤔', tahun: '', foto: 'Post-it adhesive', ikon: ["🤔"], ilustrasi: '' },
+    { narasi: 'For five years, nobody at his company knew what to do with it.', teks_layar: 'Five years of nothing', layar: ['for', '*5 YEARS*', 'nobody knew what to do'], peraga: 'folder', peraga_isi: 'Useless ideas', latar: 'kantor', pose: 'berdiri', suasana: 'tenang', properti: '🗂️', tahun: '1973', foto: '3M company', ikon: ["📁","⏳"], ilustrasi: '' },
+    { narasi: 'Then a coworker kept losing the bookmarks in his church hymn book.', teks_layar: 'Lost bookmarks', layar: ['then a coworker kept', 'LOSING HIS', '*BOOKMARKS*'], peraga: 'browser', peraga_isi: 'hymnbook / page 214', latar: 'kota', pose: 'menunjuk', suasana: 'kejutan', properti: '📖', tahun: '1974', foto: 'hymnal book', ikon: ["🎵","📖"], ilustrasi: '' },
+    { narasi: 'He used the weak glue to make a bookmark that stuck, but peeled off clean.', teks_layar: 'Sticks and peels', layar: ['the weak glue', '*STICKS*', 'and PEELS OFF CLEAN'], peraga: 'checklist', peraga_isi: 'sticks|peels off|no mess', latar: 'dapur', pose: 'senang', suasana: 'lucu', properti: '📝', tahun: '', foto: 'Post-it bookmark', ikon: ["📌","✨"], ilustrasi: '' },
+    { narasi: 'That failure became the Post-it Note, now sold in more than 150 countries.', teks_layar: 'Sold everywhere', layar: ['that failure became', 'the *POST-IT NOTE*'], peraga: 'angka', peraga_isi: '150 countries', latar: 'kota', pose: 'senang', suasana: 'senang', properti: '🌍', tahun: '1980', foto: 'Post-it notes', ikon: ["🌍","🟨"], ilustrasi: '' },
   ],
 }
 
