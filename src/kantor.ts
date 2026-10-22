@@ -39,12 +39,14 @@ const WIB = "'+7 hours'"
 export function ringkasanKantor() {
   const terakhir = db.prepare('SELECT video_id, MAX(waktu) AS waktu FROM log WHERE video_id IS NOT NULL GROUP BY video_id').all() as { video_id: number; waktu: string }[]
   const kabar = new Map(terakhir.map((t) => [t.video_id, t.waktu]))
-  const video = db.prepare("SELECT id, tahap, status FROM video WHERE tahap NOT IN ('dibuang', 'tayang')").all() as { id: number; tahap: string; status: string }[]
+  const video = db.prepare("SELECT id, topik, tahap, status FROM video WHERE tahap NOT IN ('dibuang', 'tayang')").all() as { id: number; topik: string; tahap: string; status: string }[]
   const batasDiam = Date.now() - JAM_DIAM * 3600_000
   let nunggu = 0
   let jalan = 0
   let diam = 0
+  const gagal: { id: number; tahap: string; agen: string }[] = []
   for (const v of video) {
+    if (v.status === 'gagal') gagal.push({ id: v.id, tahap: v.tahap, agen: PEMEGANG[v.tahap]?.agen ?? '' })
     if (v.tahap === 'bos' || v.status === 'gagal') nunggu++
     else {
       jalan++
@@ -53,7 +55,8 @@ export function ringkasanKantor() {
     }
   }
   const beres = (db.prepare(`SELECT COUNT(*) AS n FROM log WHERE pesan LIKE 'selesai %' AND date(waktu, ${WIB}) = date('now', ${WIB})`).get() as { n: number }).n
-  return { nunggu, jalan, diam, beres, kabar: Object.fromEntries(kabar) }
+  const topik = Object.fromEntries(video.map((v) => [v.id, v.topik]))
+  return { nunggu, jalan, diam, beres, gagal, topik, kabar: Object.fromEntries(kabar) }
 }
 
 type Log = { id: number; video_id: number | null; agen: string; pesan: string; waktu: string; topik: string | null }
@@ -90,5 +93,6 @@ export function obrolan(batas = 60) {
     .prepare('SELECT log.id, log.video_id, log.agen, log.pesan, log.waktu, video.topik FROM log LEFT JOIN video ON video.id = log.video_id ORDER BY log.id DESC LIMIT ?')
     .all(batas) as Log[]
   const kapital = (t: string) => t.charAt(0).toUpperCase() + t.slice(1)
-  return rows.map((l) => ({ id: l.id, agen: l.agen, waktu: l.waktu, video_id: l.video_id, teks: kapital(jadiObrolan(l)) }))
+  // pesan asli ikut dikirim supaya halaman kantor bisa memerankan kejadiannya (mis. serah terima antar agen).
+  return rows.map((l) => ({ id: l.id, agen: l.agen, waktu: l.waktu, video_id: l.video_id, pesan: l.pesan, teks: kapital(jadiObrolan(l)) }))
 }

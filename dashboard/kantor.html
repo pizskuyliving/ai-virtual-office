@@ -1,0 +1,646 @@
+<!doctype html>
+<html lang="id">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Kantor Live · AI Virtual Office</title>
+<style>
+  :root { --bg:#0b0d12; --kartu:#151922; --garis:#262a33; --teks:#e8eaee; --redup:#8b93a1; --hijau:#3ddc84; --oranye:#f5a524; --biru:#4c8dff; --merah:#ff5d5d; }
+  * { box-sizing:border-box; }
+  body { margin:0; background:var(--bg); color:var(--teks); font:14px/1.45 system-ui, sans-serif; }
+  main { max-width:1600px; margin:0 auto; padding:16px; }
+  a { color:var(--biru); text-decoration:none; }
+  .atas { display:flex; align-items:center; gap:12px; flex-wrap:wrap; margin-bottom:10px; }
+  .atas h1 { font-size:18px; margin:0; }
+  .angka { display:flex; gap:8px; flex-wrap:wrap; margin-left:auto; }
+  .angka span { background:var(--kartu); border:1px solid var(--garis); border-radius:999px; padding:4px 10px; font-size:12px; color:var(--redup); }
+  .angka b { color:var(--teks); }
+  .tab { display:flex; gap:6px; overflow-x:auto; padding-bottom:8px; scrollbar-width:thin; }
+  .tab button { flex:0 0 auto; font:inherit; font-size:12px; color:var(--teks); background:var(--kartu); border:1px solid var(--garis); border-radius:999px; padding:5px 12px; cursor:pointer; }
+  .tab button.aktif { background:var(--biru); border-color:var(--biru); color:#fff; }
+  .tata { display:grid; grid-template-columns:minmax(0, 1fr) 340px; gap:14px; align-items:start; }
+  @media (max-width: 1000px) { .tata { grid-template-columns:1fr; } .obrolan { position:static !important; max-height:480px !important; } }
+
+  .peta { position:relative; width:100%; aspect-ratio:16/10; overflow:hidden; border-radius:14px; border:1px solid var(--garis); background:radial-gradient(ellipse at 50% 40%, #1b2233, #0b0d12 75%); touch-action:none; cursor:grab; user-select:none; }
+  @media (max-width: 600px) { .peta { aspect-ratio:4/5; } }
+  .peta.geser { cursor:grabbing; }
+  .peta canvas { position:absolute; inset:0; width:100%; height:100%; display:block; }
+  .zoom { position:absolute; right:10px; bottom:10px; display:flex; flex-direction:column; gap:6px; z-index:5; }
+  .zoom button { width:34px; height:34px; border-radius:10px; border:1px solid var(--garis); background:rgba(15,18,25,.85); color:var(--teks); font-size:18px; cursor:pointer; }
+
+  .obrolan { position:sticky; top:12px; background:var(--kartu); border:1px solid var(--garis); border-radius:14px; display:flex; flex-direction:column; max-height:calc(100vh - 24px); }
+  .obrolan header { padding:12px 14px; border-bottom:1px solid var(--garis); display:flex; align-items:center; gap:8px; font-weight:600; }
+  .live { font-size:10px; font-weight:700; color:#fff; background:var(--merah); border-radius:4px; padding:1px 6px; animation:kedip 1.6s infinite; }
+  @keyframes kedip { 50% { opacity:.45; } }
+  .filter { margin-left:auto; font-size:11px; color:var(--redup); cursor:pointer; }
+  .pesan-list { overflow-y:auto; padding:6px 10px 12px; }
+  .pesan { display:flex; gap:10px; padding:9px 4px; border-bottom:1px solid #1f232c; }
+  .pesan.baru { animation:masuk .8s ease-out; }
+  @keyframes masuk { from { background:#26324a; } to { background:transparent; } }
+  .ava { flex:0 0 32px; height:32px; border-radius:50%; display:grid; place-items:center; font-size:16px; }
+  .nm { font-size:12px; color:var(--redup); } .nm b { color:var(--teks); margin-right:4px; }
+  .tx { font-size:13px; word-break:break-word; }
+  .bantu { color:var(--redup); font-size:12px; margin-top:8px; }
+</style>
+</head>
+<body>
+<main>
+  <div class="atas">
+    <a href="/">← Dashboard</a>
+    <h1>Kantor live</h1>
+    <div class="angka" id="angka"></div>
+  </div>
+  <div class="tab" id="tab"></div>
+
+  <div class="tata">
+    <div>
+      <div class="peta" id="peta">
+        <canvas id="layar"></canvas>
+        <div class="zoom"><button onclick="zoomTombol(1.4)" title="Perbesar">+</button><button onclick="zoomTombol(1 / 1.4)" title="Perkecil">−</button></div>
+      </div>
+      <div class="bantu">Geser untuk melihat-lihat, scroll atau cubit untuk zoom, klik nama ruangan untuk langsung ke sana. Klik nama agen untuk melihat obrolannya saja.</div>
+    </div>
+    <aside class="obrolan">
+      <header><span class="live">LIVE</span> Obrolan kantor <span class="filter" id="filter" hidden onclick="saring(null)"></span></header>
+      <div class="pesan-list" id="obrolan"></div>
+    </aside>
+  </div>
+</main>
+
+<script src="/kantor/mesin.js"></script>
+<script src="/kantor/gedung.js"></script>
+<script>
+const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&':'&amp;', '<':'&lt;', '>':'&gt;', '"':'&quot;', "'":'&#39;' }[c]))
+async function api(url) { const r = await fetch(url); return r.json() }
+
+// Sama dengan dashboard (index.html).
+const AGEN = {
+  Raka: { ikon:'🔎', peran:'Riset', warna:'#2b4a7a' }, Sekar: { ikon:'✍️', peran:'Naskah', warna:'#6a3d7a' },
+  Bayu: { ikon:'🎙️', peran:'Suara', warna:'#7a5a2b' }, Laras: { ikon:'🖼️', peran:'Foto', warna:'#2b6a5a' },
+  Dewi: { ikon:'🎬', peran:'Animasi', warna:'#7a2b4a' }, Tari: { ikon:'✅', peran:'QC & Analis', warna:'#3d6a2b' },
+  Yoga: { ikon:'📺', peran:'YouTube', warna:'#7a2b2b' }, Nadia: { ikon:'📱', peran:'Sosmed', warna:'#2b5f7a' },
+  Bos: { ikon:'👑', peran:'Owner', warna:'#8a6a1a' }, manajer: { ikon:'🧠', peran:'Manajer', warna:'#4a4a6a' },
+  sistem: { ikon:'⚙️', peran:'Sistem', warna:'#3a3f4a' },
+}
+// Penampilan tetap tiap agen (gaya karakter dari acuan Bos).
+const RUPA = {
+  Raka:  { gaya:{ rambut:'pendek', kacamata:true }, warna:{ h:'#2b1d14', s:'#e0a878', t:'#3b82f6', p:'#2d3550', o:'#1f2937' } },
+  Sekar: { gaya:{ rambut:'cepol' }, warna:{ h:'#d9622b', s:'#f0c09a', t:'#22a06b', p:'#3b2f4a', o:'#1f2937' } },
+  Bayu:  { gaya:{ rambut:'pendek', jenggot:true, topi:'#c0602a', jaket:'#5f6b3a' }, warna:{ h:'#7a3b1e', s:'#e0a878', t:'#ece4cf', p:'#3a3226', o:'#1f1a14' } },
+  Laras: { gaya:{ rambut:'panjang' }, warna:{ h:'#e6c35c', s:'#f0c8a0', t:'#a855f7', p:'#2d3550', o:'#1f2937' } },
+  Dewi:  { gaya:{ rambut:'panjang' }, warna:{ h:'#1f1a24', s:'#d9a074', t:'#ec6fa5', p:'#3b3550', o:'#1f2937' } },
+  Tari:  { gaya:{ rambut:'poni' }, warna:{ h:'#6b4bb0', s:'#c98d5f', t:'#f2b632', p:'#334155', o:'#1f2937' } },
+  Yoga:  { gaya:{ rambut:'poni', kacamata:true, jaket:'#7a5230' }, warna:{ h:'#3a2618', s:'#e8b48a', t:'#f2efe6', p:'#2d3550', o:'#2a1d14' } },
+  Nadia: { gaya:{ rambut:'cepol' }, warna:{ h:'#2b1d14', s:'#b9825a', t:'#0ea5e9', p:'#1e293b', o:'#1f2937' } },
+  Bos:   { gaya:{ rambut:'pendek', kacamata:true, jaket:'#1f2937' }, warna:{ h:'#6b6b6b', s:'#e0a878', t:'#f8fafc', p:'#1f2937', o:'#111827' } },
+}
+const KERJA = { riset:'Riset', naskah:'Nulis naskah', paket:'Judul & deskripsi', suara:'Rekam suara', ilustrasi:'Cari foto', animasi:'Animasi', qc:'Cek kualitas', youtube:'Upload YouTube', sosmed:'Jadwal sosmed' }
+const LAMA_BICARA = 9000
+const keWaktu = (w) => new Date(w.replace(' ', 'T') + 'Z')
+const jamWib = (w) => keWaktu(w).toLocaleTimeString('id-ID', { hour:'2-digit', minute:'2-digit', timeZone:'Asia/Jakarta' })
+function berapaLama(w) {
+  const m = Math.max(0, Math.round((Date.now() - keWaktu(w)) / 60000))
+  return m < 1 ? 'baru' : m < 60 ? `${m} mnt` : m < 1440 ? `${Math.round(m / 60)} jam` : `${Math.round(m / 1440)} hari`
+}
+const acakAntara = (a, b) => a + Math.random() * (b - a)
+
+// ---------- Tempat (kursi & titik berdiri) dalam koordinat gedung ----------
+const TEMPAT = {}
+for (const r of RUANGAN) for (const [kunci, t] of Object.entries(r.tempat ?? {})) {
+  TEMPAT[kunci] = {
+    ...t, ruang: r.nama,
+    dekat: [t.dekat[0] + r.x, t.dekat[1] + r.y],
+    di: t.di ? [t.di[0] + r.x, t.di[1] + r.y] : null,
+    dalam: t.dalam !== undefined ? t.dalam + r.x + r.y : null,
+  }
+}
+// Kursi yang digambar sesudah karakter (sofa, bangku taman) perlu urutan kedalaman khusus.
+for (const k of ['sofa-1', 'sofa-2', 'sofa-3']) TEMPAT[k].dalam = 9.4 + 6
+TEMPAT['bangku-taman'].dalam = 4.5 + 17 + 6
+
+// ---------- Peta jalan: petak 0,5 dengan perabot dan sekat sebagai penghalang ----------
+const SEL = 0.5, NX = GX / SEL, NY = GY / SEL
+const blok = Array.from({ length: NX }, () => new Array(NY).fill(false))
+for (const r of RUANGAN) for (const [x0, y0, x1, y1] of r.halang) {
+  for (let i = 0; i < NX; i++) for (let j = 0; j < NY; j++) {
+    const cx = (i + 0.5) * SEL - r.x, cy = (j + 0.5) * SEL - r.y
+    if (cx > x0 - 0.1 && cx < x1 + 0.1 && cy > y0 - 0.1 && cy < y1 + 0.1) blok[i][j] = true
+  }
+}
+function tembus(i, j, ni, nj) {
+  if (ni < 0 || nj < 0 || ni >= NX || nj >= NY || blok[ni][nj]) return false
+  for (const s of SEKAT) {
+    if (s.x !== undefined && ni !== i && Math.max(i, ni) * SEL === s.x) {
+      const y = (j + 0.5) * SEL
+      if (y > s.y0 && y < s.y1 && !s.pintu.some(([p, q]) => y > p && y < q)) return false
+    }
+    if (s.y !== undefined && nj !== j && Math.max(j, nj) * SEL === s.y) {
+      const x = (i + 0.5) * SEL
+      if (x > s.x0 && x < s.x1 && !s.pintu.some(([p, q]) => x > p && x < q)) return false
+    }
+  }
+  return true
+}
+const selDari = (x, y) => [Math.min(NX - 1, Math.max(0, Math.floor(x / SEL))), Math.min(NY - 1, Math.max(0, Math.floor(y / SEL)))]
+function cariJalan([x0, y0], [x1, y1]) {
+  const [si, sj] = selDari(x0, y0), [ti, tj] = selDari(x1, y1)
+  const asal = new Map([[si * NY + sj, -1]])
+  const antre = [[si, sj]]
+  while (antre.length) {
+    const [i, j] = antre.shift()
+    if (i === ti && j === tj) break
+    for (const [di, dj] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) {
+      const ni = i + di, nj = j + dj, k = ni * NY + nj
+      if (asal.has(k) || !(tembus(i, j, ni, nj) || (ni === ti && nj === tj && ni >= 0 && nj >= 0 && ni < NX && nj < NY))) continue
+      asal.set(k, i * NY + j)
+      antre.push([ni, nj])
+    }
+  }
+  if (!asal.has(ti * NY + tj)) return null
+  const sel = []
+  for (let k = ti * NY + tj; k !== -1; k = asal.get(k)) sel.unshift([Math.floor(k / NY), k % NY])
+  // Rapikan: buang titik di tengah garis lurus.
+  const titikJalan = sel.map(([i, j]) => [(i + 0.5) * SEL, (j + 0.5) * SEL])
+  const hasil = []
+  titikJalan.forEach((p, n) => {
+    const a = titikJalan[n - 1], b = titikJalan[n + 1]
+    if (n === 0 || !b || (a[0] - p[0]) * (b[1] - p[1]) !== (a[1] - p[1]) * (b[0] - p[0])) hasil.push(p)
+  })
+  hasil.shift()
+  hasil.push([x1, y1])
+  return hasil
+}
+
+// ---------- Agen ----------
+const KECEPATAN = 1.7 // petak per detik
+const orang = {}
+const dipakai = {} // tempat -> nama
+let data = { agen: [], kantor: { nunggu: 0, gagal: [] } }
+
+function tujuanAgen(o, info, sekarang) {
+  if (o.tugas) return o.tugas.kunci
+  if (o.nama === 'Bos') return 'meja-Bos'
+  if (info.kerja || info.gagal) return 'meja-' + o.nama
+  if (o.tempat && (sekarang < o.ganti || o.tahan > sekarang) && TEMPAT[o.tempat]) return o.tempat
+  // Santai: pilih tempat kosong secara acak (kadang tetap di meja sendiri).
+  const kosong = Object.keys(TEMPAT).filter((k) => TEMPAT[k].santai && (!dipakai[k] || dipakai[k] === o.nama) && k !== o.tempat)
+  o.ganti = sekarang + acakAntara(25e3, 70e3)
+  return Math.random() < 0.2 || !kosong.length ? 'meja-' + o.nama : kosong[Math.floor(Math.random() * kosong.length)]
+}
+function infoAgen(nama) {
+  const a = data.agen.find((x) => x.nama === nama)
+  const gagal = data.kantor.gagal?.find((v) => v.agen === nama)
+  return { a, kerja: a?.keadaan === 'bekerja', gagal }
+}
+function pindah(o, kunci) {
+  if (dipakai[o.tempat] === o.nama) delete dipakai[o.tempat]
+  dipakai[kunci] = o.nama
+  const t = TEMPAT[kunci]
+  const mulai = o.duduk && TEMPAT[o.tempat] ? TEMPAT[o.tempat].dekat : [o.x, o.y]
+  o.jalur = [...(o.duduk ? [mulai] : []), ...(cariJalan(mulai, t.dekat) ?? [t.dekat])]
+  if (t.di) o.jalur.push(t.di)
+  o.tempat = kunci
+  o.tiba = false
+  o.duduk = false
+  o.z = 0
+}
+function tiba(o, sekarang) {
+  const t = TEMPAT[o.tempat]
+  o.tiba = true
+  o.arah = t.arah
+  o.duduk = t.sikap === 'duduk'
+  o.z = o.duduk ? t.z : 0
+  if (o.tugas && o.tempat === o.tugas.kunci && !o.tugas.mulai) {
+    // Sampai di depan lawan bicara: saling berhadapan, lalu percakapan dimulai.
+    o.tugas.mulai = sekarang
+    const b = orang[o.tugas.dengan]
+    if (b && !b.duduk && !b.jalur.length) b.arah = arahKe(o.x - b.x, o.y - b.y)
+  }
+  if (t.santai && t.ucap && !(o.bicara?.sampai > sekarang) && Math.random() < 0.7) o.bicara = { teks: t.ucap[Math.floor(Math.random() * t.ucap.length)], mulai: sekarang, sampai: sekarang + 5000 }
+}
+function siapkanAgen() {
+  const sekarang = Date.now()
+  for (const nama of Object.keys(RUPA)) {
+    if (orang[nama]) continue
+    const o = (orang[nama] = { nama, ...RUPA[nama], x: 0, y: 0, z: 0, arah: 'depan', jalur: [], tempat: null, ganti: 0, langkah: 0 })
+    // Muncul langsung di tempatnya (tanpa berjalan) supaya kantor langsung tampak hidup.
+    const kunci = tujuanAgen(o, infoAgen(nama), sekarang)
+    dipakai[kunci] = nama
+    o.tempat = kunci
+    const t = TEMPAT[kunci]
+    ;[o.x, o.y] = t.di ?? t.dekat
+    o.ganti = sekarang + acakAntara(5e3, 40e3)
+    tiba(o, sekarang)
+    o.bicara = null
+  }
+}
+let waktuLalu = performance.now()
+function gerakkan(kini) {
+  aturNgobrol(Date.now())
+  const dt = Math.min(0.1, (kini - waktuLalu) / 1000)
+  waktuLalu = kini
+  const sekarang = Date.now()
+  for (const o of Object.values(orang)) {
+    const info = infoAgen(o.nama)
+    const tujuan = tujuanAgen(o, info, sekarang)
+    if (tujuan !== o.tempat) pindah(o, tujuan)
+    jalankanPercakapan(o, sekarang)
+    if (o.jalur.length) {
+      const [tx, ty] = o.jalur[0]
+      const dx = tx - o.x, dy = ty - o.y, jarak = Math.hypot(dx, dy), maju = KECEPATAN * dt
+      if (jarak > 0.001) {
+        const sx = dx - dy, sy = dx + dy
+        o.arah = Math.abs(sx) >= Math.abs(sy) * 0.9 ? (sx > 0 ? 'kanan' : 'kiri') : sy > 0 ? 'depan' : 'belakang'
+      }
+      if (jarak <= maju) { o.x = tx; o.y = ty; o.jalur.shift() } else { o.x += (dx / jarak) * maju; o.y += (dy / jarak) * maju }
+      if (!o.jalur.length) tiba(o, sekarang)
+    }
+    o.sikap = o.jalur.length ? 'jalan' : o.duduk ? (info.kerja && o.tempat === 'meja-' + o.nama ? 'ketik' : 'duduk') : 'diri'
+    o.langkah = Math.floor(kini / (o.sikap === 'ketik' ? 160 : 140))
+    o.kedip = (kini + o.nama.length * 900) % 3400 < 130
+  }
+}
+
+// ---------- Interaksi antar agen ----------
+// Agen saling menghampiri lalu bercakap bergantian: serah terima kerja (dari log asli), Bos memanggil agen yang
+// kerjaannya gagal, dan obrolan santai yang isinya diambil dari keadaan kantor saat itu. Semua dari templat, tanpa AI.
+const PEMEGANG = { riset:'Raka', naskah:'Sekar', paket:'Sekar', suara:'Bayu', ilustrasi:'Laras', animasi:'Dewi', qc:'Tari', bos:'Bos', youtube:'Yoga', sosmed:'Nadia' }
+const HASIL = { riset:'riset', naskah:'naskah', paket:'judul & deskripsi', suara:'rekaman suara', ilustrasi:'foto-foto', animasi:'animasi', qc:'cek QC', youtube:'upload', sosmed:'jadwal sosmed' }
+const GILIRAN = { naskah:'tolong tulis naskahnya ya', paket:'tinggal judul & deskripsi', suara:'siap kamu rekam', ilustrasi:'tinggal cari fotonya', animasi:'siap dianimasikan', qc:'tolong dicek ya', youtube:'siap diupload', sosmed:'siap dijadwalkan', riset:'perlu riset ulang' }
+const LANGKAH_CAKAP = 3300
+let jedaNgobrol = Date.now() + 6000
+const arahKe = (dx, dy) => { const sx = dx - dy, sy = dx + dy; return Math.abs(sx) >= Math.abs(sy) * 0.9 ? (sx > 0 ? 'kanan' : 'kiri') : sy > 0 ? 'depan' : 'belakang' }
+const pilih = (a) => a[Math.floor(Math.random() * a.length)]
+const ruangDi = (x, y) => RUANGAN.find((r) => x >= r.x && x < r.x + r.w && y >= r.y && y < r.y + r.d)?.nama ?? ''
+const DEPAN_BOS = [14.3, 9.0], POSISI_BOS = [14.3, 7.1]
+function bicarakan(o, teks, sekarang, lama = 4200) { if (o) o.bicara = { teks, mulai: sekarang, sampai: sekarang + lama } }
+function titikTemu(a, b) {
+  if (b.nama === 'Bos') return DEPAN_BOS
+  const [bx, by] = b.jalur.length ? b.jalur.at(-1) : [b.x, b.y]
+  const calon = [[0.8, 0], [-0.8, 0], [0, 0.8], [0, -0.8], [0.8, 0.8], [-0.8, 0.8], [0.8, -0.8]]
+  for (const [dx, dy] of calon) {
+    const p = [bx + dx, by + dy]
+    if (p[0] < 0.3 || p[1] < 0.3 || p[0] > GX - 0.3 || p[1] > GY - 0.3) continue
+    const [i, j] = selDari(...p)
+    if (blok[i][j] || Object.values(orang).some((o) => o !== a && Math.hypot(o.x - p[0], o.y - p[1]) < 0.4)) continue
+    if (cariJalan([a.x, a.y], p)) return p
+  }
+  return null
+}
+function temui(a, b, naskah) {
+  if (!a || !b || a === b || a.tugas) return false
+  const p = titikTemu(a, b)
+  if (!p) return false
+  const kunci = 'temu-' + a.nama
+  const [bx, by] = b.nama === 'Bos' ? POSISI_BOS : b.jalur.length ? b.jalur.at(-1) : [b.x, b.y]
+  TEMPAT[kunci] = { dekat: p, di: null, arah: arahKe(bx - p[0], by - p[1]), sikap: 'diri', ruang: ruangDi(...p) }
+  a.tugas = { kunci, dengan: b.nama, naskah: naskah.map(([siapa, teks]) => ({ siapa, teks })), mulai: 0 }
+  b.tahan = Date.now() + 60000
+  return true
+}
+function jalankanPercakapan(o, sekarang) {
+  const tg = o.tugas
+  if (!tg) return
+  // Lawan bicara pergi terlalu jauh (mis. dipanggil kerja) atau perjalanan terlalu lama: batalkan.
+  if (!tg.mulai) { tg.berangkat ??= sekarang; if (sekarang - tg.berangkat > 45000) tg.naskah = [] ; else return }
+  tg.naskah.forEach((b, i) => {
+    if (!b.tampil && sekarang >= tg.mulai + i * LANGKAH_CAKAP) { b.tampil = true; bicarakan(orang[b.siapa], b.teks, sekarang, LANGKAH_CAKAP + 700) }
+  })
+  if (sekarang >= (tg.mulai || sekarang) + tg.naskah.length * LANGKAH_CAKAP + 500) {
+    const lawan = orang[tg.dengan]
+    if (lawan) { lawan.tahan = 0; lawan.ganti = Math.max(lawan.ganti, sekarang + 5000) }
+    delete TEMPAT[tg.kunci]
+    delete dipakai[tg.kunci]
+    o.tugas = null
+    o.ganti = 0
+  }
+}
+function obrolanSantai(a, b) {
+  const A = a.nama, B = b.nama, ib = infoAgen(B), k = data.kantor
+  const berdata = []
+  if (B === 'Bos') {
+    berdata.push(k.nunggu
+      ? [[A, `Bos, ada ${k.nunggu} video nunggu dicek lho`], [B, 'Iya, nanti aku tonton semua'], [A, 'Siap Bos!']]
+      : [[A, 'Bos, ada ide topik baru?'], [B, 'Cari fakta unik soal hewan laut ya'], [A, 'Siap, aku catat']])
+  } else if (ib.kerja && ib.a) {
+    const topik = k.topik?.[ib.a.video_id]
+    berdata.push([[A, `Lagi ngerjain apa, ${B}?`], [B, `${KERJA[ib.a.peran] ?? ib.a.peran} VID-${ib.a.video_id}${topik ? `: "${topik.slice(0, 38)}"` : ''}`], [A, 'Mantap, semangat!'], [B, 'Makasih, bentar lagi beres']])
+  }
+  if (k.gagal?.length) {
+    const v = k.gagal[0]
+    berdata.push([[A, `VID-${v.id} gagal di ${HASIL[v.tahap] ?? v.tahap} ya?`], [B, v.agen === B ? 'Iya, aku lagi cek ulang' : `Iya, ${v.agen} lagi benerin`], [A, 'Semoga cepat beres']])
+  }
+  if (k.beres) berdata.push([[A, `Hari ini udah ${k.beres} kerjaan beres`], [B, 'Produktif banget kita'], [A, 'Habis ini ngopi yuk']])
+  const umum = [
+    [[A, 'Kopi di pantry udah diisi belum?'], [B, 'Udah, barusan aku isi'], [A, 'Asik, makasih!']],
+    [[A, 'Mochi tidur terus dari pagi'], [B, 'Kucing paling santai sekantor'], [A, 'Pengen jadi Mochi deh']],
+    [[A, 'Ada ide topik baru nggak?'], [B, 'Gimana kalau fakta soal laut dalam?'], [A, 'Boleh, nanti aku usulin ke Bos']],
+    [[A, 'Hook video kemarin kuat banget'], [B, 'Iya, tiga detik pertama nendang'], [A, 'Pertahankan gaya itu!']],
+    [[A, `${B}, makan siang di mana?`], [B, 'Bawa bekal, mau bareng di pantry?'], [A, 'Yuk!']],
+    [[A, 'Musik di lounge enak juga'], [B, 'Piringan hitamnya Bayu tuh'], [A, 'Pantes santai banget']],
+    [[A, 'Fakta paling aneh yang kamu tahu apa?'], [B, 'Gurita punya tiga jantung!'], [A, 'Serius? Itu harus jadi video']],
+  ]
+  return berdata.length && Math.random() < 0.6 ? pilih(berdata) : pilih(umum)
+}
+function aturNgobrol(sekarang) {
+  if (sekarang < jedaNgobrol) return
+  jedaNgobrol = sekarang + acakAntara(8000, 18000)
+  if (Object.values(orang).filter((o) => o.tugas).length >= 2) return
+  const bebas = (o) => !o.tugas && !(o.tahan > sekarang) && o.tiba
+  const santai = Object.values(orang).filter((o) => o.nama !== 'Bos' && bebas(o) && !infoAgen(o.nama).kerja && !infoAgen(o.nama).gagal)
+  if (!santai.length) return
+  const a = pilih(santai)
+  const calon = Object.values(orang).filter((b) => b !== a && bebas(b) && !b.jalur.length)
+    .sort((p, q) => Math.hypot(p.x - a.x, p.y - a.y) - Math.hypot(q.x - a.x, q.y - a.y)).slice(0, 3)
+  if (calon.length) { const b = pilih(calon); temui(a, b, obrolanSantai(a, b)) }
+}
+/** Peristiwa dari log asli: serah terima kerja, Bos memanggil agen yang gagal, sisanya jadi balon kata biasa. */
+function perankan(o, sekarang) {
+  const m = o.pesan?.match(/^selesai (\w+) → (\w+)$/)
+  if (m && o.video_id) {
+    const dari = orang[o.agen] ?? orang[PEMEGANG[m[1]]], ke = orang[PEMEGANG[m[2]]], vid = `VID-${o.video_id}`
+    let naskah
+    if (ke?.nama === 'Bos') naskah = [[dari?.nama, `Bos, ${vid} siap kamu tonton!`], ['Bos', 'Sip, nanti aku cek'], [dari?.nama, 'Siap, Bos']]
+    else if (m[1] === 'qc' && ['riset', 'naskah'].includes(m[2])) naskah = [[dari?.nama, `${ke?.nama}, ${vid} belum lolos QC, tolong diperbaiki ya`], [ke?.nama, 'Oke, aku cek lagi'], [dari?.nama, 'Makasih!']]
+    else naskah = [[dari?.nama, `${ke?.nama}, ${HASIL[m[1]] ?? m[1]} ${vid} beres, ${GILIRAN[m[2]] ?? 'giliranmu'}`], [ke?.nama, 'Siap, aku kerjakan sekarang!'], [dari?.nama, 'Makasih!']]
+    if (dari && ke && dari !== ke && temui(dari, ke, naskah)) return
+  }
+  const g = o.pesan?.match(/^gagal (\w+) \(percobaan \d+\): ([\s\S]*)$/)
+  if (g && orang[o.agen] && orang.Bos && o.agen !== 'Bos') {
+    bicarakan(orang.Bos, `${o.agen}, ke ruanganku sebentar ya`, sekarang, 4500)
+    const alasan = g[2].length > 70 ? g[2].slice(0, 68) + '…' : g[2]
+    if (temui(orang[o.agen], orang.Bos, [[o.agen, `Maaf Bos, VID-${o.video_id} gagal: ${alasan}`], ['Bos', 'Oke, perbaiki dan kabari ya'], [o.agen, 'Siap, Bos!']])) return
+  }
+  bicarakan(orang[o.agen], o.teks, sekarang, LAMA_BICARA)
+}
+
+// ---------- Gambar dunia ----------
+const SEKAT_BAGIAN = bagianSekat()
+function gambarDunia(t) {
+  g.clearRect(0, 0, W, H)
+  g.drawImage(latar, 0, 0)
+  const st = { kerja: new Set(data.agen.filter((a) => a.keadaan === 'bekerja').map((a) => a.nama)), nunggu: data.kantor.nunggu }
+  const daftar = [...SEKAT_BAGIAN]
+  for (const r of RUANGAN) for (const b of r.perabot(t, st)) daftar.push({ dalam: b.dalam + r.x + r.y, gambar() { ROX = r.x; ROY = r.y; b.gambar(); ROX = ROY = 0 } })
+  for (const o of Object.values(orang)) {
+    const t = TEMPAT[o.tempat]
+    daftar.push({ dalam: o.duduk && o.tiba && t?.dalam != null ? t.dalam : o.x + o.y + (o.duduk ? 0.1 : 0), orang: o })
+  }
+  daftar.sort((a, b) => a.dalam - b.dalam)
+  for (const d of daftar) {
+    if (!d.orang) { d.gambar(); continue }
+    const o = d.orang
+    const [kx, ky] = P(o.x, o.y, o.z)
+    const [px, py] = gambarOrang(o, kx, ky)
+    o.layar = { px, py, kaki: o.kaki }
+  }
+  // Cahaya siang lembut dari jendela-jendela belakang.
+  g.globalCompositeOperation = 'lighter'
+  const siang = g.createRadialGradient(...P(10, 2, 40), 10, ...P(10, 2, 40), 900)
+  siang.addColorStop(0, 'rgba(255,240,210,.10)'); siang.addColorStop(1, 'rgba(255,240,210,0)')
+  g.fillStyle = siang
+  g.fillRect(0, 0, W, H)
+  g.globalCompositeOperation = 'source-over'
+}
+
+// ---------- Kamera ----------
+const peta = document.getElementById('peta')
+const layar = document.getElementById('layar')
+const x = layar.getContext('2d')
+const kamera = { z: 0.5, x: 0, y: 0 }
+let ZOOM_MIN = 0.3
+const ZOOM_MAKS = 3
+let animasiKamera = null
+function ukurLayar() {
+  const dpr = window.devicePixelRatio || 1
+  layar.width = Math.round(peta.clientWidth * dpr)
+  layar.height = Math.round(peta.clientHeight * dpr)
+  ZOOM_MIN = Math.min(peta.clientWidth / W, peta.clientHeight / H) * 0.9
+  batasi()
+}
+function batasi() {
+  kamera.z = Math.min(ZOOM_MAKS, Math.max(ZOOM_MIN, kamera.z))
+  const lw = W * kamera.z, lh = H * kamera.z, cw = peta.clientWidth, ch = peta.clientHeight
+  kamera.x = lw <= cw ? (cw - lw) / 2 : Math.min(cw * 0.15, Math.max(cw * 0.85 - lw, kamera.x))
+  kamera.y = lh <= ch ? (ch - lh) / 2 : Math.min(ch * 0.15, Math.max(ch * 0.85 - lh, kamera.y))
+}
+function zoomDi(faktor, cx, cy) {
+  const z = Math.min(ZOOM_MAKS, Math.max(ZOOM_MIN, kamera.z * faktor))
+  kamera.x = cx - (cx - kamera.x) * (z / kamera.z)
+  kamera.y = cy - (cy - kamera.y) * (z / kamera.z)
+  kamera.z = z
+  animasiKamera = null
+  batasi()
+}
+function zoomTombol(f) { zoomDi(f, peta.clientWidth / 2, peta.clientHeight / 2) }
+function arahkan(px, py, z) {
+  const cw = peta.clientWidth, ch = peta.clientHeight
+  z = Math.min(ZOOM_MAKS, Math.max(ZOOM_MIN, z))
+  animasiKamera = { dari: { ...kamera }, ke: { z, x: cw / 2 - px * z, y: ch / 2 - py * z }, mulai: performance.now() }
+}
+function semua() { arahkan(W / 2, H / 2, Math.min(peta.clientWidth / W, peta.clientHeight / H)) }
+function keRuang(r) {
+  const [px, py] = P(r.x + r.w / 2, r.y + r.d / 2, 14)
+  const lebar = (r.w + r.d) * 16 * K
+  arahkan(px, py, Math.min(peta.clientWidth / (lebar * 1.25), peta.clientHeight / (lebar * 0.85)))
+}
+peta.addEventListener('wheel', (e) => {
+  e.preventDefault()
+  const k = peta.getBoundingClientRect()
+  zoomDi(e.deltaY < 0 ? 1.15 : 1 / 1.15, e.clientX - k.left, e.clientY - k.top)
+}, { passive: false })
+const jari = new Map()
+let jarakAwal = 0, gerakTotal = 0
+peta.addEventListener('pointerdown', (e) => {
+  if (e.target.closest('.zoom')) return
+  peta.setPointerCapture(e.pointerId)
+  jari.set(e.pointerId, { x: e.clientX, y: e.clientY })
+  peta.classList.add('geser')
+  gerakTotal = 0
+  animasiKamera = null
+  if (jari.size === 2) { const [a, b] = [...jari.values()]; jarakAwal = Math.hypot(a.x - b.x, a.y - b.y) }
+})
+peta.addEventListener('pointermove', (e) => {
+  const lalu = jari.get(e.pointerId)
+  if (!lalu) return
+  const kini = { x: e.clientX, y: e.clientY }
+  jari.set(e.pointerId, kini)
+  gerakTotal += Math.abs(kini.x - lalu.x) + Math.abs(kini.y - lalu.y)
+  if (jari.size === 1) { kamera.x += kini.x - lalu.x; kamera.y += kini.y - lalu.y; batasi() }
+  else if (jari.size === 2) {
+    const [a, b] = [...jari.values()]
+    const jarak = Math.hypot(a.x - b.x, a.y - b.y)
+    const k = peta.getBoundingClientRect()
+    if (jarakAwal) zoomDi(jarak / jarakAwal, (a.x + b.x) / 2 - k.left, (a.y + b.y) / 2 - k.top)
+    jarakAwal = jarak
+  }
+})
+const lepas = (e) => {
+  // Ketukan (bukan geser) di nama agen = saring obrolan agen itu.
+  if (jari.size === 1 && gerakTotal < 6) {
+    const k = peta.getBoundingClientRect(), cx = e.clientX - k.left, cy = e.clientY - k.top
+    const kena = labelKlik.find((l) => cx >= l.x && cx <= l.x + l.w && cy >= l.y && cy <= l.y + l.h)
+    if (kena) kena.nama === 'Bos' ? (location.href = '/') : saring(kena.nama)
+  }
+  jari.delete(e.pointerId); jarakAwal = 0
+  if (!jari.size) peta.classList.remove('geser')
+}
+peta.addEventListener('pointerup', lepas)
+peta.addEventListener('pointercancel', lepas)
+window.addEventListener('resize', ukurLayar)
+
+// ---------- Label nama, status, balon kata ----------
+let labelKlik = []
+function kotakBulat(px, py, w, h, r) {
+  x.beginPath(); x.moveTo(px + r, py); x.arcTo(px + w, py, px + w, py + h, r); x.arcTo(px + w, py + h, px, py + h, r); x.arcTo(px, py + h, px, py, r); x.arcTo(px, py, px + w, py, r); x.closePath()
+}
+function bungkus(teks, lebarMaks) {
+  const kata = teks.split(' '), baris = []
+  let b = ''
+  for (const k of kata) { const coba = b ? b + ' ' + k : k; if (x.measureText(coba).width > lebarMaks && b) { baris.push(b); b = k } else b = coba }
+  if (b) baris.push(b)
+  return baris.slice(0, 3)
+}
+function statusTeks(o) {
+  const { a, kerja, gagal } = infoAgen(o.nama)
+  if (o.nama === 'Bos') return data.kantor.nunggu ? { teks: `${data.kantor.nunggu} video menunggu kamu`, warna: '#f5a524' } : { teks: 'Semua beres', warna: null }
+  if (gagal) return { teks: `${KERJA[gagal.tahap] ?? gagal.tahap} VID-${gagal.id} gagal`, warna: '#ff5d5d' }
+  if (kerja) return { teks: `${KERJA[a.peran] ?? a.peran}${a.video_id ? ' VID-' + a.video_id : ''} · ${berapaLama(a.sejak)}`, warna: '#3ddc84' }
+  return { teks: o.tugas ? `ngobrol sama ${o.tugas.dengan}` : o.jalur.length ? `ke ${TEMPAT[o.tempat]?.ruang ?? '...'}` : 'santai', warna: null }
+}
+function gambarLabel() {
+  labelKlik = []
+  const z = kamera.z, sekarang = Date.now()
+  const daftar = Object.values(orang).filter((o) => o.layar).sort((a, b) => a.layar.kaki - b.layar.kaki)
+  for (const o of daftar) {
+    const sx = o.layar.px * z + kamera.x, kaki = o.layar.kaki * z + kamera.y, kepala = o.layar.py * z + kamera.y
+    const st = statusTeks(o)
+    const lengkap = z >= 0.75 || st.warna
+    x.font = '600 11px system-ui, sans-serif'
+    const nama = o.nama
+    x.font = '400 10px system-ui, sans-serif'
+    const lebarSt = lengkap ? x.measureText(st.teks).width : 0
+    x.font = '700 11px system-ui, sans-serif'
+    const lebarNm = x.measureText(nama).width
+    const w = Math.max(lebarNm, lebarSt) + 14, h = lengkap ? 30 : 17
+    const lx = Math.round(sx - w / 2), ly = Math.round(kaki + 3)
+    x.fillStyle = 'rgba(12,15,22,.86)'
+    kotakBulat(lx, ly, w, h, 6); x.fill()
+    if (st.warna) { x.strokeStyle = st.warna; x.lineWidth = 1.5; x.stroke() }
+    x.fillStyle = '#fff'
+    x.fillText(nama, lx + 7, ly + 12.5)
+    if (lengkap) { x.font = '400 10px system-ui, sans-serif'; x.fillStyle = st.warna ?? '#8b93a1'; x.fillText(st.teks, lx + 7, ly + 25) }
+    labelKlik.push({ nama, x: lx, y: ly, w, h })
+    // Tanda di atas kepala: denyut hijau (kerja), tanda seru merah (gagal), angka oranye (Bos).
+    const ty = kepala - 10
+    if (st.warna === '#3ddc84') {
+      const n = (sekarang / 1600) % 1
+      x.strokeStyle = `rgba(61,220,132,${1 - n})`; x.lineWidth = 2
+      x.beginPath(); x.arc(sx, ty, 4 + n * 7, 0, Math.PI * 2); x.stroke()
+      x.fillStyle = '#3ddc84'; x.beginPath(); x.arc(sx, ty, 4, 0, Math.PI * 2); x.fill()
+    } else if (st.warna) {
+      const naik = Math.sin(sekarang / 250) * 2
+      x.fillStyle = st.warna; x.beginPath(); x.arc(sx, ty - 3 + naik, 9, 0, Math.PI * 2); x.fill()
+      x.fillStyle = '#fff'; x.font = '800 12px system-ui, sans-serif'
+      const tanda = o.nama === 'Bos' ? String(data.kantor.nunggu) : '!'
+      x.fillText(tanda, sx - x.measureText(tanda).width / 2, ty + 1 + naik)
+    }
+    // Balon kata.
+    if (o.bicara && o.bicara.sampai > sekarang) {
+      x.font = '500 12px system-ui, sans-serif'
+      const tampil = Math.min(o.bicara.teks.length, Math.floor((sekarang - o.bicara.mulai) / 30))
+      const baris = bungkus(o.bicara.teks, 200)
+      const bw = Math.max(...baris.map((b) => x.measureText(b).width)) + 18, bh = baris.length * 16 + 10
+      const bx = Math.round(sx - bw / 2), by = Math.round(kepala - 24 - bh)
+      x.fillStyle = '#fffbeb'; x.strokeStyle = '#15111c'; x.lineWidth = 2
+      kotakBulat(bx, by, bw, bh, 8); x.fill(); x.stroke()
+      x.beginPath(); x.moveTo(sx - 6, by + bh); x.lineTo(sx, by + bh + 8); x.lineTo(sx + 6, by + bh); x.fill()
+      x.fillStyle = '#1f2937'
+      let sisa = tampil
+      baris.forEach((b, i) => { x.fillText(b.slice(0, Math.max(0, sisa)), bx + 9, by + 18 + i * 16); sisa -= b.length + 1 })
+    }
+  }
+}
+
+// ---------- Putaran gambar ----------
+let terakhirGambar = 0
+function putar(kini) {
+  requestAnimationFrame(putar)
+  if (kini - terakhirGambar < 33) return
+  terakhirGambar = kini
+  gerakkan(kini)
+  if (animasiKamera) {
+    const u = Math.min(1, (kini - animasiKamera.mulai) / 600), e = 1 - Math.pow(1 - u, 3)
+    for (const k of ['z', 'x', 'y']) kamera[k] = animasiKamera.dari[k] + (animasiKamera.ke[k] - animasiKamera.dari[k]) * e
+    if (u >= 1) animasiKamera = null
+    batasi()
+  }
+  gambarDunia(kini)
+  const dpr = window.devicePixelRatio || 1
+  x.setTransform(1, 0, 0, 1, 0, 0)
+  x.clearRect(0, 0, layar.width, layar.height)
+  x.imageSmoothingEnabled = false
+  x.setTransform(dpr * kamera.z, 0, 0, dpr * kamera.z, dpr * kamera.x, dpr * kamera.y)
+  x.drawImage(kecil, 0, 0)
+  x.setTransform(dpr, 0, 0, dpr, 0, 0)
+  gambarLabel()
+}
+
+// ---------- Obrolan ----------
+let saringan = null, dataObrolan = [], obrolanTerakhir = 0, nungguLalu = null
+function saring(nama) {
+  saringan = nama
+  const f = document.getElementById('filter')
+  f.hidden = !nama
+  f.textContent = nama ? `hanya ${nama} · tampilkan semua ✕` : ''
+  tampilObrolan(dataObrolan, false)
+}
+function tampilObrolan(daftar, tandaiBaru) {
+  const el = document.getElementById('obrolan')
+  const isi = saringan ? daftar.filter((o) => o.agen === saringan) : daftar
+  el.innerHTML = isi.map((o) => {
+    const a = AGEN[o.agen] ?? { ikon:'💬', peran:'', warna:'#3a3f4a' }
+    return `<div class="pesan ${tandaiBaru && o.id > obrolanTerakhir ? 'baru' : ''}">
+      <div class="ava" style="background:${a.warna}">${a.ikon}</div>
+      <div><div class="nm"><b>${esc(o.agen)}</b>${esc(a.peran)} · ${jamWib(o.waktu)}</div><div class="tx">${esc(o.teks)}</div></div>
+    </div>`
+  }).join('') || '<div class="nm" style="padding:10px">Belum ada obrolan.</div>'
+}
+async function muat() {
+  const [agen, kantor] = await Promise.all([api('/api/agen'), api('/api/kantor')])
+  data = { agen, kantor }
+  // Pesan baru (bukan saat halaman pertama dibuka) muncul sebagai balon kata di atas agennya.
+  const sekarang = Date.now()
+  for (const o of [...kantor.obrolan].reverse()) if (o.id > obrolanTerakhir && obrolanTerakhir && orang[o.agen]) perankan(o, sekarang)
+  if (orang.Bos && nungguLalu !== null && kantor.nunggu > nungguLalu) bicarakan(orang.Bos, `Ada ${kantor.nunggu} video nunggu aku cek nih`, sekarang, 5000)
+  nungguLalu = kantor.nunggu
+  dataObrolan = kantor.obrolan
+  tampilObrolan(kantor.obrolan, !!obrolanTerakhir)
+  obrolanTerakhir = kantor.obrolan[0]?.id ?? obrolanTerakhir
+  document.getElementById('angka').innerHTML = [['Menunggu kamu', kantor.nunggu], ['Sedang jalan', kantor.jalan], ['Beres hari ini', kantor.beres]].map(([t, n]) => `<span>${t} <b>${n}</b></span>`).join('')
+}
+
+;(async () => {
+  gambarLatarGedung()
+  const tab = document.getElementById('tab')
+  tab.innerHTML = ['Semua', ...RUANGAN.map((r) => r.nama)].map((n, i) => `<button class="${i ? '' : 'aktif'}" data-i="${i - 1}">${esc(n)}</button>`).join('')
+  tab.querySelectorAll('button').forEach((b) => b.addEventListener('click', () => {
+    const i = Number(b.dataset.i)
+    i < 0 ? semua() : keRuang(RUANGAN[i])
+    tab.querySelectorAll('button').forEach((c) => c.classList.toggle('aktif', c === b))
+  }))
+  ukurLayar()
+  kamera.z = Math.min(peta.clientWidth / W, peta.clientHeight / H)
+  // Di HP gedung utuh terlalu kecil: mulai dari bagian tengah yang diperbesar.
+  if (peta.clientWidth < 600) kamera.z *= 2.2
+  kamera.x = peta.clientWidth / 2 - (W / 2) * kamera.z
+  kamera.y = peta.clientHeight / 2 - (H / 2) * kamera.z
+  batasi()
+  await muat()
+  siapkanAgen()
+  requestAnimationFrame(putar)
+  setInterval(muat, 4000)
+})()
+</script>
+</body>
+</html>
