@@ -5,6 +5,7 @@ import { db, simpan, ambil, catat } from './db.ts'
 import { mulaiOrchestrator } from './orchestrator.ts'
 import { tambahGaya } from './gaya.ts'
 import { cekTandaMedia } from './repliz.ts'
+import { obrolan, ringkasanKantor } from './kantor.ts'
 
 const app = express()
 app.use(express.json())
@@ -39,6 +40,11 @@ app.get('/api/video', (_req, res) => {
 
 app.get('/api/agen', (_req, res) => {
   res.json(db.prepare('SELECT * FROM agen ORDER BY nama').all())
+})
+
+// Ringkasan kerjaan + obrolan agen untuk beranda kantor.
+app.get('/api/kantor', (_req, res) => {
+  res.json({ ...ringkasanKantor(), obrolan: obrolan() })
 })
 
 app.get('/api/log', (_req, res) => {
