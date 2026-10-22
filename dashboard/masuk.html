@@ -1,0 +1,97 @@
+<!doctype html>
+<html lang="id">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex">
+<title>Masuk · AI Virtual Office</title>
+<link rel="stylesheet" href="/gaya-pixel.css">
+<style>
+  html, body { min-height:100%; }
+  body { display:grid; place-items:center; padding:24px 16px 40px; min-height:100vh; }
+  .gantung { width:100%; max-width:360px; transform-origin:50% 0; animation:ayun 1.1s ease-out; }
+  @keyframes ayun { 0% { transform:rotate(-7deg); } 35% { transform:rotate(4deg); } 65% { transform:rotate(-2deg); } 100% { transform:rotate(0); } }
+  .tali { width:34px; height:96px; margin:0 auto -6px; background:repeating-linear-gradient(var(--oranye) 0 12px, #c65d2a 12px 24px); border:3px solid var(--tinta); border-bottom:0; }
+  .klip { width:70px; height:22px; margin:0 auto; background:#9ca3af; border:3px solid var(--tinta); box-shadow:inset 0 -6px 0 #6b7280; }
+  .id { background:var(--kertas2); border:4px solid var(--tinta); box-shadow:8px 8px 0 var(--tinta); }
+  .id.goyang { animation:goyang .4s; }
+  @keyframes goyang { 25% { transform:translateX(-8px); } 50% { transform:translateX(7px); } 75% { transform:translateX(-4px); } }
+  .atas-id { background:var(--toska); color:#fff; padding:12px 16px; border-bottom:4px solid var(--tinta); display:flex; justify-content:space-between; align-items:center; }
+  .atas-id b { font-family:var(--pixel); font-size:10px; }
+  .atas-id span { font-family:var(--angka); font-size:22px; }
+  .isi { padding:18px 18px 20px; }
+  .foto { display:flex; gap:14px; align-items:center; margin-bottom:16px; }
+  .foto img { width:92px; height:98px; flex:0 0 auto; object-fit:cover; image-rendering:pixelated; border:3px solid var(--tinta); background:#a7d3a1; }
+  .foto b { font-family:var(--pixel); font-size:14px; display:block; margin-bottom:6px; }
+  .foto small { display:block; color:var(--redup); }
+  .lv { display:inline-block; margin-top:6px; font-family:var(--pixel); font-size:8px; background:var(--kuning); border:2px solid var(--tinta); padding:4px 6px; }
+  label { display:block; font-family:var(--pixel); font-size:9px; margin:0 0 8px; }
+  .baris { display:flex; }
+  .baris .px-input { flex:1; font-size:16px; padding:12px; }
+  .lihat { flex:0 0 auto; width:52px; border:3px solid var(--tinta); border-left:0; background:var(--putih); cursor:pointer; font-family:var(--pixel); font-size:8px; }
+  .masuk { width:100%; margin-top:14px; font-size:11px; padding:14px; }
+  .masuk:disabled { opacity:.7; cursor:wait; }
+  .pesan-login { display:none; margin-top:12px; font-size:13px; padding:8px 10px; border:2px solid var(--tinta); background:#fee2e2; }
+  .pesan-login.ada { display:block; }
+  .kode { height:34px; margin-top:16px; background:repeating-linear-gradient(90deg, var(--tinta) 0 3px, transparent 3px 5px, var(--tinta) 5px 6px, transparent 6px 10px, var(--tinta) 10px 14px, transparent 14px 16px); }
+  .bawah { text-align:center; margin-top:22px; font-size:12px; color:#b9b3c9; }
+</style>
+</head>
+<body>
+<main class="gantung">
+  <div class="tali"></div><div class="klip"></div>
+  <div class="id" id="kartu">
+    <div class="atas-id"><b>KARTU AKSES</b><span id="jam"></span></div>
+    <div class="isi">
+      <div class="foto">
+        <img id="foto" alt="">
+        <div><b>BOS</b><small>AI Virtual Office</small><small>Bet You Didn't Know</small><span class="lv">AKSES PENUH</span></div>
+      </div>
+      <form method="post" action="/masuk" id="form">
+        <input type="hidden" name="ke" id="ke">
+        <label for="sandi">PIN / KATA SANDI</label>
+        <div class="baris">
+          <input class="px-input" id="sandi" name="sandi" type="password" autocomplete="current-password" required autofocus>
+          <button class="lihat" type="button" id="lihat" aria-label="Lihat kata sandi">LIHAT</button>
+        </div>
+        <button class="px-tombol ok masuk" id="tombol">TEMPELKAN KARTU</button>
+        <div class="pesan-login" id="pesan" role="alert"></div>
+      </form>
+      <div class="kode"></div>
+    </div>
+  </div>
+  <p class="bawah">Koneksi aman (HTTPS) · login tersimpan 30 hari</p>
+</main>
+<script src="/kantor/karakter.js"></script>
+<script>
+document.getElementById('foto').src = potret('Bos')
+const jam = () => document.getElementById('jam').textContent = new Date().toLocaleTimeString('id-ID', { hour:'2-digit', minute:'2-digit' })
+jam(); setInterval(jam, 10000)
+
+const q = new URLSearchParams(location.search)
+document.getElementById('ke').value = q.get('ke') || '/'
+const [jenis, angka] = (q.get('pesan') || '').split(':')
+const pesan = document.getElementById('pesan'), tombol = document.getElementById('tombol')
+if (jenis === 'salah') pesan.textContent = `Kata sandi salah. Sisa ${angka} percobaan sebelum dikunci.`
+if (jenis === 'terkunci') {
+  pesan.textContent = `Terlalu banyak salah. Coba lagi dalam ${angka} menit.`
+  tombol.disabled = true
+  setTimeout(() => { tombol.disabled = false; pesan.classList.remove('ada') }, Number(angka) * 60000)
+}
+if (jenis) {
+  pesan.classList.add('ada')
+  document.getElementById('kartu').classList.add('goyang')
+  history.replaceState(null, '', '/masuk' + (q.get('ke') ? '?ke=' + encodeURIComponent(q.get('ke')) : ''))
+}
+
+const sandi = document.getElementById('sandi'), lihat = document.getElementById('lihat')
+lihat.onclick = () => {
+  const buka = sandi.type === 'password'
+  sandi.type = buka ? 'text' : 'password'
+  lihat.textContent = buka ? 'TUTUP' : 'LIHAT'
+  sandi.focus()
+}
+document.getElementById('form').onsubmit = () => { tombol.disabled = true; tombol.textContent = 'MEMERIKSA...' }
+</script>
+</body>
+</html>

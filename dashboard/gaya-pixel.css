@@ -29,6 +29,8 @@ a { color:var(--toska); }
 .atas nav a:not(.aktif):hover { border-color:var(--tinta); }
 .atas .kanan { display:flex; align-items:center; gap:12px; }
 .tgl { font-family:var(--angka); font-size:20px; white-space:nowrap; }
+.keluar { margin:0; }
+.keluar .px-tombol { font-size:8px; padding:8px 9px; }
 .ava-bos { width:40px; height:42px; object-fit:cover; image-rendering:pixelated; border:3px solid var(--tinta); background:#a7d3a1; }
 
 /* Tombol dan isian */

@@ -189,7 +189,7 @@ systemctl start ai-virtual-office
 journalctl -u ai-virtual-office -f
 ```
 
-Buka alamat dashboard dari HP atau laptop. Login dengan username apa saja dan password dari `DASHBOARD_PASSWORD`. Semua layanan otomatis hidup lagi kalau VPS restart.
+Buka alamat dashboard dari HP atau laptop. Login di halaman masuk dengan password dari `DASHBOARD_PASSWORD`. Login tersimpan 30 hari; 5 kali salah = dikunci 15 menit. Ganti password = semua perangkat harus login ulang. Semua layanan otomatis hidup lagi kalau VPS restart.
 
 **Backup otomatis (gratis):** setiap jam 03.00, `deploy/backup.sh` menyimpan database, `.env`, `rahasia/`, aturan gaya, dan laporan manajer ke `/home/studio/backup`. Yang disimpan adalah 14 hari terakhir. Jadi backup berbayar dari penyedia VPS tidak perlu. Sesekali ambil salinannya ke laptop, supaya aman kalau VPS-nya sendiri bermasalah:
 

@@ -33,7 +33,7 @@
   <header class="atas px-kotak">
     <a class="logo" href="/"><span class="logo-ikon"></span><div><b>AI Virtual Office</b><small>Bet You Didn't Know</small></div></a>
     <nav><a href="/">Dashboard</a><a class="aktif" href="/kantor">Kantor live</a></nav>
-    <div class="kanan"><img class="ava-bos" id="avaBos" alt="Bos"></div>
+    <div class="kanan"><img class="ava-bos" id="avaBos" alt="Bos"><form method="post" action="/keluar" class="keluar"><button class="px-tombol" title="Keluar">KELUAR</button></form></div>
   </header>
   <div class="angka" id="angka"></div>
   <div class="tab" id="tab"></div>
@@ -58,7 +58,11 @@
 <script src="/kantor/gedung.js"></script>
 <script>
 const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&':'&amp;', '<':'&lt;', '>':'&gt;', '"':'&quot;', "'":'&#39;' }[c]))
-async function api(url) { const r = await fetch(url); return r.json() }
+async function api(url) {
+  const r = await fetch(url)
+  if (r.status === 401) location.href = '/masuk?ke=/kantor'
+  return r.json()
+}
 
 // Sama dengan dashboard (index.html).
 const AGEN = {

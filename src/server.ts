@@ -1,11 +1,11 @@
 import express from 'express'
-import { timingSafeEqual } from 'node:crypto'
 import { rmSync } from 'node:fs'
 import { db, simpan, ambil, catat } from './db.ts'
 import { mulaiOrchestrator } from './orchestrator.ts'
 import { tambahGaya } from './gaya.ts'
 import { cekTandaMedia } from './repliz.ts'
 import { obrolan, ringkasanKantor } from './kantor.ts'
+import { pasangLogin } from './masuk.ts'
 
 const app = express()
 app.use(express.json())
@@ -19,17 +19,9 @@ app.get('/publik/:id/:tanda/:berkas', (req, res) => {
   res.sendFile(berkas, { root: process.cwd() })
 })
 
-// Password dashboard (wajib di VPS). Browser akan menampilkan kotak login.
+// Password dashboard (wajib di VPS): halaman /masuk, lalu cookie sesi.
 const SANDI = process.env.DASHBOARD_PASSWORD || ''
-app.use((req, res, next) => {
-  if (!SANDI) return next()
-  const [, b64] = (req.headers.authorization ?? '').split(' ')
-  const sandi = Buffer.from(b64 ?? '', 'base64').toString().split(':').slice(1).join(':')
-  const a = Buffer.from(sandi)
-  const b = Buffer.from(SANDI)
-  if (a.length === b.length && timingSafeEqual(a, b)) return next()
-  res.set('WWW-Authenticate', 'Basic realm="studio"').status(401).send('Perlu login')
-})
+pasangLogin(app)
 
 // Sebelum static: folder dashboard/kantor/ akan membuat /kantor dialihkan ke /kantor/.
 app.get(['/kantor', '/kantor/'], (_req, res) => res.sendFile('kantor.html', { root: 'dashboard' }))
