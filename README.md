@@ -159,6 +159,8 @@ Sudah terpasang tanpa domain dan mau pindah ke HTTPS? Arahkan subdomain ke IP VP
 
 Setelah SSH key terpasang dan login tanpa password berhasil, jalankan `sudo bash /opt/ai-virtual-office/deploy/kunci-ssh.sh` untuk mematikan login password/root dan memasang fail2ban. Skrip berhenti sendiri kalau akunmu belum punya key.
 
+Cek keamanan kapan saja (hanya membaca, tidak mengubah apa pun): `sudo bash /opt/ai-virtual-office/deploy/cek-keamanan.sh`. Semua baris harus `[OK]`.
+
 Lalu buat `.env`:
 
 ```

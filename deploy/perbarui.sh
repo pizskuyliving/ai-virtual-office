@@ -33,11 +33,23 @@ fi
 
 echo '== 2. Izin file'
 chown -R studio:studio "$APP"
-chmod +x "$APP/kantor/bin/studio" "$APP/deploy/perbarui.sh" "$APP/deploy/pasang-domain.sh" "$APP/deploy/kunci-ssh.sh"
+# Kunci dan data hanya bisa dibaca user studio (dan root).
+chmod 600 "$APP/.env" 2>/dev/null || true
+for d in rahasia data; do [ -d "$APP/$d" ] && chmod 700 "$APP/$d"; done
+chmod +x "$APP/kantor/bin/studio" "$APP/deploy/perbarui.sh" "$APP/deploy/pasang-domain.sh" "$APP/deploy/kunci-ssh.sh" "$APP/deploy/cek-keamanan.sh"
 # Satpam milik root supaya manajer AI (user studio) tidak bisa mengubah aturannya sendiri.
 chown -R root:root "$APP/deploy/satpam" "$APP/.git"
 node "$APP/deploy/satpam/buat-settings.mjs" /etc/claude-code/managed-settings.json >/dev/null
 chmod 644 /etc/claude-code/managed-settings.json
+
+# fail2ban juga menjaga halaman login dashboard (kalau fail2ban sudah dipasang lewat kunci-ssh.sh).
+if command -v fail2ban-client >/dev/null; then
+  if ! cmp -s deploy/fail2ban/dashboard.conf /etc/fail2ban/filter.d/ai-office-masuk.conf || ! cmp -s deploy/fail2ban/jail.conf /etc/fail2ban/jail.d/ai-office-masuk.conf; then
+    cp deploy/fail2ban/dashboard.conf /etc/fail2ban/filter.d/ai-office-masuk.conf
+    cp deploy/fail2ban/jail.conf /etc/fail2ban/jail.d/ai-office-masuk.conf
+    systemctl reload fail2ban || systemctl restart fail2ban
+  fi
+fi
 
 echo '== 3. Dependensi (hanya kalau package-lock.json berubah)'
 if [ "$LAMA" != "$BARU" ] && git diff --quiet "$LAMA" "$BARU" -- package-lock.json; then

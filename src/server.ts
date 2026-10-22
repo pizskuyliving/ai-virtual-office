@@ -8,7 +8,17 @@ import { obrolan, ringkasanKantor } from './kantor.ts'
 import { pasangLogin } from './masuk.ts'
 
 const app = express()
-app.use(express.json())
+app.disable('x-powered-by')
+// Header keamanan dasar (Caddy menambah HSTS dan nosniff di depan).
+app.use((_req, res, next) => {
+  res.set({
+    'Content-Security-Policy': "frame-ancestors 'none'; base-uri 'self'; form-action 'self'; object-src 'none'",
+    'Permissions-Policy': 'camera=(), microphone=(), geolocation=(), payment=()',
+    'Cross-Origin-Opener-Policy': 'same-origin',
+  })
+  next()
+})
+app.use(express.json({ limit: '100kb' }))
 
 // Tautan publik untuk Repliz (dipasang SEBELUM password): hanya video yang sudah disetujui Bos,
 // dan hanya dengan tanda tangan yang benar. Selain itu jawabannya 404.
