@@ -113,7 +113,8 @@ function rencanakan(naskah: PropsShort['naskah'], kata: Kata[], fps: number, tot
     const mulaiBaris = waktuBaris(baris, kataIni, dari, fps, lama, reaksi ? LAMA_REAKSI - 2 : 0)
     // Peraga dan foto muncul bersama baris kedua, tapi paling lambat 1 detik setelah adegan mulai supaya
     // bagian tengah layar tidak kosong lama saat narasi adegan panjang.
-    const mulaiPeraga = Math.min(Math.max(mulaiBaris[1] ?? 12, 10), 30, Math.max(10, lama - 40))
+    // Adegan pertama (hook): peraga dan foto langsung tampil, supaya frame awal tidak kosong saat orang scroll.
+    const mulaiPeraga = n === 0 ? 4 : Math.min(Math.max(mulaiBaris[1] ?? 12, 10), 30, Math.max(10, lama - 40))
     return { a, n, foto: gambar?.[n] ?? null, dari, lama, kata: kataIni, baris, mulaiBaris, mulaiPeraga, reaksi, sapu: n > 0 && !reaksi && n % 3 === 0, kunci }
   })
 }

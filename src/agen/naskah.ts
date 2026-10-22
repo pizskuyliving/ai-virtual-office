@@ -6,7 +6,8 @@ import { aturanBahasa, aturanTema } from '../bahasa.ts'
 import { ringkasanUntukNaskah, videoSebelumnya } from '../kemiripan.ts'
 import { cekAngkaLayar, rapikanTahun } from '../konsisten.ts'
 
-const MAKS_KATA = 130
+// Target 30-40 detik: Shorts pendek lebih banyak ditonton sampai habis (dan diulang).
+const MAKS_KATA = 95
 
 export async function agenNaskah(v: Video) {
   const sebelumnya = ringkasanUntukNaskah(videoSebelumnya(v.id))
@@ -14,15 +15,17 @@ export async function agenNaskah(v: Video) {
       'Kamu penulis naskah YouTube Shorts yang santai, jelas, dan bikin penasaran.',
       aturanBahasa(),
       aturanTema(),
-      'Hook di kalimat pertama (maksimal 2 detik). Total narasi 90-120 kata (hitung!). 5-7 adegan, tiap narasi 1-2 kalimat pendek.',
-      'Hanya pakai fakta dari daftar fakta riset. Setiap angka, tahun, nama, dan tempat di narasi harus persis sama dengan riset. Jangan menambah detail, dialog, atau angka yang tidak ada di riset, dan jangan memakai apa pun dari kolom mitos kecuali untuk membantahnya. Akhiri dengan kalimat penutup yang membuat orang ingin menonton lagi.',
+      'Panjang: total narasi 70-90 kata (hitung!), 5-6 adegan, tiap narasi 1-2 kalimat pendek. Buang detail yang tidak membuat penasaran (tanggal lengkap, nama kota, nama orang sampingan) kecuali itu inti kejutannya.',
+      'Hook (adegan 1, maksimal 10 kata, selesai dalam 2-3 detik): langsung berisi kontras atau klaim paling mengejutkan dari riset, bukan pengantar. Contoh pola: "X wanted A. We got B because of Y." atau "Z was never meant to exist." Diam-diam tulis 3 hook, pilih yang paling bikin orang berhenti scroll. Baris layar pertama adegan 1 harus kata kunci KAPITAL besar, bukan kata penghubung.',
+      'Alur: hook -> konteks singkat -> konflik/kenapa aneh -> twist atau fakta paling mengejutkan -> penutup. Kalimat penutup harus menyambung kembali ke kalimat pembuka (loop), supaya video terasa ingin diulang. Jangan menutup dengan ajakan follow/subscribe (itu sudah ada di layar).',
+      'Hanya pakai fakta dari daftar fakta riset. Setiap angka, tahun, nama, dan tempat di narasi harus persis sama dengan riset. Jangan menambah detail, dialog, atau angka yang tidak ada di riset, dan jangan memakai apa pun dari kolom mitos kecuali untuk membantahnya.',
       `Latar yang tersedia: ${LATAR.join(', ')}. Pose tokoh: ${POSE.join(', ')}.`,
       'Pilih suasana tiap adegan sesuai isinya (kamera dan efek suara mengikutinya): kejutan hanya untuk fakta yang benar-benar mengejutkan, sisanya variasikan. Pilih satu musik yang cocok untuk seluruh video.',
       'Setiap video harus punya sudut atau insight sendiri, bukan sekadar membacakan fakta. Variasikan latar dan pose antar adegan (latar dan pose tetap diisi untuk gaya kartun cadangan).',
       'Tulisan di layar (layar) bergaya kinetic typography: 1-4 baris pendek per adegan, 3-9 kata, diambil dari kata-kata narasi adegan itu dengan urutan yang sama. Baris pertama memakai kata pertama yang diucapkan di adegan itu. Kata KAPITAL tampil besar (kata kunci), huruf kecil tampil kecil (kata penghubung), boleh campur dalam satu baris. Tandai 1 kata terpenting dengan *bintang*. Maksimal 2 kata kapital per baris.',
       'Konsistensi visual (diperiksa mesin): setiap angka dan tahun di layar, peraga_isi, dan tahun harus persis sama dengan yang diucapkan di narasi adegan itu. Label tahun = tahun yang ditulis di layar adegan itu; kalau adegan menyebut dua tahun, pecah jadi dua adegan atau tulis hanya satu tahun di layar.',
-      `Peraga tiap adegan (ikon/benda animasi di bawah tulisan): ${PERAGA.join(', ')}. Isi peraga_isi sesuai jenisnya: browser = "alamat/teks halaman", form = judul formulir, folder = nama folder, angka = angka dari riset (mis. "150 countries"), timeline = tahun dipisah | dari riset, checklist = 2-4 poin dipisah |, stempel = 1-2 kata (mis. FAILED), grafik = label batang dipisah |, ikon = kata singkat. Variasikan peraga, jangan pakai jenis yang sama di dua adegan berurutan. Angka dan tahun di peraga juga harus persis dari riset.`,
-      'Isi foto tiap adegan dengan kata kunci pencarian foto asli di Wikimedia Commons (bahasa Inggris, 2-4 kata, benda/tempat/penemuan nyata yang disebut di adegan itu, bukan konsep abstrak), dan pilih foto_jenis sesuai isinya. Isi ikon dengan 1-3 emoji yang cocok dan berbeda dari properti.',
+      `Peraga tiap adegan (ikon/benda animasi di bawah tulisan): ${PERAGA.join(', ')}. Isi peraga_isi sesuai jenisnya: browser = "alamat/teks halaman", form = judul formulir, folder = nama folder, angka = angka dari riset (mis. "150 countries"), timeline = tahun dipisah | dari riset, checklist = 2-4 poin dipisah |, stempel = 1-2 kata (mis. FAILED), grafik = label batang dipisah | (hanya kalau ada angka nyata yang dibandingkan; kalau tidak, pilih peraga lain), ikon = kata singkat. Peraga harus membantu penonton paham isi adegan, bukan hiasan. Variasikan peraga, jangan pakai jenis yang sama di dua adegan berurutan. Angka dan tahun di peraga juga harus persis dari riset.`,
+      'Isi foto tiap adegan dengan kata kunci pencarian foto asli di Wikimedia Commons (bahasa Inggris, 2-4 kata, benda/tempat/penemuan nyata yang disebut di adegan itu, bukan konsep abstrak). Untuk kejadian sejarah, tambahkan era agar fotonya sezaman, mis. "1870s telephone", "Pittsburgh 1880s", bukan foto modern. Pilih foto_jenis sesuai isinya. Isi ikon dengan 1-3 emoji yang cocok dan berbeda dari properti.',
       'Isi ilustrasi tiap adegan dengan deskripsi gambar latar yang spesifik untuk cerita ini (tempat, era, benda), dalam bahasa Inggris, tanpa orang dan tanpa tulisan.',
       sebelumnya && `\nVideo sebelumnya. Jangan memakai pembuka, struktur, atau urutan latar yang mirip:\n${sebelumnya}`,
       bacaGaya() && `\nAturan gaya dari Bos (wajib diikuti):\n${bacaGaya()}`,
