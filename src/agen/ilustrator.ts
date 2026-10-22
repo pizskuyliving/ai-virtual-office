@@ -2,10 +2,12 @@ import { mkdirSync, writeFileSync } from 'node:fs'
 import { db, catat, type Video } from '../db.ts'
 import type { Naskah } from '../../remotion/tipe.ts'
 import { miripTeks } from '../kemiripan.ts'
+import { cariFoto, cloudflareAktif, gambarCloudflare, unduh } from '../foto.ts'
 
 // Agen Ilustrator: satu gambar per adegan.
-// - Tanpa FAL_KEY (default): foto asli dari Wikimedia Commons, gratis, hanya lisensi bebas pakai
-//   (domain publik, CC0, CC BY, CC BY-SA). Kreditnya disimpan dan ditempel di deskripsi YouTube.
+// - Tanpa FAL_KEY (default): foto asli gratis, dicari berurutan (lihat src/foto.ts): Wikimedia, NASA atau
+//   The Met sesuai jenis foto, lalu Pexels. Kalau semua kosong: gambar AI gratis Cloudflare (kalau key-nya ada).
+//   Kredit foto disimpan dan ditempel di deskripsi YouTube.
 // - Dengan FAL_KEY: gambar latar buatan fal.ai (FLUX schnell, ± $0,003 per gambar).
 const MODEL = process.env.FAL_MODEL || 'fal-ai/flux/schnell'
 const DASAR = process.env.FAL_BASE_URL || 'https://fal.run'
@@ -17,54 +19,6 @@ const BATAS_MIRIP = 0.6
 const JEDA_PAKAI_ULANG = 5
 
 type Baris = { id: number; prompt: string; path: string; terakhir_video: number | null; kredit: string | null }
-
-// Wikimedia meminta User-Agent yang jelas untuk bot.
-const UA = 'AIVirtualOffice/1.0 (https://github.com/pizskuyliving/ai-virtual-office)'
-const API_WIKI = 'https://commons.wikimedia.org/w/api.php'
-// Hanya lisensi yang boleh dipakai komersial dan diubah. NC (non-komersial) dan ND (tanpa ubahan) ditolak.
-const LISENSI_OK = /^(public domain|pd\b|cc0|cc by(-sa)? \d|cc-by(-sa)?-\d)/i
-const LISENSI_TOLAK = /\bnc\b|\bnd\b|-nc|-nd|fair use|non-free/i
-
-const tanpaHtml = (s: string) => s.replace(/<[^>]*>/g, '').replace(/\s+/g, ' ').trim()
-
-type FotoWiki = { id: number; url: string; kredit: string }
-
-/** Cari foto berlisensi bebas di Wikimedia Commons, urut sesuai relevansi pencarian. */
-async function cariFotoWiki(kueri: string): Promise<FotoWiki[]> {
-  const q = new URLSearchParams({
-    action: 'query',
-    format: 'json',
-    generator: 'search',
-    gsrnamespace: '6',
-    gsrsearch: `${kueri} filetype:bitmap`,
-    gsrlimit: '12',
-    prop: 'imageinfo',
-    iiprop: 'url|extmetadata|size|mime',
-    iiurlwidth: '900',
-  })
-  const r = await fetch(`${API_WIKI}?${q}`, { headers: { 'User-Agent': UA }, signal: AbortSignal.timeout(30_000) })
-  if (!r.ok) throw new Error(`Wikimedia ${r.status}`)
-  type Info = { thumburl?: string; width: number; height: number; mime: string; extmetadata?: Record<string, { value?: string }> }
-  const data = (await r.json()) as { query?: { pages?: Record<string, { pageid: number; index: number; title: string; imageinfo?: Info[] }> } }
-  return Object.values(data.query?.pages ?? {})
-    .sort((a, b) => a.index - b.index)
-    .flatMap((p) => {
-      const ii = p.imageinfo?.[0]
-      const m = ii?.extmetadata ?? {}
-      const lisensi = tanpaHtml(m.LicenseShortName?.value ?? '')
-      if (!ii?.thumburl || !/jpeg|png/.test(ii.mime) || ii.width < 500 || ii.height < 350) return []
-      if (!LISENSI_OK.test(lisensi) || LISENSI_TOLAK.test(lisensi)) return []
-      const pembuat = tanpaHtml(m.Artist?.value ?? '').slice(0, 80) || 'unknown'
-      const judul = p.title.replace(/^File:/, '').replace(/\.[a-z]+$/i, '')
-      return [{ id: p.pageid, url: ii.thumburl, kredit: `"${judul}" by ${pembuat}, ${lisensi}, via Wikimedia Commons` }]
-    })
-}
-
-async function unduh(url: string): Promise<Buffer> {
-  const r = await fetch(url, { headers: { 'User-Agent': UA }, signal: AbortSignal.timeout(60_000) })
-  if (!r.ok) throw new Error(`unduh gambar gagal: ${r.status}`)
-  return Buffer.from(await r.arrayBuffer())
-}
 
 function cariGambarLama(prompt: string, videoId: number, sudahDipakai: Set<number>) {
   const semua = db.prepare('SELECT id, prompt, path, terakhir_video, kredit FROM gambar ORDER BY id DESC LIMIT 500').all() as Baris[]
@@ -116,7 +70,7 @@ export async function agenIlustrator(v: Video) {
       hasil.push(null)
       continue
     }
-    const prompt = pakaiFal ? kueri : `wiki:${kueri}`
+    const prompt = pakaiFal ? kueri : `foto:${kueri}`
     const lama = cariGambarLama(prompt, v.id, dipakai)
     if (lama) {
       dipakai.add(lama.id)
@@ -132,16 +86,21 @@ export async function agenIlustrator(v: Video) {
       let asal = ''
       if (pakaiFal) isi = await buatGambar(kueri)
       else {
-        const pilihan = (await cariFotoWiki(kueri)).find((f) => !fotoDipakai.has(f.url))
-        if (!pilihan) {
+        const foto = await cariFoto(kueri, a.foto_jenis ?? 'umum', fotoDipakai, (p) => catat(v.id, 'Laras', p))
+        if (foto) {
+          fotoDipakai.add(foto.url)
+          isi = await unduh(foto.url)
+          ket = foto.kredit
+          asal = 'foto-'
+        } else if (cloudflareAktif() && a.ilustrasi?.trim()) {
+          isi = await gambarCloudflare(a.ilustrasi, GAYA)
+          asal = 'ai-'
+          catat(v.id, 'Laras', `adegan ${i + 1}: tidak ada foto untuk "${kueri}", pakai gambar AI Cloudflare`)
+        } else {
           catat(v.id, 'Laras', `adegan ${i + 1}: tidak ada foto bebas pakai untuk "${kueri}"`)
           hasil.push(null)
           continue
         }
-        fotoDipakai.add(pilihan.url)
-        isi = await unduh(pilihan.url)
-        ket = pilihan.kredit
-        asal = `wm${pilihan.id}-`
       }
       const r = db.prepare('INSERT INTO gambar (prompt, path, terakhir_video, kredit) VALUES (?, ?, ?, ?)').run(prompt, '', v.id, ket)
       const id = Number(r.lastInsertRowid)
@@ -158,6 +117,6 @@ export async function agenIlustrator(v: Video) {
       hasil.push(null)
     }
   }
-  catat(v.id, 'Laras', `${baru} gambar baru, ${ulang} dipakai ulang dari pustaka (${pakaiFal ? 'fal.ai' : 'Wikimedia Commons'})`)
+  catat(v.id, 'Laras', `${baru} gambar baru, ${ulang} dipakai ulang dari pustaka (${pakaiFal ? 'fal.ai' : 'foto gratis'})`)
   return { gambar: JSON.stringify(hasil), kredit: kredit.size ? JSON.stringify([...kredit]) : null, tahap: 'animasi' }
 }

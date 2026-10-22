@@ -26,6 +26,7 @@ export const Adegan = z.strictObject({
   foto: z
     .string()
     .describe('2-4 kata bahasa Inggris untuk mencari foto asli di Wikimedia Commons: benda, tempat, atau penemuan nyata dari fakta adegan ini, mis. "Post-it note", "3M headquarters". Utamakan benda dan tempat, bukan wajah orang. Kosong kalau tidak ada yang cocok'),
+  foto_jenis: z.enum(['umum', 'antariksa', 'museum']).describe('Sumber foto yang paling cocok: antariksa (planet, roket, astronot: arsip NASA), museum (benda kuno, lukisan, artefak sejarah: koleksi The Met), umum (selain itu)'),
   ikon: z.array(z.string()).max(3).describe('1-3 emoji kecil yang cocok dengan adegan, melayang di ruang kosong, mis. ["📌","✨"]'),
   latar: z.enum(LATAR),
   pose: z.enum(POSE),

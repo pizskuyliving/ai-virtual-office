@@ -253,7 +253,7 @@ const KartuFoto = ({ src, atas, miring, p }: { src: string; atas: number; miring
       <div style={{ width: '100%', height: 340, overflow: 'hidden', borderRadius: 4, background: '#DDD' }}>
         <Img src={staticFile(src)} style={{ width: '100%', height: '100%', objectFit: 'cover', transform: `scale(${zoom})` }} />
       </div>
-      <div style={{ height: 50, display: 'flex', alignItems: 'center', fontFamily: 'JetBrains Mono', fontWeight: 700, fontSize: 20, color: '#555', letterSpacing: 1 }}>REAL PHOTO</div>
+      <div style={{ height: 50, display: 'flex', alignItems: 'center', fontFamily: 'JetBrains Mono', fontWeight: 700, fontSize: 20, color: '#555', letterSpacing: 1 }}>{/foto|\/wm\d/.test(src) ? 'REAL PHOTO' : 'AI ILLUSTRATION'}</div>
     </div>
   )
 }

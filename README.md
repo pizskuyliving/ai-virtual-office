@@ -84,6 +84,20 @@ Isi `ELEVENLABS_API_KEY` dan `ELEVENLABS_VOICE_ID` di `.env`, lalu restart `npm 
 
 Penting: project Google Cloud yang belum diaudit hanya boleh mengunggah video **private**. Ajukan audit YouTube API Services sejak awal. Sambil menunggu, set `YOUTUBE_PRIVASI=private` dan publikasikan manual di YouTube Studio.
 
+## 2a. Foto gratis per adegan (bawaan)
+
+Agen Laras mencari satu foto asli per adegan memakai kata kunci dari agen Naskah, lalu menampilkannya sebagai kartu foto. Sumbernya dicoba berurutan, dan yang dipakai hanya gambar yang boleh dipakai komersial:
+
+| Jenis foto (dipilih Naskah) | Urutan sumber |
+|---|---|
+| antariksa | NASA → Wikimedia Commons → Pexels |
+| museum | The Met → Wikimedia Commons → Pexels |
+| umum | Wikimedia Commons → Pexels |
+
+Kalau semua sumber kosong dan key Cloudflare diisi, Laras membuat gambar AI lewat Cloudflare Workers AI (jatah gratis harian). Kartunya diberi label "AI ILLUSTRATION", bukan "REAL PHOTO". Kalau tidak ada gambar sama sekali, adegan tetap jalan tanpa kartu foto.
+
+Kredit foto (Wikimedia, NASA, The Met, Pexels) otomatis ditempel di bagian **Photos** deskripsi YouTube. Key Pexels dan Cloudflare opsional dan gratis. Isi sendiri di `.env` server (lihat `.env.example`), jangan dikirim ke siapa pun.
+
 ## 2b. Gambar latar dari fal.ai (opsional)
 
 Tanpa fal.ai, setiap adegan memakai 6 latar kartun bawaan, gratis tapi lama-lama terlihat sama. Dengan fal.ai, agen Laras membuat satu gambar latar per adegan sesuai cerita, misalnya "1940s radar laboratory", lalu Remotion memberinya zoom pelan. Tokoh ilmuwan kartun tetap tampil sebagai ciri khas channel.
