@@ -240,6 +240,11 @@ const KAFE = {
   },
 }
 
+// Kursi pekerja rekrutan (dari halaman Tim): 3 kubikel kosong di Ruang Kerja, lalu 1 meja di Server & Arsip.
+// Dibagi urut waktu rekrut; rekrutan yang diistirahatkan tidak datang ke kantor.
+const REKRUT_DI_KANTOR = (typeof DAFTAR_TIM === 'undefined' ? [] : DAFTAR_TIM).filter((p) => p.jenis === 'rekrutan' && p.status !== 'istirahat').map((p) => p.id).slice(0, 4)
+const kursiGeser = (cx, oy) => ({ ...kursiMeja(cx), dekat: [cx, 2.95 + oy], di: [cx, 2.2 + oy] })
+
 // ---------- Ruang Server & Arsip (kiri belakang): Dewi (render) dan Bayu (suara) ----------
 const SERVER = {
   nama: 'Server & Arsip', x: 0, y: 1, w: 7, d: 7,
@@ -254,8 +259,9 @@ const SERVER = {
     for (let i = 0; i < 14; i++) dindingKanan(5.0 + i * 0.12, 5.1 + i * 0.12, 41.5, 47 + (i % 3), buku[i % 6], 0.04)
   },
   perabot(t, st) {
-    const dewi = st.kerja.has('Dewi'), bayu = st.kerja.has('Bayu')
+    const dewi = st.kerja.has('Dewi'), bayu = st.kerja.has('Bayu'), rk = REKRUT_DI_KANTOR[3], rkKerja = !!rk && st.kerja.has(rk)
     return [
+      ...geser(mejaKerja(4.4, 1.8, 5.3, t, rkKerja, { belakang() { monitor(5.5, t, rkKerja, 0.8, 9) } }), 0, 3.4),
       ...[0.5, 1.3, 2.1].map((v, i) => ({ dalam: 0.4 + v + 0.35, gambar() {
         kotak(0.05, v, 0.75, 0.75, 52, ['#3b4252', '#232833', '#2e3440'])
         for (let r = 0; r < 9; r++) {
@@ -292,10 +298,11 @@ const SERVER = {
       { dalam: 7.1, gambar() { tanaman(6.6, 0.5, 1) } },
     ]
   },
-  halang: [[0, 0.5, 0.8, 2.85], [0, 3.2, 0.5, 5.1], [0, 5.5, 0.65, 6.7], ...halangMeja(2.4, 2.0, 3.4), ...halangMeja(4.7, 2.0, 5.7), [2.15, 5.75, 2.95, 6.95], [6.3, 0.2, 6.9, 0.8]],
+  halang: [...geserKotak(halangMeja(4.4, 1.8, 5.3), 0, 3.4), [0, 0.5, 0.8, 2.85], [0, 3.2, 0.5, 5.1], [0, 5.5, 0.65, 6.7], ...halangMeja(2.4, 2.0, 3.4), ...halangMeja(4.7, 2.0, 5.7), [2.15, 5.75, 2.95, 6.95], [6.3, 0.2, 6.9, 0.8]],
   tempat: {
     'meja-Dewi': kursiMeja(3.4),
     'meja-Bayu': kursiMeja(5.7),
+    ...(REKRUT_DI_KANTOR[3] ? { ['meja-' + REKRUT_DI_KANTOR[3]]: kursiGeser(5.3, 3.4) } : {}),
     'server': { dekat: [1.35, 1.6], arah: 'kiri', sikap: 'diri', santai: true, ucap: ['Server render aman', 'Lampunya hijau semua'] },
     'rak-arsip': { dekat: [1.0, 4.2], arah: 'kiri', sikap: 'diri', santai: true, ucap: ['Cari referensi lama...', 'Arsip foto lengkap di sini'] },
   },
@@ -384,6 +391,7 @@ const KUBIKEL = [
   { x0: 0.6, cx: 1.5, oy: 0.3, siapa: 'Raka' }, { x0: 3.0, cx: 3.9, oy: 0.3, siapa: 'Sekar' }, { x0: 5.4, cx: 6.3, oy: 0.3 },
   { x0: 0.6, cx: 1.5, oy: 3.9, siapa: 'Laras' }, { x0: 3.0, cx: 3.9, oy: 3.9 }, { x0: 5.4, cx: 6.3, oy: 3.9 },
 ]
+KUBIKEL.filter((b) => !b.siapa).forEach((b, i) => { b.siapa = REKRUT_DI_KANTOR[i] })
 const KANTOR = {
   nama: 'Ruang Kerja', x: 7, y: 6, w: 9, d: 8,
   lantai() {
@@ -428,6 +436,7 @@ const KANTOR = {
     'meja-Raka': { ...kursiMeja(1.5), dekat: [1.5, 3.25], di: [1.5, 2.5] },
     'meja-Sekar': { ...kursiMeja(3.9), dekat: [3.9, 3.25], di: [3.9, 2.5] },
     'meja-Laras': { ...kursiMeja(1.5), dekat: [1.5, 6.85], di: [1.5, 6.1] },
+    ...Object.fromEntries(KUBIKEL.filter((b) => b.siapa?.startsWith('rekrut')).map((b) => ['meja-' + b.siapa, kursiGeser(b.cx, b.oy)])),
     'galon': { dekat: [8.4, 1.4], arah: 'belakang', sikap: 'diri', santai: true, ucap: ['Minum dulu biar fokus', 'Galonnya hampir habis'] },
     'fotokopi': { dekat: [7.5, 2.35], arah: 'kanan', sikap: 'diri', santai: true, ucap: ['Print naskah dulu', 'Kertasnya habis lagi?'] },
     'papan': { dekat: [7.6, 1.1], arah: 'belakang', sikap: 'diri', santai: true, ucap: ['Jadwal upload minggu ini padat', 'Siapa yang tempel catatan ini?'] },

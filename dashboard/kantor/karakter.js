@@ -237,3 +237,39 @@ function potret(nama) {
   c.getContext('2d').drawImage(sprite, 14, 30, 68, 72, 0, 0, 68, 72)
   return (SIMPANAN_POTRET[nama] = c.toDataURL())
 }
+
+// ---------- Tim: nama tampil + rupa pilihan Bos ----------
+// ID pekerja (Raka, Sekar, rekrut1, ...) tetap; yang tampil adalah nama dari halaman Tim.
+const NAMA_TIM = {}
+const RUPA_BAWAAN = JSON.parse(JSON.stringify(RUPA))
+let DAFTAR_TIM = []
+const nm = (id) => NAMA_TIM[id] ?? id
+/** Dipanggil oleh /api/tim.js sebelum skrip halaman jalan. */
+function pakaiTim(daftar) {
+  DAFTAR_TIM = daftar
+  for (const p of daftar) {
+    NAMA_TIM[p.id] = p.nama
+    if (p.rupa) RUPA[p.id] = p.rupa
+    else if (RUPA_BAWAAN[p.id]) RUPA[p.id] = RUPA_BAWAAN[p.id]
+  }
+  for (const k of Object.keys(SIMPANAN_POTRET)) delete SIMPANAN_POTRET[k]
+  SIMPANAN_SPRITE.clear()
+}
+/** Info tampilan agen (ikon, peran, warna) untuk ID mana pun, termasuk rekrutan. */
+function infoTim(id, AGEN) {
+  if (AGEN[id]) return AGEN[id]
+  const p = DAFTAR_TIM.find((x) => x.id === id)
+  return p ? { ikon:'🧩', peran:p.peran, warna:'#5a4a7a' } : { ikon:'💬', peran:'', warna:'#3a3f4a' }
+}
+/** Sprite badan penuh (data URL) untuk pratinjau di halaman Tim. Tidak disimpan, karena rupanya bisa berubah. */
+function tubuh(rupa) {
+  lukisSprite({ nama: '_pratinjau', ...rupa, arah: 'depan', sikap: 'diri', langkah: 0, kedip: false })
+  return sprite.toDataURL()
+}
+function potretRupa(rupa) {
+  lukisSprite({ nama: '_pratinjau', ...rupa, arah: 'depan', sikap: 'diri', langkah: 0, kedip: false })
+  const c = document.createElement('canvas')
+  c.width = 68; c.height = 72
+  c.getContext('2d').drawImage(sprite, 14, 30, 68, 72, 0, 0, 68, 72)
+  return c.toDataURL()
+}

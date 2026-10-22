@@ -32,7 +32,7 @@
 <main>
   <header class="atas px-kotak">
     <a class="logo" href="/"><span class="logo-ikon"></span><div><b>AI Virtual Office</b><small>Bet You Didn't Know</small></div></a>
-    <nav><a href="/">Dashboard</a><a class="aktif" href="/kantor">Kantor live</a></nav>
+    <nav><a href="/">Dashboard</a><a class="aktif" href="/kantor">Kantor live</a><a href="/tim">Tim</a></nav>
     <div class="kanan"><img class="ava-bos" id="avaBos" alt="Bos"><form method="post" action="/keluar" class="keluar"><button class="px-tombol" title="Keluar">KELUAR</button></form></div>
   </header>
   <div class="angka" id="angka"></div>
@@ -55,6 +55,7 @@
 
 <script src="/kantor/mesin.js"></script>
 <script src="/kantor/karakter.js"></script>
+<script src="/api/tim.js"></script>
 <script src="/kantor/gedung.js"></script>
 <script>
 const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&':'&amp;', '<':'&lt;', '>':'&gt;', '"':'&quot;', "'":'&#39;' }[c]))
@@ -201,7 +202,7 @@ function tiba(o, sekarang) {
 function siapkanAgen() {
   const sekarang = Date.now()
   for (const nama of Object.keys(RUPA)) {
-    if (orang[nama]) continue
+    if (orang[nama] || (nama.startsWith('rekrut') && !REKRUT_DI_KANTOR.includes(nama))) continue
     const o = (orang[nama] = { nama, ...RUPA[nama], x: 0, y: 0, z: 0, arah: 'depan', jalur: [], tempat: null, ganti: 0, langkah: 0 })
     // Muncul langsung di tempatnya (tanpa berjalan) supaya kantor langsung tampak hidup.
     const kunci = tujuanAgen(o, infoAgen(nama), sekarang)
@@ -245,6 +246,7 @@ function gerakkan(kini) {
 // Agen saling menghampiri lalu bercakap bergantian: serah terima kerja (dari log asli), Bos memanggil agen yang
 // kerjaannya gagal, dan obrolan santai yang isinya diambil dari keadaan kantor saat itu. Semua dari templat, tanpa AI.
 const PEMEGANG = { riset:'Raka', naskah:'Sekar', paket:'Sekar', suara:'Bayu', ilustrasi:'Laras', animasi:'Dewi', qc:'Tari', bos:'Bos', youtube:'Yoga', sosmed:'Nadia' }
+const pemegang = (t) => PEMEGANG[t] ?? t
 const HASIL = { riset:'riset', naskah:'naskah', paket:'judul & deskripsi', suara:'rekaman suara', ilustrasi:'foto-foto', animasi:'animasi', qc:'cek QC', youtube:'upload', sosmed:'jadwal sosmed' }
 const GILIRAN = { naskah:'tolong tulis naskahnya ya', paket:'tinggal judul & deskripsi', suara:'siap kamu rekam', ilustrasi:'tinggal cari fotonya', animasi:'siap dianimasikan', qc:'tolong dicek ya', youtube:'siap diupload', sosmed:'siap dijadwalkan', riset:'perlu riset ulang' }
 const LANGKAH_CAKAP = 3300
@@ -303,11 +305,11 @@ function obrolanSantai(a, b) {
       : [[A, 'Bos, ada ide topik baru?'], [B, 'Cari fakta unik soal hewan laut ya'], [A, 'Siap, aku catat']])
   } else if (ib.kerja && ib.a) {
     const topik = k.topik?.[ib.a.video_id]
-    berdata.push([[A, `Lagi ngerjain apa, ${B}?`], [B, `${KERJA[ib.a.peran] ?? ib.a.peran} VID-${ib.a.video_id}${topik ? `: "${topik.slice(0, 38)}"` : ''}`], [A, 'Mantap, semangat!'], [B, 'Makasih, bentar lagi beres']])
+    berdata.push([[A, `Lagi ngerjain apa, ${nm(B)}?`], [B, `${KERJA[ib.a.peran] ?? ib.a.peran} VID-${ib.a.video_id}${topik ? `: "${topik.slice(0, 38)}"` : ''}`], [A, 'Mantap, semangat!'], [B, 'Makasih, bentar lagi beres']])
   }
   if (k.gagal?.length) {
     const v = k.gagal[0]
-    berdata.push([[A, `VID-${v.id} gagal di ${HASIL[v.tahap] ?? v.tahap} ya?`], [B, v.agen === B ? 'Iya, aku lagi cek ulang' : `Iya, ${v.agen} lagi benerin`], [A, 'Semoga cepat beres']])
+    berdata.push([[A, `VID-${v.id} gagal di ${HASIL[v.tahap] ?? v.tahap} ya?`], [B, v.agen === B ? 'Iya, aku lagi cek ulang' : `Iya, ${nm(v.agen)} lagi benerin`], [A, 'Semoga cepat beres']])
   }
   if (k.beres) berdata.push([[A, `Hari ini udah ${k.beres} kerjaan beres`], [B, 'Produktif banget kita'], [A, 'Habis ini ngopi yuk']])
   const umum = [
@@ -315,7 +317,7 @@ function obrolanSantai(a, b) {
     [[A, 'Mochi tidur terus dari pagi'], [B, 'Kucing paling santai sekantor'], [A, 'Pengen jadi Mochi deh']],
     [[A, 'Ada ide topik baru nggak?'], [B, 'Gimana kalau fakta soal laut dalam?'], [A, 'Boleh, nanti aku usulin ke Bos']],
     [[A, 'Hook video kemarin kuat banget'], [B, 'Iya, tiga detik pertama nendang'], [A, 'Pertahankan gaya itu!']],
-    [[A, `${B}, makan siang di mana?`], [B, 'Bawa bekal, mau bareng di kafe?'], [A, 'Yuk!']],
+    [[A, `${nm(B)}, makan siang di mana?`], [B, 'Bawa bekal, mau bareng di kafe?'], [A, 'Yuk!']],
     [[A, 'Nonton apa di TV ruang media?'], [B, 'Video kompetitor, buat bahan riset'], [A, 'Nanti aku ikut nonton']],
     [[A, 'Fakta paling aneh yang kamu tahu apa?'], [B, 'Gurita punya tiga jantung!'], [A, 'Serius? Itu harus jadi video']],
   ]
@@ -337,16 +339,16 @@ function aturNgobrol(sekarang) {
 function perankan(o, sekarang) {
   const m = o.pesan?.match(/^selesai (\w+) → (\w+)$/)
   if (m && o.video_id) {
-    const dari = orang[o.agen] ?? orang[PEMEGANG[m[1]]], ke = orang[PEMEGANG[m[2]]], vid = `VID-${o.video_id}`
+    const dari = orang[o.agen] ?? orang[pemegang(m[1])], ke = orang[pemegang(m[2])], vid = `VID-${o.video_id}`
     let naskah
     if (ke?.nama === 'Bos') naskah = [[dari?.nama, `Bos, ${vid} siap kamu tonton!`], ['Bos', 'Sip, nanti aku cek'], [dari?.nama, 'Siap, Bos']]
-    else if (m[1] === 'qc' && ['riset', 'naskah'].includes(m[2])) naskah = [[dari?.nama, `${ke?.nama}, ${vid} belum lolos QC, tolong diperbaiki ya`], [ke?.nama, 'Oke, aku cek lagi'], [dari?.nama, 'Makasih!']]
-    else naskah = [[dari?.nama, `${ke?.nama}, ${HASIL[m[1]] ?? m[1]} ${vid} beres, ${GILIRAN[m[2]] ?? 'giliranmu'}`], [ke?.nama, 'Siap, aku kerjakan sekarang!'], [dari?.nama, 'Makasih!']]
+    else if (m[1] === 'qc' && ['riset', 'naskah'].includes(m[2])) naskah = [[dari?.nama, `${nm(ke?.nama)}, ${vid} belum lolos QC, tolong diperbaiki ya`], [ke?.nama, 'Oke, aku cek lagi'], [dari?.nama, 'Makasih!']]
+    else naskah = [[dari?.nama, `${nm(ke?.nama)}, ${HASIL[m[1]] ?? infoTim(m[1], AGEN).peran.toLowerCase()} ${vid} beres, ${GILIRAN[m[2]] ?? 'giliranmu'}`], [ke?.nama, 'Siap, aku kerjakan sekarang!'], [dari?.nama, 'Makasih!']]
     if (dari && ke && dari !== ke && temui(dari, ke, naskah)) return
   }
   const g = o.pesan?.match(/^gagal (\w+) \(percobaan \d+\): ([\s\S]*)$/)
   if (g && orang[o.agen] && orang.Bos && o.agen !== 'Bos') {
-    bicarakan(orang.Bos, `${o.agen}, ke ruanganku sebentar ya`, sekarang, 4500)
+    bicarakan(orang.Bos, `${nm(o.agen)}, ke ruanganku sebentar ya`, sekarang, 4500)
     const alasan = g[2].length > 70 ? g[2].slice(0, 68) + '…' : g[2]
     if (temui(orang[o.agen], orang.Bos, [[o.agen, `Maaf Bos, VID-${o.video_id} gagal: ${alasan}`], ['Bos', 'Oke, perbaiki dan kabari ya'], [o.agen, 'Siap, Bos!']])) return
   }
@@ -484,8 +486,8 @@ function statusTeks(o) {
   const { a, kerja, gagal } = infoAgen(o.nama)
   if (o.nama === 'Bos') return data.kantor.nunggu ? { teks: `${data.kantor.nunggu} video menunggu kamu`, warna: '#f5a524' } : { teks: 'Semua beres', warna: null }
   if (gagal) return { teks: `${KERJA[gagal.tahap] ?? gagal.tahap} VID-${gagal.id} gagal`, warna: '#ff5d5d' }
-  if (kerja) return { teks: `${KERJA[a.peran] ?? a.peran}${a.video_id ? ' VID-' + a.video_id : ''} · ${berapaLama(a.sejak)}`, warna: '#3ddc84' }
-  return { teks: o.tugas ? `ngobrol sama ${o.tugas.dengan}` : o.jalur.length ? `ke ${TEMPAT[o.tempat]?.ruang ?? '...'}` : 'santai', warna: null }
+  if (kerja) return { teks: `${KERJA[a.peran] ?? (a.peran === 'rekrutan' ? infoTim(o.nama, AGEN).peran : a.peran)}${a.video_id ? ' VID-' + a.video_id : ''} · ${berapaLama(a.sejak)}`, warna: '#3ddc84' }
+  return { teks: o.tugas ? `ngobrol sama ${nm(o.tugas.dengan)}` : o.jalur.length ? `ke ${TEMPAT[o.tempat]?.ruang ?? '...'}` : 'santai', warna: null }
 }
 function gambarLabel() {
   labelKlik = []
@@ -496,7 +498,7 @@ function gambarLabel() {
     const st = statusTeks(o)
     const lengkap = z >= 0.75 || st.warna
     x.font = '600 11px system-ui, sans-serif'
-    const nama = o.nama
+    const nama = nm(o.nama)
     x.font = '400 10px system-ui, sans-serif'
     const lebarSt = lengkap ? x.measureText(st.teks).width : 0
     x.font = '700 11px system-ui, sans-serif'
@@ -509,7 +511,7 @@ function gambarLabel() {
     x.fillStyle = '#fff'
     x.fillText(nama, lx + 7, ly + 12.5)
     if (lengkap) { x.font = '400 10px system-ui, sans-serif'; x.fillStyle = st.warna ?? '#8b93a1'; x.fillText(st.teks, lx + 7, ly + 25) }
-    labelKlik.push({ nama, x: lx, y: ly, w, h })
+    labelKlik.push({ nama: o.nama, x: lx, y: ly, w, h })
     // Tanda di atas kepala: denyut hijau (kerja), tanda seru merah (gagal), angka oranye (Bos).
     const ty = kepala - 10
     if (st.warna === '#3ddc84') {
@@ -571,17 +573,17 @@ function saring(nama) {
   saringan = nama
   const f = document.getElementById('filter')
   f.hidden = !nama
-  f.textContent = nama ? `hanya ${nama} · tampilkan semua ✕` : ''
+  f.textContent = nama ? `hanya ${nm(nama)} · tampilkan semua ✕` : ''
   tampilObrolan(dataObrolan, false)
 }
 function tampilObrolan(daftar, tandaiBaru) {
   const el = document.getElementById('obrolan')
   const isi = saringan ? daftar.filter((o) => o.agen === saringan) : daftar
   el.innerHTML = isi.map((o) => {
-    const a = AGEN[o.agen] ?? { ikon:'💬', peran:'', warna:'#3a3f4a' }
+    const a = infoTim(o.agen, AGEN)
     return `<div class="pesan ${tandaiBaru && o.id > obrolanTerakhir ? 'baru' : ''}">
       <div class="ava">${potret(o.agen) ? `<img src="${potret(o.agen)}" alt="">` : a.ikon}</div>
-      <div><div class="nm"><b>${esc(o.agen)}</b>${esc(a.peran)} · ${jamWib(o.waktu)}</div><div class="tx">${esc(o.teks)}</div></div>
+      <div><div class="nm"><b>${esc(nm(o.agen))}</b>${esc(a.peran)} · ${jamWib(o.waktu)}</div><div class="tx">${esc(o.teks)}</div></div>
     </div>`
   }).join('') || '<div class="nm" style="padding:10px">Belum ada obrolan.</div>'
 }

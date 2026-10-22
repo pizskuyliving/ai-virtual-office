@@ -1,0 +1,352 @@
+<!doctype html>
+<html lang="id">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Tim · AI Virtual Office</title>
+<link rel="stylesheet" href="/gaya-pixel.css">
+<style>
+  main { max-width:1400px; margin:0 auto; padding:20px 24px 60px; }
+  .tata { display:grid; grid-template-columns:minmax(0, 1fr) 440px; gap:24px; align-items:start; }
+  .blok, .panel, .uji { padding:20px 22px; }
+  .kepala { display:flex; justify-content:space-between; align-items:center; gap:10px; margin-bottom:16px; flex-wrap:wrap; }
+  .kepala .chip { font-family:var(--angka); font-size:20px; color:var(--redup); }
+  .daftar { display:grid; grid-template-columns:repeat(auto-fill, minmax(250px, 1fr)); gap:14px; }
+  .pk { background:var(--putih); border:3px solid var(--tinta); padding:12px; display:flex; gap:12px; align-items:center; position:relative; min-width:0; }
+  .pk.pilih { box-shadow:0 0 0 4px var(--kuning); }
+  .pk img { width:58px; height:62px; image-rendering:pixelated; border:3px solid var(--tinta); background:#dbeafe; flex:0 0 auto; }
+  .pk > div { min-width:0; padding-right:54px; }
+  .pk b { display:block; font-size:15px; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+  .pk small { display:block; color:var(--redup); font-size:12px; }
+  .lab { display:inline-block; margin-top:5px; font-family:var(--angka); font-size:16px; border:2px solid var(--tinta); padding:0 6px; background:#e5e7eb; }
+  .lab.aktif { background:var(--ungu); } .lab.uji { background:var(--kuning); } .lab.kerja { background:var(--hijau); } .lab.istirahat { background:#d6cfc2; }
+  .pk .px-tombol { position:absolute; right:10px; top:10px; font-size:8px; padding:6px 8px; }
+  .slot { border:3px dashed var(--tinta); display:grid; place-items:center; text-align:center; padding:18px; background:var(--kertas2); min-height:92px; cursor:pointer; font:inherit; color:var(--teks); }
+  .slot:disabled { cursor:not-allowed; opacity:.6; }
+  .slot b { font-family:var(--pixel); font-size:10px; } .slot small { display:block; margin-top:6px; color:var(--redup); }
+  .slot .plus { font-family:var(--pixel); font-size:22px; color:var(--oranye); }
+  .panel { position:sticky; top:16px; }
+  .panel h2 { font-family:var(--pixel); font-size:11px; margin:0 0 14px; display:flex; justify-content:space-between; gap:8px; }
+  .tutup-panel { display:none; }
+  .kosong-panel { color:var(--redup); }
+  .pratinjau { display:flex; gap:16px; align-items:flex-end; margin-bottom:10px; }
+  .panggung { width:150px; height:190px; border:3px solid var(--tinta); background:linear-gradient(#cfe7f5 0 70%, #c9a46a 70%); display:grid; place-items:end center; flex:0 0 auto; }
+  .panggung img { width:132px; height:182px; image-rendering:pixelated; }
+  .pratinjau b { font-size:18px; display:block; word-break:break-word; } .pratinjau small { display:block; color:var(--redup); }
+  .f label { display:block; font-family:var(--pixel); font-size:8px; margin:12px 0 6px; }
+  .f .px-input { width:100%; }
+  textarea.px-input { min-height:110px; font:inherit; resize:vertical; }
+  .pil { display:flex; flex-wrap:wrap; gap:6px; }
+  .pil button { font-family:var(--angka); font-size:17px; border:2px solid var(--tinta); padding:1px 8px; background:var(--putih); cursor:pointer; color:var(--teks); }
+  .pil button.on { background:var(--oranye); color:#fff; }
+  .warna { display:flex; gap:6px; flex-wrap:wrap; }
+  .warna button { width:26px; height:26px; border:2px solid var(--tinta); padding:0; cursor:pointer; }
+  .warna button.on { box-shadow:0 0 0 3px var(--kuning); }
+  .dua { display:grid; grid-template-columns:1fr 1fr; gap:0 14px; }
+  .tombol-baris { display:flex; gap:8px; margin-top:18px; flex-wrap:wrap; }
+  .catat { font-size:12px; color:var(--redup); margin-top:10px; }
+  .galat { display:none; margin-top:12px; font-size:13px; padding:8px 10px; border:2px solid var(--tinta); background:#fee2e2; }
+  .galat.ada { display:block; }
+  .tab { display:flex; gap:6px; margin-bottom:6px; flex-wrap:wrap; }
+  .tab button { font-family:var(--pixel); font-size:8px; padding:6px 8px; border:2px solid var(--tinta); background:var(--putih); cursor:pointer; }
+  .tab button.on { background:var(--oranye); color:#fff; }
+  .tab button.sudah { background:var(--hijau); }
+  .radio { display:flex; flex-direction:column; gap:6px; }
+  .radio button { text-align:left; border:2px solid var(--tinta); background:var(--putih); padding:6px 10px; font:inherit; font-size:13px; cursor:pointer; color:var(--teks); }
+  .radio button.on { background:#fff7d6; box-shadow:inset 4px 0 0 var(--oranye); }
+  .radio small { color:var(--redup); display:block; }
+  .alur { display:flex; flex-wrap:wrap; gap:4px; align-items:center; }
+  .alur span { font-family:var(--angka); font-size:16px; border:2px solid var(--tinta); padding:0 6px; background:#e5e7eb; }
+  .alur span.sisip { background:var(--ungu); border-style:dashed; }
+  .alur em { font-style:normal; color:var(--redup); }
+  .uji { margin-top:24px; }
+  .banding { display:grid; grid-template-columns:1fr 1fr; gap:10px; margin-top:10px; }
+  .banding div { border:2px solid var(--tinta); background:var(--putih); padding:10px; font-size:13px; white-space:pre-wrap; word-break:break-word; }
+  .banding b { display:block; font-family:var(--pixel); font-size:8px; margin-bottom:6px; white-space:normal; }
+  del { background:#fee2e2; } ins { background:#dcfce7; text-decoration:none; }
+  .alasan { margin-top:10px; font-size:13px; background:#fef3c7; border:2px dashed #d4a017; padding:6px 10px; }
+  .tunggu { font-family:var(--angka); font-size:20px; animation:kedip 1.4s infinite; }
+  @media (max-width:1080px) {
+    .tata { grid-template-columns:1fr; }
+    .panel { position:fixed; inset:0; z-index:20; overflow-y:auto; display:none; border:0; box-shadow:none; }
+    .panel.buka { display:block; }
+    .tutup-panel { display:inline-block; }
+  }
+  @media (max-width:700px) {
+    main { padding:12px 12px 40px; }
+    .daftar { grid-template-columns:1fr; } .banding { grid-template-columns:1fr; } .dua { grid-template-columns:1fr; }
+    .px-kotak { box-shadow:4px 4px 0 var(--tinta); border-width:3px; }
+  }
+</style>
+</head>
+<body>
+<main>
+  <header class="atas px-kotak">
+    <a class="logo" href="/"><span class="logo-ikon"></span><div><b>AI Virtual Office</b><small>Bet You Didn't Know</small></div></a>
+    <nav><a href="/">Dashboard</a><a href="/kantor">Kantor live</a><a class="aktif" href="/tim">Tim</a></nav>
+    <div class="kanan"><img class="ava-bos" id="avaBos" alt="Bos"><form method="post" action="/keluar" class="keluar"><button class="px-tombol" title="Keluar">KELUAR</button></form></div>
+  </header>
+
+  <div class="tata">
+    <section class="blok px-kotak">
+      <div class="kepala"><h2 class="px-judul">Tim kantor</h2><span class="chip" id="ringkas"></span></div>
+      <div class="daftar" id="daftar"></div>
+    </section>
+    <aside class="panel px-kotak" id="panel"><p class="kosong-panel">Pilih <b>UBAH</b> di kartu pekerja untuk mengganti nama dan rupanya, atau <b>REKRUT</b> untuk menambah pekerja baru.</p></aside>
+  </div>
+  <section class="uji px-kotak" id="uji" hidden></section>
+</main>
+
+<script src="/kantor/karakter.js"></script>
+<script src="/api/tim.js"></script>
+<script>
+const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&':'&amp;', '<':'&lt;', '>':'&gt;', '"':'&quot;', "'":'&#39;' }[c]))
+async function api(url, body) {
+  const r = await fetch(url, body ? { method:'POST', headers:{ 'Content-Type':'application/json' }, body:JSON.stringify(body) } : undefined)
+  if (r.status === 401) { location.href = '/masuk?ke=/tim'; throw new Error('Perlu login') }
+  const j = await r.json().catch(() => ({}))
+  if (!r.ok) throw new Error(j.error ?? r.statusText)
+  return j
+}
+
+// ---------- Pilihan rupa ----------
+const RAMBUT = [['pendek','Pendek'], ['acak','Acak'], ['tebal','Tebal'], ['samping','Samping'], ['panjang','Panjang'], ['cepol','Cepol dua'], ['cepol1','Cepol satu']]
+const KULIT = ['#f6cba6', '#f0c09a', '#e8b48a', '#c98e62', '#8d5a3b']
+const W_RAMBUT = ['#2b1d14', '#5a3a22', '#a8442a', '#e0672e', '#c9542a', '#e8e4d0', '#7dd3fc', '#c4a1f2']
+const W_BAJU = ['#f4efe6', '#3f8f8a', '#3d5a80', '#7a4a2a', '#24212b', '#f2a52c', '#c4a1f2', '#6f6d3c']
+const W_CELANA = ['#2d3550', '#3a3226', '#1e293b', '#4a5568', '#3b3550']
+// Aksesori: hidup = warna bawaannya (atau warna lamanya kalau pekerja itu sudah punya).
+const AKSESORI = [['kacamata','Kacamata', true], ['topi','Topi', '#c4482a'], ['jaket','Jaket', '#3d5a80'], ['kerah','Kerah', '#f4f4f0'], ['tali','Tali', '#7a4a2a'], ['kancing','Kancing', '#e3b341'], ['jenggot','Jenggot', true], ['rok','Rok', '#e8952a'], ['jepit','Jepit', '#7dd3fc']]
+const UNTUK = { L: { rambut:['pendek','acak','tebal','samping'], aks:['kacamata','topi','jaket','kerah','tali','jenggot','kancing'] }, P: { rambut:['panjang','cepol','cepol1','samping','pendek'], aks:['kacamata','topi','jaket','kerah','tali','rok','jepit','kancing'] } }
+const salin = (o) => JSON.parse(JSON.stringify(o))
+const acakDari = (a) => a[Math.floor(Math.random() * a.length)]
+function rupaAcak(gender) {
+  const u = UNTUK[gender], gaya = { rambut: acakDari(u.rambut) }
+  for (const k of u.aks) if (Math.random() < 0.28) gaya[k] = AKSESORI.find((a) => a[0] === k)[2]
+  if (gaya.topi && Math.random() < 0.5) gaya.topiBentuk = 'bucket'
+  return { gaya, warna: { h: acakDari(W_RAMBUT.slice(0, 6)), s: acakDari(KULIT), t: acakDari(W_BAJU), p: acakDari(W_CELANA), o: '#1f1a14' } }
+}
+
+// ---------- Data ----------
+let tim = [], maks = 4, agen = []
+const UBAH_INFO = {
+  naskah: ['Naskah', 'Dikerjakan setelah Naskah, sebelum suara direkam.'],
+  paket: ['Judul & deskripsi', 'Dikerjakan setelah Paket, sebelum ke Meja Bos.'],
+  topik: ['Usul topik baru', 'Mencari ide di internet sekali sehari (maks. 3), masuk antrean Riset.'],
+  catatan: ['Hanya catatan untuk Bos', 'Tidak mengubah apa pun, memberi saran di kartu video.'],
+}
+const STATUS = { aktif:'Aktif', uji:'Uji coba', istirahat:'Istirahat' }
+let pilihan = null // { mode: 'ubah' | 'rekrut', id, langkah }
+let draf = null
+
+async function muat() {
+  const [t, a] = await Promise.all([api('/api/tim'), api('/api/agen')])
+  tim = t.tim; maks = t.maks; agen = a
+  pakaiTim(tim)
+  tampilDaftar()
+  document.getElementById('avaBos').src = potret('Bos')
+}
+function tampilDaftar() {
+  const rek = tim.filter((p) => p.jenis === 'rekrutan')
+  document.getElementById('ringkas').textContent = `${tim.length - rek.length} tetap · ${rek.length} dari ${maks} slot rekrutan terpakai`
+  const kartu = tim.map((p) => {
+    const a = agen.find((x) => x.nama === p.id)
+    const [kelas, teks] = p.id === 'Bos' ? ['', 'Kamu'] : p.jenis === 'rekrutan' && p.status !== 'aktif' ? [p.status, p.sedangUji ? 'Uji coba jalan...' : STATUS[p.status]]
+      : a?.keadaan === 'bekerja' ? ['kerja', `Bekerja${a.video_id ? ' VID-' + a.video_id : ''}`] : p.jenis === 'rekrutan' ? ['aktif', 'Aktif'] : ['', 'Istirahat']
+    const dipilih = pilihan?.id === p.id ? 'pilih' : ''
+    return `<div class="pk ${dipilih}"><img src="${potret(p.id) ?? ''}" alt=""><div><b>${esc(p.nama)}</b><small>${esc(p.peran)}${p.jenis === 'rekrutan' ? ' · rekrutan' : ''}</small><span class="lab ${kelas}">${esc(teks)}</span></div><button class="px-tombol" type="button" onclick="bukaUbah('${p.id}')">UBAH</button></div>`
+  })
+  const sisa = maks - rek.length
+  kartu.push(`<button class="slot" type="button" onclick="bukaRekrut()" ${sisa ? '' : 'disabled'}><div><div class="plus">+</div><b>REKRUT</b><small>${sisa ? `${sisa} slot tersisa` : 'Slot penuh'}</small></div></button>`)
+  document.getElementById('daftar').innerHTML = kartu.join('')
+}
+
+// ---------- Panel ----------
+const panel = document.getElementById('panel')
+function tutupPanel() { pilihan = null; draf = null; panel.classList.remove('buka'); panel.innerHTML = '<p class="kosong-panel">Pilih <b>UBAH</b> di kartu pekerja, atau <b>REKRUT</b>.</p>'; tampilDaftar() }
+function bukaUbah(id) {
+  const p = tim.find((x) => x.id === id)
+  pilihan = { mode: 'ubah', id, langkah: 'rupa' }
+  draf = { nama: p.nama, gender: p.gender, rupa: salin(RUPA[id] ?? RUPA_BAWAAN[id] ?? rupaAcak(p.gender)), peran: p.peran, tugas: p.tugas ?? '', ubah: p.ubah ?? 'naskah', rupaAsli: !p.rupa && p.jenis === 'tetap' }
+  gambarPanel()
+  if (p.jenis === 'rekrutan' && p.uji) tampilUji(p)
+  else document.getElementById('uji').hidden = true
+}
+function bukaRekrut() {
+  pilihan = { mode: 'rekrut', id: null, langkah: 'rupa' }
+  const gender = Math.random() < 0.5 ? 'L' : 'P'
+  draf = { nama: '', gender, rupa: rupaAcak(gender), peran: '', tugas: '', ubah: 'naskah' }
+  document.getElementById('uji').hidden = true
+  gambarPanel()
+}
+
+function bagianRupa() {
+  const r = draf.rupa, g = r.gaya
+  const pil = (daftar, aktif, aksi) => daftar.map(([v, l]) => `<button type="button" class="${aktif(v) ? 'on' : ''}" onclick="${aksi}('${v}')">${l}</button>`).join('')
+  const warna = (daftar, aktif, kunci) => daftar.map((w) => `<button type="button" class="${aktif === w ? 'on' : ''}" style="background:${w}" title="${w}" onclick="aturWarna('${kunci}','${w}')"></button>`).join('')
+  return `
+    <label>GENDER</label><div class="pil">${pil([['P','Perempuan'], ['L','Laki-laki']], (v) => draf.gender === v, 'aturGender')}</div>
+    <label>RAMBUT</label><div class="pil">${pil(RAMBUT, (v) => g.rambut === v, 'aturRambut')}</div>
+    <div class="dua">
+      <div><label>WARNA RAMBUT</label><div class="warna">${warna(W_RAMBUT, r.warna.h, 'h')}</div></div>
+      <div><label>KULIT</label><div class="warna">${warna(KULIT, r.warna.s, 's')}</div></div>
+    </div>
+    <div class="dua">
+      <div><label>BAJU</label><div class="warna">${warna(W_BAJU, r.warna.t, 't')}</div></div>
+      <div><label>CELANA</label><div class="warna">${warna(W_CELANA, r.warna.p, 'p')}</div></div>
+    </div>
+    <label>AKSESORI</label><div class="pil">${pil(AKSESORI.map(([k, l]) => [k, l]), (v) => g[v] !== undefined && g[v] !== false, 'aturAksesori')}</div>`
+}
+function bagianTugas() {
+  const posisi = { naskah: ['Riset', 'Naskah', '★', 'Suara', 'Foto', 'Animasi', 'QC', 'Paket', 'Bos'], paket: ['Riset', 'Naskah', 'Suara', 'Foto', 'Animasi', 'QC', 'Paket', '★', 'Bos'], catatan: ['Riset', 'Naskah', 'Suara', 'Foto', 'Animasi', 'QC', 'Paket', '★', 'Bos'], topik: ['★', 'Riset', 'Naskah', 'Suara', '...'] }[draf.ubah]
+  return `
+    <label for="peran">JABATAN</label><input class="px-input" id="peran" maxlength="30" placeholder="mis. Editor Hook" value="${esc(draf.peran)}" oninput="draf.peran = this.value; segarkanJudul()">
+    <label for="tugas">TUGASNYA (BAHASA BIASA)</label><textarea class="px-input" id="tugas" maxlength="1500" placeholder="mis. Baca naskah. Pastikan kalimat pertama bikin penonton berhenti scroll dalam 3 detik. Jangan ubah faktanya." oninput="draf.tugas = this.value">${esc(draf.tugas)}</textarea>
+    <label>BOLEH MENGUBAH</label>
+    <div class="radio">${Object.entries(UBAH_INFO).map(([k, [l, ket]]) => `<button type="button" class="${draf.ubah === k ? 'on' : ''}" onclick="draf.ubah='${k}'; gambarPanel()">${l}<small>${ket}</small></button>`).join('')}</div>
+    <label>POSISI DI ALUR</label>
+    <div class="alur">${posisi.map((n) => n === '★' ? `<span class="sisip">${esc(draf.nama || 'Dia')}</span>` : `<span>${n}</span>`).join('<em>›</em>')}</div>
+    <p class="catat">Pekerja rekrutan hanya mengubah teks. Tidak bisa menjalankan perintah, membuka file, atau memakai kunci API. Video tetap lewat QC dan Meja Bos.</p>`
+}
+function gambarPanel() {
+  const p = pilihan.id ? tim.find((x) => x.id === pilihan.id) : null
+  const rekrutan = pilihan.mode === 'rekrut' || p?.jenis === 'rekrutan'
+  const judul = pilihan.mode === 'rekrut' ? 'Rekrut pekerja baru' : `Ubah ${esc(p.nama)}`
+  const tab = rekrutan ? `<div class="tab">
+      <button type="button" class="${pilihan.langkah === 'rupa' ? 'on' : pilihan.mode === 'rekrut' ? 'sudah' : ''}" onclick="keLangkah('rupa')">1 RUPA</button>
+      <button type="button" class="${pilihan.langkah === 'tugas' ? 'on' : ''}" onclick="keLangkah('tugas')">2 TUGAS</button>
+      ${pilihan.mode === 'rekrut' ? '<button type="button" disabled>3 UJI COBA</button>' : ''}</div>` : ''
+  let tombol
+  if (pilihan.mode === 'rekrut') tombol = pilihan.langkah === 'rupa'
+    ? `<button class="px-tombol utama" type="button" onclick="keLangkah('tugas')">LANJUT: TUGAS</button><button class="px-tombol" type="button" onclick="acak()">ACAK RUPA</button>`
+    : `<button class="px-tombol" type="button" onclick="keLangkah('rupa')">KEMBALI</button><button class="px-tombol utama" type="button" id="tombolSimpan" onclick="simpanRekrut()">REKRUT &amp; UJI COBA</button>`
+  else if (pilihan.langkah === 'tugas') tombol = `<button class="px-tombol utama" type="button" id="tombolSimpan" onclick="simpanTugas()">SIMPAN &amp; UJI ULANG</button>`
+  else tombol = `<button class="px-tombol ok" type="button" id="tombolSimpan" onclick="simpanUbah()">SIMPAN</button><button class="px-tombol" type="button" onclick="acak()">ACAK RUPA</button>${p?.jenis === 'tetap' ? '<button class="px-tombol" type="button" onclick="rupaAsli()">RUPA ASLI</button>' : ''}`
+  const kelola = p?.jenis === 'rekrutan' ? `<div class="tombol-baris">
+      ${p.status === 'aktif' ? `<button class="px-tombol" type="button" onclick="aksi('istirahat')">ISTIRAHATKAN</button>` : p.status === 'istirahat' ? `<button class="px-tombol ok" type="button" onclick="aksi('terima')">AKTIFKAN</button>` : ''}
+      ${p.status === 'uji' ? `<button class="px-tombol toska" type="button" onclick="aksi('uji')">UJI COBA</button>` : ''}
+      <button class="px-tombol tolak" type="button" onclick="keluarkan()">KELUARKAN</button></div>` : ''
+  panel.innerHTML = `
+    <h2><span>${judul}</span><button class="px-tombol tutup-panel" type="button" onclick="tutupPanel()">TUTUP</button></h2>
+    ${tab}
+    <div class="pratinjau"><div class="panggung"><img id="pratinjau" alt=""></div><div><b id="judulNama"></b><small id="judulPeran"></small><small style="margin-top:6px">Pratinjau berubah langsung.</small></div></div>
+    <form class="f" onsubmit="return false">
+      <label for="nama">NAMA</label><input class="px-input" id="nama" maxlength="16" value="${esc(draf.nama)}" oninput="draf.nama = this.value; segarkanJudul()" ${pilihan.langkah === 'tugas' && pilihan.mode !== 'rekrut' ? 'disabled' : ''}>
+      ${pilihan.langkah === 'rupa' ? bagianRupa() : bagianTugas()}
+      <div class="tombol-baris">${tombol}</div>
+      <div class="galat" id="galat" role="alert"></div>
+      ${pilihan.mode === 'ubah' && pilihan.langkah === 'rupa' ? '<p class="catat">Nama lama di riwayat dan obrolan ikut berganti. Tugasnya tidak berubah.</p>' : ''}
+      ${pilihan.mode === 'ubah' && pilihan.langkah === 'tugas' ? '<p class="catat">Tugas yang diubah harus diuji coba lagi sebelum dia bekerja di video sungguhan.</p>' : ''}
+    </form>${kelola}`
+  panel.classList.add('buka')
+  document.getElementById('pratinjau').src = tubuh(draf.rupa)
+  segarkanJudul()
+  tampilDaftar()
+}
+function segarkanJudul() {
+  const p = pilihan.id ? tim.find((x) => x.id === pilihan.id) : null
+  document.getElementById('judulNama').textContent = draf.nama || 'Nama baru'
+  document.getElementById('judulPeran').textContent = draf.peran || p?.peran || 'Jabatan belum diisi'
+}
+const segarkan = () => { draf.rupaAsli = false; gambarPanel() }
+function keLangkah(l) { pilihan.langkah = l; gambarPanel() }
+function aturGender(v) { draf.gender = v; gambarPanel() }
+function aturRambut(v) { draf.rupa.gaya.rambut = v; segarkan() }
+function aturWarna(k, w) { draf.rupa.warna[k] = w; segarkan() }
+function aturAksesori(k) {
+  const g = draf.rupa.gaya, nyala = g[k] !== undefined && g[k] !== false
+  if (nyala) { delete g[k]; if (k === 'topi') delete g.topiBentuk } else g[k] = AKSESORI.find((a) => a[0] === k)[2]
+  segarkan()
+}
+function acak() { draf.rupa = rupaAcak(draf.gender); segarkan() }
+function rupaAsli() { draf.rupa = salin(RUPA_BAWAAN[pilihan.id]); gambarPanel(); draf.rupaAsli = true }
+function galat(pesan) { const el = document.getElementById('galat'); el.textContent = pesan; el.classList.toggle('ada', !!pesan) }
+async function kirim(fn) {
+  const t = document.getElementById('tombolSimpan')
+  if (t) t.disabled = true
+  try { await fn() } catch (e) { galat(e.message) } finally { if (t) t.disabled = false }
+}
+const simpanUbah = () => kirim(async () => {
+  await api(`/api/tim/${pilihan.id}`, { nama: draf.nama.trim(), gender: draf.gender, rupa: draf.rupaAsli ? null : draf.rupa })
+  await muat(); bukaUbah(pilihan.id); galat('')
+})
+const simpanTugas = () => kirim(async () => {
+  await api(`/api/tim/${pilihan.id}/tugas`, { peran: draf.peran.trim(), tugas: draf.tugas.trim(), ubah: draf.ubah })
+  await api(`/api/tim/${pilihan.id}/uji`, {})
+  await muat(); bukaUbah(pilihan.id); pantauUji(pilihan.id)
+})
+const simpanRekrut = () => kirim(async () => {
+  const { hasil: id } = await api('/api/tim/rekrut', { nama: draf.nama.trim(), gender: draf.gender, rupa: draf.rupa, peran: draf.peran.trim(), tugas: draf.tugas.trim(), ubah: draf.ubah })
+  await api(`/api/tim/${id}/uji`, {})
+  await muat(); bukaUbah(id); pantauUji(id)
+})
+async function aksi(jenis) {
+  const id = pilihan.id
+  try {
+    await api(`/api/tim/${id}/${jenis}`, {})
+    await muat(); bukaUbah(id)
+    if (jenis === 'uji') pantauUji(id)
+  } catch (e) { galat(e.message) }
+}
+async function keluarkan() {
+  const p = tim.find((x) => x.id === pilihan.id)
+  if (!confirm(`Keluarkan ${p.nama} dari tim? Video yang sedang menunggunya akan langsung lanjut.`)) return
+  try { await api(`/api/tim/${p.id}/pecat`, {}); await muat(); tutupPanel(); document.getElementById('uji').hidden = true } catch (e) { galat(e.message) }
+}
+
+// ---------- Uji coba ----------
+let pantau = null
+function pantauUji(id) {
+  clearInterval(pantau)
+  // Di HP panel menutupi halaman: tutup dulu supaya hasil uji coba terlihat.
+  if (matchMedia('(max-width: 1080px)').matches) { panel.classList.remove('buka'); setTimeout(() => document.getElementById('uji').scrollIntoView({ behavior: 'smooth' }), 100) }
+  pantau = setInterval(async () => {
+    await muat()
+    const p = tim.find((x) => x.id === id)
+    if (pilihan?.id === id) tampilUji(p)
+    if (!p || !p.sedangUji) clearInterval(pantau)
+  }, 4000)
+}
+/** Beda kata per kata (LCS), cukup untuk naskah pendek. */
+function beda(a, b) {
+  const x = a.split(/(\s+)/), y = b.split(/(\s+)/), n = x.length, m = y.length
+  if (n * m > 400000) return [esc(a), esc(b)]
+  const t = Array.from({ length: n + 1 }, () => new Uint16Array(m + 1))
+  for (let i = n - 1; i >= 0; i--) for (let j = m - 1; j >= 0; j--) t[i][j] = x[i] === y[j] ? t[i + 1][j + 1] + 1 : Math.max(t[i + 1][j], t[i][j + 1])
+  let i = 0, j = 0, kiri = '', kanan = ''
+  while (i < n && j < m) {
+    if (x[i] === y[j]) { kiri += esc(x[i]); kanan += esc(y[j]); i++; j++ }
+    else if (t[i + 1][j] >= t[i][j + 1]) kiri += `<del>${esc(x[i++])}</del>`
+    else kanan += `<ins>${esc(y[j++])}</ins>`
+  }
+  while (i < n) kiri += `<del>${esc(x[i++])}</del>`
+  while (j < m) kanan += `<ins>${esc(y[j++])}</ins>`
+  return [kiri, kanan]
+}
+function tampilUji(p) {
+  const el = document.getElementById('uji')
+  const u = p?.uji
+  if (!u) { el.hidden = true; return }
+  el.hidden = false
+  const kepala = `<div class="kepala"><h2 class="px-judul">Uji coba ${esc(p.nama)}${u.video_id ? ` · VID-${u.video_id}` : ''} · ${esc(u.judul)}</h2><span class="chip">video asli tidak diubah</span></div>`
+  if (p.sedangUji || u.alasan === 'jalan') { el.innerHTML = `${kepala}<p class="tunggu">${esc(p.nama)} sedang mengerjakan... (biasanya 1-3 menit)</p>`; return }
+  if (u.galat) {
+    el.innerHTML = `${kepala}<div class="galat ada">Uji coba gagal: ${esc(u.galat)}</div><div class="tombol-baris"><button class="px-tombol toska" type="button" onclick="aksi('uji')">COBA LAGI</button><button class="px-tombol" type="button" onclick="keLangkah('tugas')">UBAH TUGAS</button></div>`
+    return
+  }
+  const [kiri, kanan] = beda(u.sebelum || '', u.sesudah || '')
+  const terima = p.status === 'uji' ? `<button class="px-tombol ok" type="button" onclick="aksi('terima')">TERIMA ${esc(p.nama.toUpperCase())}</button>` : ''
+  el.innerHTML = `${kepala}
+    <div class="banding"><div><b>SEBELUM</b>${kiri || '<i>(kosong)</i>'}</div><div><b>SESUDAH</b>${kanan || '<i>(kosong)</i>'}</div></div>
+    ${u.alasan ? `<div class="alasan"><b>${esc(p.nama)}:</b> ${esc(u.alasan)}</div>` : ''}
+    <div class="tombol-baris">${terima}<button class="px-tombol" type="button" onclick="keLangkah('tugas')">UBAH TUGAS &amp; COBA LAGI</button>${p.status === 'uji' ? `<button class="px-tombol tolak" type="button" onclick="keluarkan()">BATAL REKRUT</button>` : ''}</div>`
+}
+
+muat().then(() => {
+  const sedang = tim.find((p) => p.sedangUji)
+  if (sedang) { bukaUbah(sedang.id); pantauUji(sedang.id) }
+})
+setInterval(() => { if (!pilihan) muat() }, 15000)
+</script>
+</body>
+</html>

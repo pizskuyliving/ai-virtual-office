@@ -88,7 +88,7 @@
 <main>
   <header class="atas px-kotak">
     <a class="logo" href="/"><span class="logo-ikon"></span><div><b>AI Virtual Office</b><small>Bet You Didn't Know</small></div></a>
-    <nav><a class="aktif" href="/">Dashboard</a><a href="/kantor">Kantor live</a></nav>
+    <nav><a class="aktif" href="/">Dashboard</a><a href="/kantor">Kantor live</a><a href="/tim">Tim</a></nav>
     <div class="kanan"><span class="tgl" id="tgl"></span><img class="ava-bos" id="avaBos" alt="Bos"><form method="post" action="/keluar" class="keluar"><button class="px-tombol" title="Keluar">KELUAR</button></form></div>
   </header>
 
@@ -104,7 +104,7 @@
           <form class="ide" id="formIde">
             <input name="topik" placeholder="Ide video baru, mis. The Eiffel Tower was supposed to be temporary" required>
             <input name="seri" placeholder="Seri (opsional)">
-            <button class="px-tombol toska">Kirim ke Raka</button>
+            <button class="px-tombol toska" id="kirimIde">Kirim ke Raka</button>
           </form>
         </div>
       </section>
@@ -140,6 +140,7 @@
   </div>
 </main>
 <script src="/kantor/karakter.js"></script>
+<script src="/api/tim.js"></script>
 <script>
 const TAHAP = ['riset', 'naskah', 'suara', 'ilustrasi', 'animasi', 'qc', 'paket', 'bos', 'youtube', 'sosmed']
 const NAMA = { riset:'Riset', naskah:'Naskah', suara:'Suara', ilustrasi:'Gambar', animasi:'Animasi', qc:'QC', paket:'Paket', bos:'Bos', youtube:'YouTube', sosmed:'Sosmed' }
@@ -163,7 +164,8 @@ function label(v) {
 }
 
 function titik(v) {
-  const kini = v.tahap === 'tayang' ? TAHAP.length : TAHAP.indexOf(v.tahap)
+  // Tahap rekrutan (rekrut1, ...) berada di antara tahap biasa: sebelum Suara, atau sebelum Meja Bos.
+  const kini = v.tahap === 'tayang' ? TAHAP.length : v.tahap.startsWith('rekrut') ? TAHAP.indexOf(v.paket ? 'bos' : 'suara') - 0.5 : TAHAP.indexOf(v.tahap)
   return TAHAP.map((t, i) => `<span class="${i < kini ? 's' : i === kini ? 'k' : ''}"><i></i>${NAMA[t]}</span>`).join('')
 }
 
@@ -215,7 +217,7 @@ const AGEN = {
 const DIVISI = [
   ['Meja Bos', (v) => v.tahap === 'bos' || v.status === 'gagal'],
   ['Riset', (v) => v.tahap === 'riset'],
-  ['Naskah', (v) => v.tahap === 'naskah' || v.tahap === 'paket'],
+  ['Naskah', (v) => v.tahap === 'naskah' || v.tahap === 'paket' || v.tahap.startsWith('rekrut')],
   ['Produksi', (v) => ['suara', 'ilustrasi', 'animasi'].includes(v.tahap)],
   ['QC', (v) => v.tahap === 'qc'],
   ['Publikasi', (v) => ['youtube', 'sosmed'].includes(v.tahap)],
@@ -281,27 +283,27 @@ function papan(video, kabar) {
 
 const KERJA = { riset:'Riset', naskah:'Nulis naskah', paket:'Judul & deskripsi', suara:'Rekam suara', ilustrasi:'Cari foto', animasi:'Animasi', qc:'Cek kualitas', youtube:'Upload YouTube', sosmed:'Jadwal sosmed' }
 function tampilTim(agen, k) {
-  const urut = Object.keys(AGEN).filter((n) => RUPA[n] && n !== 'Bos')
+  const urut = [...Object.keys(AGEN).filter((n) => RUPA[n] && n !== 'Bos'), ...DAFTAR_TIM.filter((p) => p.jenis === 'rekrutan' && p.status === 'aktif').map((p) => p.id)]
   const ubin = urut.map((nama) => {
     const a = agen.find((x) => x.nama === nama)
     const gagal = k.gagal?.find((v) => v.agen === nama)
     const [kelas, teks] = gagal ? ['gagal', `VID-${gagal.id} gagal`]
-      : a?.keadaan === 'bekerja' ? ['kerja', `${KERJA[a.peran] ?? a.peran}${a.video_id ? ' VID-' + a.video_id : ''}`]
+      : a?.keadaan === 'bekerja' ? ['kerja', `${KERJA[a.peran] ?? (a.peran === 'rekrutan' ? infoTim(nama, AGEN).peran : a.peran)}${a.video_id ? ' VID-' + a.video_id : ''}`]
       : ['', 'Istirahat']
-    return [nama, AGEN[nama].peran, kelas, teks]
+    return [nama, infoTim(nama, AGEN).peran, kelas, teks]
   })
   ubin.push(['Bos', 'Kamu', k.nunggu ? 'nunggu' : '', k.nunggu ? `${k.nunggu} video menunggu` : 'Santai'])
-  document.getElementById('agen').innerHTML = ubin.map(([n, p, c, t]) => `<div class="agen ${c}"><img src="${potret(n)}" alt=""><div style="min-width:0"><b>${esc(n)}</b><small>${esc(p)}</small><br><span class="st">${esc(t)}</span></div></div>`).join('')
+  document.getElementById('agen').innerHTML = ubin.map(([n, p, c, t]) => `<div class="agen ${c}"><img src="${potret(n)}" alt=""><div style="min-width:0"><b>${esc(nm(n))}</b><small>${esc(p)}</small><br><span class="st">${esc(t)}</span></div></div>`).join('')
 }
 
 function tampilObrolan(daftar) {
   const el = document.getElementById('obrolan')
   const dekatAtas = el.scrollTop < 40
   el.innerHTML = daftar.map((o) => {
-    const a = AGEN[o.agen] ?? { ikon:'💬', peran:'', warna:'#3a3f4a' }
+    const a = infoTim(o.agen, AGEN)
     return `<div class="pesan ${o.id > obrolanTerakhir && obrolanTerakhir ? 'baru' : ''}">
       <div class="ava">${potret(o.agen) ? `<img src="${potret(o.agen)}" alt="">` : a.ikon}</div>
-      <div><div class="nm"><b>${esc(o.agen)}</b>${esc(a.peran)} · ${jamWib(o.waktu)}</div><div class="tx">${esc(o.teks)}</div></div>
+      <div><div class="nm"><b>${esc(nm(o.agen))}</b>${esc(a.peran)} · ${jamWib(o.waktu)}</div><div class="tx">${esc(o.teks)}</div></div>
     </div>`
   }).join('') || '<div class="kosong">Belum ada obrolan.</div>'
   if (dekatAtas) el.scrollTop = 0
@@ -377,6 +379,7 @@ document.getElementById('formIde').addEventListener('submit', async (e) => {
 })
 
 document.getElementById('avaBos').src = potret('Bos')
+document.getElementById('kirimIde').textContent = `Kirim ke ${nm('Raka')}`
 muat()
 setInterval(muat, 5000)
 </script>

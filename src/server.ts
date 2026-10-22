@@ -6,6 +6,7 @@ import { tambahGaya } from './gaya.ts'
 import { cekTandaMedia } from './repliz.ts'
 import { obrolan, ringkasanKantor } from './kantor.ts'
 import { pasangLogin } from './masuk.ts'
+import { daftarTim, ubahProfil, UbahProfil, rekrut, Rekrut, ubahTugas, aturStatus, pecat, mulaiUji, sedangUji, MAKS_REKRUTAN, UBAH } from './tim.ts'
 
 const app = express()
 app.disable('x-powered-by')
@@ -50,6 +51,34 @@ app.get('/api/agen', (_req, res) => {
 app.get('/api/kantor', (_req, res) => {
   res.json({ ...ringkasanKantor(), obrolan: obrolan() })
 })
+
+// ---------- Tim ----------
+// Nama + rupa tim, dimuat sebagai skrip biasa supaya potret dan label langsung memakai nama baru.
+app.get('/api/tim.js', (_req, res) => {
+  const tim = daftarTim().map(({ id, nama, rupa, peran, jenis, status }) => ({ id, nama, rupa, peran, jenis, status }))
+  res.type('application/javascript').set('Cache-Control', 'no-store').send(`pakaiTim(${JSON.stringify(tim).replace(/</g, '\\u003c')})`)
+})
+app.get('/api/tim', (_req, res) => {
+  res.json({ tim: daftarTim().map((p) => ({ ...p, sedangUji: sedangUji(p.id) })), maks: MAKS_REKRUTAN, ubah: UBAH })
+})
+const coba = (res: express.Response, kerja: () => unknown) => {
+  try {
+    res.json({ ok: true, hasil: kerja() ?? null })
+  } catch (e) {
+    const pesan = e instanceof Error ? e.message : String(e)
+    // Galat zod: ambil pesan pertama yang mudah dibaca.
+    const zod = (e as { issues?: { message: string }[] }).issues?.[0]?.message
+    res.status(400).json({ error: zod ?? pesan })
+  }
+}
+app.post('/api/tim/rekrut', (req, res) => coba(res, () => rekrut(Rekrut.parse(req.body))))
+app.post('/api/tim/:id', (req, res) => coba(res, () => ubahProfil(req.params.id, UbahProfil.parse(req.body))))
+app.post('/api/tim/:id/tugas', (req, res) => coba(res, () => ubahTugas(req.params.id, Rekrut.pick({ peran: true, tugas: true, ubah: true }).parse(req.body))))
+app.post('/api/tim/:id/uji', (req, res) => coba(res, () => mulaiUji(req.params.id)))
+app.post('/api/tim/:id/terima', (req, res) => coba(res, () => aturStatus(req.params.id, 'aktif')))
+app.post('/api/tim/:id/istirahat', (req, res) => coba(res, () => aturStatus(req.params.id, 'istirahat')))
+app.post('/api/tim/:id/pecat', (req, res) => coba(res, () => pecat(req.params.id)))
+app.get(['/tim', '/tim/'], (_req, res) => res.sendFile('tim.html', { root: 'dashboard' }))
 
 app.get('/api/log', (_req, res) => {
   res.json(db.prepare('SELECT * FROM log ORDER BY id DESC LIMIT 50').all())

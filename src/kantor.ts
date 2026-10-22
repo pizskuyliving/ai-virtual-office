@@ -1,4 +1,5 @@
 import { db } from './db.ts'
+import { nm, rekrutan } from './tim.ts'
 
 // Data untuk halaman "kantor": ringkasan kerjaan dan feed obrolan para agen.
 // Semuanya dirangkai dari tabel video dan log yang sudah ada, tanpa AI (tidak memakai kuota Claude).
@@ -31,6 +32,16 @@ const PEKERJAAN: Record<string, string> = {
   sosmed: 'jadwal sosmed',
 }
 
+/** Pemegang tahap, termasuk rekrutan (tahap rekrutan = ID-nya, mis. rekrut1). */
+export function pemegang(tahap: string) {
+  if (PEMEGANG[tahap]) return PEMEGANG[tahap]
+  const r = rekrutan().find((x) => x.id === tahap)
+  return r ? { agen: r.id, divisi: r.ubah === 'naskah' ? 'Naskah' : 'Meja Bos' } : undefined
+}
+function kerjaan(tahap: string) {
+  return PEKERJAAN[tahap] ?? rekrutan().find((x) => x.id === tahap)?.peran.toLowerCase() ?? tahap
+}
+
 // Diam = video aktif yang tidak ada kabar selama ini (mis. macet menunggu kuota).
 const JAM_DIAM = 24
 // Waktu di database UTC; "hari ini" dihitung dalam WIB.
@@ -46,7 +57,7 @@ export function ringkasanKantor() {
   let diam = 0
   const gagal: { id: number; tahap: string; agen: string }[] = []
   for (const v of video) {
-    if (v.status === 'gagal') gagal.push({ id: v.id, tahap: v.tahap, agen: PEMEGANG[v.tahap]?.agen ?? '' })
+    if (v.status === 'gagal') gagal.push({ id: v.id, tahap: v.tahap, agen: pemegang(v.tahap)?.agen ?? '' })
     if (v.tahap === 'bos' || v.status === 'gagal') nunggu++
     else {
       jalan++
@@ -66,24 +77,26 @@ export function jadiObrolan(l: Log): string {
   const kartu = l.video_id ? kodeKartu(l.video_id) : ''
   const judul = l.topik ? ` "${l.topik.length > 48 ? `${l.topik.slice(0, 46)}…` : l.topik}"` : ''
   let m: RegExpMatchArray | null
-  if ((m = l.pesan.match(/^mulai (\w+)$/))) return `Aku mulai ${PEKERJAAN[m[1]] ?? m[1]} ${kartu}${judul}.`
+  if ((m = l.pesan.match(/^mulai (\w+)$/))) return `Aku mulai ${kerjaan(m[1])} ${kartu}${judul}.`
   if ((m = l.pesan.match(/^selesai (\w+) → (\w+)$/))) {
-    const lanjut = PEMEGANG[m[2]]
-    if (m[2] === 'bos') return `${PEKERJAAN[m[1]] ?? m[1]} ${kartu} beres. Bos, videonya siap kamu cek ya.`
-    if (m[2] === m[1]) return `${PEKERJAAN[m[1]] ?? m[1]} ${kartu} aku ulang lagi.`
-    if (['riset', 'naskah'].includes(m[2]) && ['qc'].includes(m[1])) return `${kartu} belum lolos, aku kembalikan ke ${lanjut?.agen ?? m[2]} untuk diperbaiki.`
-    return `${PEKERJAAN[m[1]] ?? m[1]} ${kartu} beres, lanjut ke ${lanjut?.agen ?? m[2]} (${PEKERJAAN[m[2]] ?? m[2]}).`
+    const lanjut = pemegang(m[2])
+    if (m[2] === 'bos') return `${kerjaan(m[1])} ${kartu} beres. Bos, videonya siap kamu cek ya.`
+    if (m[2] === m[1]) return `${kerjaan(m[1])} ${kartu} aku ulang lagi.`
+    if (['riset', 'naskah'].includes(m[2]) && ['qc'].includes(m[1])) return `${kartu} belum lolos, aku kembalikan ke ${lanjut ? nm(lanjut.agen) : m[2]} untuk diperbaiki.`
+    return `${kerjaan(m[1])} ${kartu} beres, lanjut ke ${lanjut ? nm(lanjut.agen) : m[2]} (${kerjaan(m[2])}).`
   }
   if ((m = l.pesan.match(/^gagal (\w+) \(percobaan (\d+)\): ([\s\S]*)$/))) {
     const alasan = m[3].length > 140 ? `${m[3].slice(0, 138)}…` : m[3]
-    return `Waduh, ${PEKERJAAN[m[1]] ?? m[1]} ${kartu} gagal (percobaan ${m[2]}). ${alasan}`
+    return `Waduh, ${kerjaan(m[1])} ${kartu} gagal (percobaan ${m[2]}). ${alasan}`
   }
   if ((m = l.pesan.match(/^ide baru: ([\s\S]*)$/))) return `Ide baru masuk: ${m[1]}. ${kartu ? `Kartunya ${kartu}.` : ''}`
   if (l.pesan === 'disetujui') return `${kartu} aku setujui, gas tayang! 🎉`
   if ((m = l.pesan.match(/^ditolak: ([\s\S]*)$/))) return `${kartu} aku tolak${m[1] ? `: ${m[1]}` : '.'}`
   if (l.pesan === 'dibuang') return `${kartu} dibuang, tidak dipakai.`
-  if (l.pesan === 'render ulang animasi') return `Dewi, tolong render ulang ${kartu} pakai tampilan terbaru.`
+  if (l.pesan === 'render ulang animasi') return `${nm('Dewi')}, tolong render ulang ${kartu} pakai tampilan terbaru.`
   if ((m = l.pesan.match(/^(\d+) gambar baru, (\d+) dipakai ulang/))) return `Foto buat ${kartu} siap: ${m[1]} baru${Number(m[2]) ? `, ${m[2]} dari pustaka` : ''}.`
+  if (l.pesan === 'usul topik') return 'Aku cari ide topik baru dulu ya.'
+  if (l.pesan === 'mulai uji coba') return `Aku lagi uji coba tugas baruku${kartu ? ` di ${kartu}` : ''}.`
   if (l.pesan.startsWith('orchestrator jalan')) return 'Kantor buka, semua agen siap kerja.'
   return kartu ? `${kartu}: ${l.pesan}` : l.pesan
 }
