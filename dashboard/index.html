@@ -4,119 +4,145 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>AI Virtual Office</title>
+<link rel="stylesheet" href="/gaya-pixel.css">
 <style>
-  :root { --bg:#0f1115; --kartu:#171a21; --garis:#262a33; --teks:#e8eaee; --redup:#8b93a1; --hijau:#3ddc84; --oranye:#f5a524; --biru:#4c8dff; --merah:#ff5d5d; }
-  * { box-sizing: border-box; }
-  body { margin:0; background:var(--bg); color:var(--teks); font:14px/1.45 system-ui, sans-serif; }
-  main { max-width:1200px; margin:0 auto; padding:24px 16px 60px; }
-  h1 { font-size:20px; margin:0 0 4px; }
-  .sub { color:var(--redup); margin-bottom:20px; }
-  form.ide { display:flex; gap:8px; flex-wrap:wrap; margin-bottom:20px; }
-  input, button { font:inherit; border-radius:8px; border:1px solid var(--garis); background:#1d212a; color:var(--teks); padding:9px 12px; }
-  input[name=topik] { flex:1 1 320px; }
-  button { cursor:pointer; background:#2a3242; }
-  button.utama { background:var(--biru); border-color:var(--biru); color:#fff; }
-  button.bahaya { background:transparent; border-color:var(--merah); color:var(--merah); }
-  .agen { display:flex; gap:8px; flex-wrap:wrap; margin-bottom:24px; }
-  .agen span { background:var(--kartu); border:1px solid var(--garis); border-radius:999px; padding:5px 12px; font-size:12px; }
-  .agen b { margin-right:4px; }
-  .agen .bekerja { border-color:var(--hijau); color:var(--hijau); }
-  .grid { display:grid; grid-template-columns:repeat(auto-fill, minmax(340px, 1fr)); gap:14px; }
-  .kartu { display:flex; gap:14px; background:var(--kartu); border:1px solid var(--garis); border-radius:12px; padding:14px; }
-  .thumb { flex:0 0 92px; height:164px; border-radius:8px; background:#0b0d10 center/cover; display:grid; place-items:center; color:var(--redup); }
-  .isi { min-width:0; flex:1; }
-  .label { display:inline-block; font-size:12px; padding:2px 9px; border-radius:999px; border:1px solid; margin-right:6px; }
-  .tayang { color:var(--hijau); } .terjadwal { color:var(--biru); } .produksi { color:var(--redup); } .bos { color:var(--oranye); } .gagal { color:var(--merah); }
-  .views { font-size:12px; color:var(--redup); }
-  .judul { font-weight:600; margin:8px 0 2px; }
-  .topik { color:var(--redup); font-size:12px; margin-bottom:8px; }
-  .tahap { display:flex; flex-wrap:wrap; gap:4px 10px; font:12px ui-monospace, monospace; }
-  .tahap i { display:inline-block; width:7px; height:7px; border-radius:50%; margin-right:4px; background:#3a3f4a; }
-  .tahap .s i { background:var(--hijau); } .tahap .k i { background:var(--oranye); } .tahap .s, .tahap .k { color:var(--teks); } .tahap span { color:#5d6472; }
-  .aksi { margin-top:10px; display:flex; gap:6px; flex-wrap:wrap; align-items:center; }
-  .aksi input { padding:6px 8px; font-size:12px; }
-  .catatan { font-size:12px; color:var(--oranye); margin-top:6px; word-break:break-word; }
-  details { margin-top:28px; color:var(--redup); }
-  pre { white-space:pre-wrap; font-size:12px; }
-  a { color:var(--biru); }
+  main { max-width:1400px; margin:0 auto; padding:20px 24px 60px; }
+  .tata { display:grid; grid-template-columns:minmax(0, 1fr) 380px; gap:24px; align-items:start; }
+  .kiri, .samping { display:flex; flex-direction:column; gap:24px; min-width:0; }
+  .samping { position:sticky; top:16px; }
+  .hero { background:var(--kertas2); padding:26px 28px; }
+  .hero .label-hero { font-family:var(--pixel); font-size:9px; color:var(--oranye); }
+  .hero h1 { font-family:var(--pixel); font-size:clamp(14px, 2.2vw, 22px); line-height:1.6; margin:12px 0 10px; }
+  .hero h1 em { font-style:normal; background:var(--teks); color:#fde68a; padding:0 6px; }
+  .hero .ket { color:var(--redup); max-width:680px; }
+  .bilah { display:flex; gap:4px; margin:20px 0; min-height:34px; flex-wrap:wrap; }
+  .bilah span { display:flex; align-items:center; padding:0 10px; min-width:76px; border:3px solid var(--tinta); font-family:var(--angka); font-size:18px; white-space:nowrap; color:var(--tinta); }
+  .hero-aksi { display:flex; gap:14px; align-items:stretch; flex-wrap:wrap; }
+  form.ide { flex:1 1 380px; display:flex; gap:6px; background:var(--putih); border:3px solid var(--tinta); padding:4px; }
+  form.ide input { border:0; background:transparent; padding:6px 8px; outline:none; min-width:0; }
+  form.ide input[name=topik] { flex:1 1 220px; } form.ide input[name=seri] { flex:0 1 130px; border-left:3px dashed var(--garis-putus); }
+  .stat { display:grid; grid-template-columns:repeat(4, 1fr); gap:16px; }
+  .tile { padding:14px 18px; }
+  .tile small { display:block; font-size:12px; color:var(--redup); }
+  .tile b { display:block; font-family:var(--angka); font-size:46px; font-weight:400; line-height:1; margin-top:6px; }
+  .tile.oranye b { color:var(--oranye); }
+  .blok { padding:20px 22px; }
+  .kepala { display:flex; align-items:center; justify-content:space-between; gap:10px; margin-bottom:16px; flex-wrap:wrap; }
+  .kepala a, .kepala .chip { font-family:var(--angka); font-size:20px; }
+  .chip { color:var(--redup); }
+  .grid { display:grid; grid-template-columns:repeat(auto-fill, minmax(360px, 1fr)); gap:16px; }
+  .kartu { display:flex; gap:16px; background:var(--putih); border:3px solid var(--tinta); padding:14px; min-width:0; }
+  .kartu.sorot { box-shadow:0 0 0 4px var(--kuning); }
+  .thumb { flex:0 0 104px; aspect-ratio:9/16; align-self:flex-start; border:3px solid var(--tinta); background:#2a2230 center/cover; display:grid; place-items:center; color:#fff; font-family:var(--pixel); font-size:10px; }
   .thumb.bisa { cursor:pointer; position:relative; }
-  .thumb.bisa::after { content:'▶'; position:absolute; inset:0; display:grid; place-items:center; font-size:26px; color:#fff; text-shadow:0 2px 8px #000; opacity:.85; }
-  main { max-width:1320px; }
-  .atas { display:flex; justify-content:space-between; align-items:baseline; gap:12px; flex-wrap:wrap; }
-  .tgl { color:var(--redup); font-size:12px; }
-  .hero { background:linear-gradient(135deg, #1a1f2b, #141821); border:1px solid var(--garis); border-radius:16px; padding:22px; margin:14px 0 18px; }
-  .hero h2 { font-size:clamp(22px, 4vw, 34px); margin:0 0 6px; letter-spacing:-.5px; }
-  .hero .ket { color:var(--redup); margin-bottom:14px; }
-  .bilah { display:flex; height:10px; border-radius:999px; overflow:hidden; background:#232835; gap:3px; }
-  .bilah i { display:block; height:100%; border-radius:999px; transition:flex .6s; }
-  .legenda { display:flex; gap:14px; flex-wrap:wrap; font-size:12px; color:var(--redup); margin:10px 0 14px; }
-  .legenda b { color:var(--teks); }
-  .legenda i { display:inline-block; width:8px; height:8px; border-radius:50%; margin-right:5px; }
-  .hero form.ide { margin:14px 0 0; }
-  .tata { display:grid; grid-template-columns:minmax(0, 1fr) 360px; gap:18px; align-items:start; }
-  @media (max-width: 980px) { .tata { grid-template-columns:1fr; } .obrolan { position:static; max-height:520px; } }
-  .divisi { margin-bottom:22px; }
-  .divisi h3 { font-size:15px; margin:0 0 10px; display:flex; align-items:center; gap:8px; flex-wrap:wrap; }
-  .chip { font-size:11px; font-weight:500; color:var(--redup); border:1px solid var(--garis); border-radius:999px; padding:2px 8px; }
-  .kode { font:600 11px ui-monospace, monospace; color:var(--redup); margin-right:6px; }
-  .diam { color:var(--merah); font-size:12px; margin-top:4px; }
-  .kartu.sorot { outline:2px solid var(--oranye); }
-  .obrolan { position:sticky; top:12px; background:var(--kartu); border:1px solid var(--garis); border-radius:14px; display:flex; flex-direction:column; max-height:calc(100vh - 24px); }
-  .obrolan header { padding:12px 14px; border-bottom:1px solid var(--garis); display:flex; align-items:center; gap:8px; font-weight:600; }
-  .live { font-size:10px; font-weight:700; color:#fff; background:var(--merah); border-radius:4px; padding:1px 6px; animation:kedip 1.6s infinite; }
-  @keyframes kedip { 50% { opacity:.45; } }
-  .pesan-list { overflow-y:auto; padding:6px 10px 12px; }
-  .pesan { display:flex; gap:10px; padding:9px 4px; border-bottom:1px solid #1f232c; }
-  .pesan.baru { animation:masuk .8s ease-out; }
-  @keyframes masuk { from { background:#26324a; } to { background:transparent; } }
-  .ava { flex:0 0 34px; height:34px; border-radius:50%; display:grid; place-items:center; font-size:17px; }
-  .pesan .nm { font-size:12px; color:var(--redup); } .pesan .nm b { color:var(--teks); margin-right:4px; }
-  .pesan .tx { font-size:13px; word-break:break-word; }
-  #pemutar { position:fixed; inset:0; background:rgba(0,0,0,.85); display:none; place-items:center; z-index:10; padding:16px; }
+  .thumb.bisa::after { content:''; position:absolute; left:50%; top:50%; width:30px; height:30px; margin:-15px; background:#fff; border:3px solid var(--tinta); }
+  .thumb.bisa::before { content:''; position:absolute; z-index:1; left:50%; top:50%; margin:-7px 0 0 -3px; border-left:10px solid var(--tinta); border-top:7px solid transparent; border-bottom:7px solid transparent; }
+  .isi { min-width:0; flex:1; display:flex; flex-direction:column; gap:4px; }
+  .baris-label { display:flex; gap:6px; flex-wrap:wrap; align-items:center; }
+  .kode { font-family:var(--angka); font-size:18px; color:var(--redup); }
+  .label { font-family:var(--angka); font-size:16px; padding:0 6px; border:2px solid var(--tinta); }
+  .label.tayang { background:var(--hijau); } .label.terjadwal { background:var(--biru); } .label.produksi { background:#e5e7eb; } .label.bos { background:var(--kuning); } .label.gagal { background:var(--merah); color:#fff; }
+  .views { font-size:12px; color:var(--redup); }
+  .judul { font-weight:700; font-size:16px; margin-top:2px; }
+  .topik { color:var(--redup); font-size:12px; }
+  .tahap { display:flex; flex-wrap:wrap; gap:3px 9px; font-family:var(--angka); font-size:16px; color:#a39aa6; margin-top:4px; }
+  .tahap i { display:inline-block; width:8px; height:8px; margin-right:4px; background:#d6cfc2; border:1px solid var(--tinta); }
+  .tahap .s i { background:var(--hijau-tua); } .tahap .k i { background:var(--oranye); } .tahap .s, .tahap .k { color:var(--teks); }
+  .aksi { margin-top:10px; display:flex; gap:8px; flex-wrap:wrap; align-items:center; }
+  .aksi .px-input { padding:5px 6px; font-size:12px; }
+  .catatan { font-size:12px; color:#b45309; background:#fef3c7; border:2px dashed #d4a017; padding:4px 8px; margin-top:4px; word-break:break-word; }
+  .diam { color:#b91c1c; font-size:12px; }
+  .divisi + .divisi { margin-top:22px; }
+  .divisi h3 { font-family:var(--pixel); font-size:10px; margin:0 0 12px; display:flex; gap:10px; align-items:center; flex-wrap:wrap; }
+  .divisi h3 .chip { font-family:var(--angka); font-size:18px; }
+  .kosong { color:var(--redup); padding:8px 0; }
+  .tim { display:grid; grid-template-columns:repeat(auto-fill, minmax(220px, 1fr)); gap:12px; }
+  .agen { display:flex; gap:12px; align-items:center; background:var(--putih); border:3px solid var(--tinta); padding:10px; min-width:0; }
+  .agen img { width:52px; height:55px; flex:0 0 auto; object-fit:cover; image-rendering:pixelated; border:3px solid var(--tinta); background:#dbeafe; }
+  .agen b { display:block; } .agen small { color:var(--redup); font-size:12px; }
+  .agen .st { display:inline-block; margin-top:4px; font-family:var(--angka); font-size:16px; border:2px solid var(--tinta); padding:0 6px; background:#e5e7eb; max-width:100%; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+  .agen.kerja .st { background:var(--hijau); } .agen.gagal .st { background:var(--merah); color:#fff; } .agen.nunggu .st { background:var(--kuning); }
+  .kantor-live { padding:16px; display:block; color:inherit; text-decoration:none; }
+  .kantor-live img { width:100%; display:block; border:3px solid var(--tinta); margin-top:12px; background:#1b2233; }
+  .kantor-live h2 { display:flex; gap:8px; align-items:center; }
+  .titik-live { width:10px; height:10px; background:#ef4444; border:2px solid var(--tinta); animation:kedip 1.6s infinite; }
+  .obrolan { max-height:calc(100vh - 380px); min-height:320px; }
+  #pemutar { position:fixed; inset:0; background:rgba(21,17,28,.88); display:none; place-items:center; z-index:10; padding:16px; }
   #pemutar.buka { display:grid; }
-  #pemutar video { height:min(88vh, 900px); max-width:100%; aspect-ratio:9/16; background:#000; border-radius:12px; }
-  #pemutar button { position:absolute; top:14px; right:14px; }
+  #pemutar video { height:min(86vh, 900px); max-width:100%; aspect-ratio:9/16; background:#000; border:4px solid var(--tinta); box-shadow:6px 6px 0 #000; }
+  #pemutar .px-tombol { position:absolute; top:14px; right:14px; }
+  @media (max-width: 1080px) { .tata { grid-template-columns:1fr; } .samping { position:static; } .obrolan { max-height:520px; } }
+  @media (max-width: 700px) {
+    main { padding:12px 12px 40px; }
+    .hero { padding:18px; } .stat { grid-template-columns:repeat(2, 1fr); gap:12px; }
+    .grid { grid-template-columns:1fr; } .thumb { flex-basis:84px; }
+    .tim { grid-template-columns:1fr 1fr; gap:8px; } .agen { flex-direction:column; align-items:flex-start; gap:6px; padding:8px; }
+    .agen > div { width:100%; }
+    form.ide { flex-direction:column; } form.ide input { flex:0 0 auto !important; } form.ide input[name=seri] { border-left:0; border-top:3px dashed var(--garis-putus); flex-basis:auto; }
+    #tombolMulai { flex:1 1 100%; }
+    .px-kotak { box-shadow:4px 4px 0 var(--tinta); border-width:3px; }
+  }
 </style>
 </head>
 <body>
 <main>
-  <div class="atas">
-    <h1>AI Virtual Office</h1>
-    <span><a href="/kantor">🏢 Kantor live</a> · <span class="tgl" id="tgl"></span></span>
-  </div>
-
-  <section class="hero">
-    <h2 id="judulHero">Memuat kantor…</h2>
-    <div class="ket" id="ketHero"></div>
-    <div class="bilah" id="bilah"></div>
-    <div class="legenda" id="legenda"></div>
-    <button class="utama" id="tombolMulai" onclick="mulaiCek()" hidden>Mulai dari yang paling lama</button>
-    <form class="ide" id="formIde">
-      <input name="topik" placeholder="Ide video baru, mis. The Eiffel Tower was supposed to be temporary" required>
-      <input name="seri" placeholder="Seri (opsional)">
-      <button>Tambah ide</button>
-    </form>
-  </section>
-
-  <div class="agen" id="agen"></div>
+  <header class="atas px-kotak">
+    <a class="logo" href="/"><span class="logo-ikon"></span><div><b>AI Virtual Office</b><small>Bet You Didn't Know</small></div></a>
+    <nav><a class="aktif" href="/">Dashboard</a><a href="/kantor">Kantor live</a></nav>
+    <div class="kanan"><span class="tgl" id="tgl"></span><img class="ava-bos" id="avaBos" alt="Bos"></div>
+  </header>
 
   <div class="tata">
-    <div id="papan"></div>
-    <aside class="obrolan">
-      <header><span class="live">LIVE</span> Obrolan kantor</header>
-      <div class="pesan-list" id="obrolan"></div>
+    <div class="kiri">
+      <section class="hero px-kotak">
+        <span class="label-hero">Meja Bos</span>
+        <h1 id="judulHero">Memuat kantor…</h1>
+        <div class="ket" id="ketHero"></div>
+        <div class="bilah" id="bilah"></div>
+        <div class="hero-aksi">
+          <button class="px-tombol utama" id="tombolMulai" onclick="mulaiCek()" hidden>Cek video sekarang</button>
+          <form class="ide" id="formIde">
+            <input name="topik" placeholder="Ide video baru, mis. The Eiffel Tower was supposed to be temporary" required>
+            <input name="seri" placeholder="Seri (opsional)">
+            <button class="px-tombol toska">Kirim ke Raka</button>
+          </form>
+        </div>
+      </section>
+
+      <section class="stat" id="stat"></section>
+
+      <section class="blok px-kotak">
+        <div class="kepala"><h2 class="px-judul">Papan video</h2></div>
+        <div id="papan"></div>
+      </section>
+
+      <section class="blok px-kotak">
+        <div class="kepala"><h2 class="px-judul">Tim hari ini</h2><a href="/kantor">Buka kantor live</a></div>
+        <div class="tim" id="agen"></div>
+      </section>
+    </div>
+
+    <aside class="samping">
+      <a class="kantor-live px-kotak" href="/kantor">
+        <div class="kepala" style="margin:0"><h2 class="px-judul"><span class="titik-live"></span>Kantor live</h2><span class="chip px-angka" style="font-size:20px;text-decoration:underline;color:var(--toska)">Buka</span></div>
+        <img src="/gambar/kantor-pratinjau.png" alt="Pratinjau kantor pixel">
+      </a>
+      <section class="obrolan px-kotak">
+        <header><h2 class="px-judul">Obrolan kantor</h2><span class="live">LIVE</span></header>
+        <div class="pesan-list" id="obrolan"></div>
+      </section>
     </aside>
   </div>
 
   <div id="pemutar" onclick="if (event.target === this) tutup()">
-    <button onclick="tutup()">✕ Tutup</button>
+    <button class="px-tombol" onclick="tutup()">Tutup</button>
     <video id="video" controls playsinline preload="metadata"></video>
   </div>
-
 </main>
+<script src="/kantor/karakter.js"></script>
 <script>
 const TAHAP = ['riset', 'naskah', 'suara', 'ilustrasi', 'animasi', 'qc', 'paket', 'bos', 'youtube', 'sosmed']
-const NAMA = { riset:'Riset', naskah:'Naskah', suara:'Suara', ilustrasi:'Gambar', animasi:'Animasi', qc:'QC', paket:'Paket', bos:'✅ Bos', youtube:'YouTube', sosmed:'Sosmed' }
+const NAMA = { riset:'Riset', naskah:'Naskah', suara:'Suara', ilustrasi:'Gambar', animasi:'Animasi', qc:'QC', paket:'Paket', bos:'Bos', youtube:'YouTube', sosmed:'Sosmed' }
 const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&':'&amp;', '<':'&lt;', '>':'&gt;', '"':'&quot;', "'":'&#39;' }[c]))
 
 async function api(url, body) {
@@ -148,20 +174,22 @@ function kartu(v, kabar = {}) {
   let aksi = ''
   if (v.tahap === 'bos') aksi = `
     <div class="aksi">
-      <button onclick="putar('${esc(v.video_path)}')">▶ Tonton</button>
-      <input type="datetime-local" id="jadwal-${v.id}" title="Jadwal tayang (kosong = langsung)">
-      <button class="utama" onclick="setujui(${v.id})">Setujui</button>
-      <button class="bahaya" onclick="tolak(${v.id})" title="Minta revisi: naskah dan suara dibuat ulang">Tolak</button>
-      <button onclick="buang(${v.id})" title="Tidak dipakai sama sekali">Buang</button>
-      <button onclick="renderUlang(${v.id})" title="Render ulang tampilan dengan versi terbaru, tanpa naskah dan suara baru">↻ Render ulang</button>
+      <button class="px-tombol ok" onclick="setujui(${v.id})">Setujui</button>
+      <button class="px-tombol tolak" onclick="tolak(${v.id})" title="Minta revisi: naskah dan suara dibuat ulang">Tolak</button>
+      <button class="px-tombol" onclick="putar('${esc(v.video_path)}')">Tonton</button>
+    </div>
+    <div class="aksi">
+      <input class="px-input" type="datetime-local" id="jadwal-${v.id}" title="Jadwal tayang (kosong = langsung)">
+      <button class="px-tombol" onclick="renderUlang(${v.id})" title="Render ulang tampilan dengan versi terbaru, tanpa naskah dan suara baru">Render ulang</button>
+      <button class="px-tombol" onclick="buang(${v.id})" title="Tidak dipakai sama sekali">Buang</button>
     </div>`
-  if (v.status === 'gagal') aksi = `<div class="aksi"><button onclick="ulang(${v.id})">Coba lagi</button><button onclick="buang(${v.id})">Buang</button></div>`
+  if (v.status === 'gagal') aksi = `<div class="aksi"><button class="px-tombol utama" onclick="ulang(${v.id})">Coba lagi</button><button class="px-tombol" onclick="buang(${v.id})">Buang</button></div>`
   const link = v.youtube_id ? ` · <a href="https://youtube.com/shorts/${esc(v.youtube_id)}" target="_blank">buka</a>` : ''
   return `
     <div class="kartu" id="kartu-${v.id}">
-      <div class="thumb ${v.video_path ? 'bisa' : ''}" ${thumb} ${v.video_path ? `onclick="putar('${esc(v.video_path)}')" title="Putar video"` : ''}>${v.thumb_path || v.video_path ? '' : '▶'}</div>
+      <div class="thumb ${v.video_path ? 'bisa' : ''}" ${thumb} ${v.video_path ? `onclick="putar('${esc(v.video_path)}')" title="Putar video"` : ''}>${v.thumb_path || v.video_path ? '' : '...'}</div>
       <div class="isi">
-        <span class="kode">VID-${v.id}</span>${label(v)}<span class="views">${Number(v.views).toLocaleString('id-ID')} views${link}</span>
+        <div class="baris-label"><span class="kode">VID-${v.id}</span>${label(v)}<span class="views">${Number(v.views).toLocaleString('id-ID')} views${link}</span></div>
         <div class="judul">${esc(judul)}</div>
         <div class="topik">${esc(v.seri ?? 'Tanpa seri')} · ${esc(v.dibuat?.slice(0, 10))}</div>
         <div class="tahap">${titik(v)}</div>
@@ -208,16 +236,23 @@ function diamSejak(v, kabar) {
 let videoTerakhir = []
 let obrolanTerakhir = 0
 
+const WARNA_DIVISI = { 'Meja Bos':'var(--oranye)', Riset:'var(--biru)', Naskah:'var(--ungu)', Produksi:'var(--kuning)', QC:'var(--hijau)', Publikasi:'#f9a8d4', 'Sudah tayang':'var(--toska)' }
+const PENDEK = { 'Meja Bos':'Bos', 'Sudah tayang':'Tayang' }
 function hero(k, video) {
   const tunggu = video.filter((v) => v.tahap === 'bos' || v.status === 'gagal').sort((a, b) => a.id - b.id)
-  document.getElementById('judulHero').textContent = tunggu.length ? `Bos, ada ${tunggu.length} video menunggu keputusanmu` : 'Semua beres, kantor jalan sendiri'
+  document.getElementById('judulHero').innerHTML = tunggu.length ? `Bos, ada <em>${tunggu.length} video</em> menunggu keputusanmu` : 'Semua beres, kantor jalan sendiri'
   const lama = tunggu[0]
   document.getElementById('ketHero').textContent = lama
     ? `Paling lama: VID-${lama.id} "${lama.topik}"${k.kabar[lama.id] ? `, kabar terakhir ${berapaLama(k.kabar[lama.id]).replace('baru saja', 'barusan')}${berapaLama(k.kabar[lama.id]) === 'baru saja' ? '' : ' lalu'}` : ''}. ${k.jalan} sedang dikerjakan agen.`
     : `${k.jalan} video sedang dikerjakan agen. Tambah ide baru di bawah kalau antrean kosong.`
-  const bagian = [['Menunggu kamu', k.nunggu, 'var(--oranye)'], ['Sedang jalan', k.jalan, 'var(--biru)'], ['Beres hari ini', k.beres, 'var(--hijau)'], ['Diam > 1 hari', k.diam, 'var(--merah)']]
-  document.getElementById('bilah').innerHTML = bagian.slice(0, 3).map(([, n, w]) => `<i style="flex:${n};background:${w}"></i>`).join('')
-  document.getElementById('legenda').innerHTML = bagian.map(([t, n, w]) => `<span><i style="background:${w}"></i>${t} <b>${n}</b></span>`).join('')
+  // Bilah tahap: jumlah video per divisi, urut dari riset sampai tayang.
+  const sudah = new Set(), jumlah = {}
+  for (const [nama, cocok] of DIVISI) { jumlah[nama] = video.filter((v) => !sudah.has(v.id) && cocok(v)).map((v) => sudah.add(v.id)).length }
+  const urut = ['Riset', 'Naskah', 'Produksi', 'QC', 'Meja Bos', 'Publikasi', 'Sudah tayang'].filter((n) => jumlah[n])
+  document.getElementById('bilah').innerHTML = urut.map((n) => `<span style="flex:${jumlah[n]};background:${WARNA_DIVISI[n]}${n === 'Meja Bos' || n === 'Sudah tayang' ? ';color:#fff' : ''}">${PENDEK[n] ?? n} ${jumlah[n]}</span>`).join('')
+  const views = video.filter((v) => v.tahap === 'tayang').reduce((n, v) => n + Number(v.views || 0), 0)
+  const tile = [['Menunggu kamu', k.nunggu, 'oranye'], ['Sedang jalan', k.jalan], ['Beres hari ini', k.beres], ['Total views', views.toLocaleString('id-ID')]]
+  document.getElementById('stat').innerHTML = tile.map(([t, n, w]) => `<div class="tile px-kotak ${w ?? ''}"><small>${t}</small><b>${n}</b></div>`).join('')
   document.getElementById('tombolMulai').hidden = !tunggu.length
 }
 
@@ -235,12 +270,27 @@ function papan(video, kabar) {
     if (lebih) isi = isi.slice(0, MAKS_TAYANG)
     return `<section class="divisi"><h3>${esc(nama)} <span class="chip">${isi.length + lebih} video</span>${lebih ? `<span class="chip">+${lebih} lainnya</span>` : ''}</h3>
       <div class="grid">${isi.map((v) => kartu(v, kabar)).join('')}</div></section>`
-  }).join('') || '<div class="sub">Belum ada video. Tambahkan ide di atas.</div>'
+  }).join('') || '<div class="kosong">Belum ada video. Tambahkan ide di atas.</div>'
   // Hanya gambar ulang kalau isinya berubah, supaya jadwal tayang yang sedang diketik tidak terhapus tiap 5 detik.
   if (html === papanTerakhir) return
   papanTerakhir = html
   document.getElementById('papan').innerHTML = html
   if (disorot) document.getElementById('kartu-' + disorot)?.classList.add('sorot')
+}
+
+const KERJA = { riset:'Riset', naskah:'Nulis naskah', paket:'Judul & deskripsi', suara:'Rekam suara', ilustrasi:'Cari foto', animasi:'Animasi', qc:'Cek kualitas', youtube:'Upload YouTube', sosmed:'Jadwal sosmed' }
+function tampilTim(agen, k) {
+  const urut = Object.keys(AGEN).filter((n) => RUPA[n] && n !== 'Bos')
+  const ubin = urut.map((nama) => {
+    const a = agen.find((x) => x.nama === nama)
+    const gagal = k.gagal?.find((v) => v.agen === nama)
+    const [kelas, teks] = gagal ? ['gagal', `VID-${gagal.id} gagal`]
+      : a?.keadaan === 'bekerja' ? ['kerja', `${KERJA[a.peran] ?? a.peran}${a.video_id ? ' VID-' + a.video_id : ''}`]
+      : ['', 'Istirahat']
+    return [nama, AGEN[nama].peran, kelas, teks]
+  })
+  ubin.push(['Bos', 'Kamu', k.nunggu ? 'nunggu' : '', k.nunggu ? `${k.nunggu} video menunggu` : 'Santai'])
+  document.getElementById('agen').innerHTML = ubin.map(([n, p, c, t]) => `<div class="agen ${c}"><img src="${potret(n)}" alt=""><div style="min-width:0"><b>${esc(n)}</b><small>${esc(p)}</small><br><span class="st">${esc(t)}</span></div></div>`).join('')
 }
 
 function tampilObrolan(daftar) {
@@ -249,10 +299,10 @@ function tampilObrolan(daftar) {
   el.innerHTML = daftar.map((o) => {
     const a = AGEN[o.agen] ?? { ikon:'💬', peran:'', warna:'#3a3f4a' }
     return `<div class="pesan ${o.id > obrolanTerakhir && obrolanTerakhir ? 'baru' : ''}">
-      <div class="ava" style="background:${a.warna}">${a.ikon}</div>
+      <div class="ava">${potret(o.agen) ? `<img src="${potret(o.agen)}" alt="">` : a.ikon}</div>
       <div><div class="nm"><b>${esc(o.agen)}</b>${esc(a.peran)} · ${jamWib(o.waktu)}</div><div class="tx">${esc(o.teks)}</div></div>
     </div>`
-  }).join('') || '<div class="sub" style="padding:10px">Belum ada obrolan.</div>'
+  }).join('') || '<div class="kosong">Belum ada obrolan.</div>'
   if (dekatAtas) el.scrollTop = 0
   obrolanTerakhir = daftar[0]?.id ?? obrolanTerakhir
 }
@@ -260,10 +310,10 @@ function tampilObrolan(daftar) {
 async function muat() {
   const [video, agen, k] = await Promise.all([api('/api/video'), api('/api/agen'), api('/api/kantor')])
   videoTerakhir = video
-  document.getElementById('tgl').textContent = new Date().toLocaleString('id-ID', { weekday:'long', day:'numeric', month:'long', hour:'2-digit', minute:'2-digit', timeZone:'Asia/Jakarta' }) + ' WIB'
+  document.getElementById('tgl').textContent = new Date().toLocaleString('id-ID', { weekday:'long', day:'numeric', month:'short', hour:'2-digit', minute:'2-digit', timeZone:'Asia/Jakarta' }) + ' WIB'
   hero(k, video)
   papan(video, k.kabar)
-  document.getElementById('agen').innerHTML = agen.map((a) => `<span class="${a.keadaan}"><b>${AGEN[a.nama]?.ikon ?? ''} ${esc(a.nama)}</b>${esc(a.peran)} · ${a.keadaan === 'bekerja' ? `BEKERJA${a.video_id ? ' VID-' + a.video_id : ''}` : 'ISTIRAHAT'}</span>`).join('')
+  tampilTim(agen, k)
   tampilObrolan(k.obrolan)
 }
 
@@ -325,6 +375,7 @@ document.getElementById('formIde').addEventListener('submit', async (e) => {
   muat()
 })
 
+document.getElementById('avaBos').src = potret('Bos')
 muat()
 setInterval(muat, 5000)
 </script>
