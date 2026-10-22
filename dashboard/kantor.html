@@ -84,15 +84,15 @@ const AGEN = {
 }
 // Penampilan tetap tiap agen (gaya karakter dari acuan Bos).
 const RUPA = {
-  Raka:  { gaya:{ rambut:'pendek', kacamata:true }, warna:{ h:'#2b1d14', s:'#e0a878', t:'#3b82f6', p:'#2d3550', o:'#1f2937' } },
-  Sekar: { gaya:{ rambut:'cepol' }, warna:{ h:'#d9622b', s:'#f0c09a', t:'#22a06b', p:'#3b2f4a', o:'#1f2937' } },
-  Bayu:  { gaya:{ rambut:'pendek', jenggot:true, topi:'#c0602a', jaket:'#5f6b3a' }, warna:{ h:'#7a3b1e', s:'#e0a878', t:'#ece4cf', p:'#3a3226', o:'#1f1a14' } },
-  Laras: { gaya:{ rambut:'panjang' }, warna:{ h:'#e6c35c', s:'#f0c8a0', t:'#a855f7', p:'#2d3550', o:'#1f2937' } },
-  Dewi:  { gaya:{ rambut:'panjang' }, warna:{ h:'#1f1a24', s:'#d9a074', t:'#ec6fa5', p:'#3b3550', o:'#1f2937' } },
-  Tari:  { gaya:{ rambut:'poni' }, warna:{ h:'#6b4bb0', s:'#c98d5f', t:'#f2b632', p:'#334155', o:'#1f2937' } },
-  Yoga:  { gaya:{ rambut:'poni', kacamata:true, jaket:'#7a5230' }, warna:{ h:'#3a2618', s:'#e8b48a', t:'#f2efe6', p:'#2d3550', o:'#2a1d14' } },
-  Nadia: { gaya:{ rambut:'cepol' }, warna:{ h:'#2b1d14', s:'#b9825a', t:'#0ea5e9', p:'#1e293b', o:'#1f2937' } },
-  Bos:   { gaya:{ rambut:'pendek', kacamata:true, jaket:'#1f2937' }, warna:{ h:'#6b6b6b', s:'#e0a878', t:'#f8fafc', p:'#1f2937', o:'#111827' } },
+  Raka:  { gaya:{ rambut:'pendek', kacamata:true, jaket:'#7a4a2a', kerah:'#e8dcc4' }, warna:{ h:'#5a3a22', s:'#f0c09a', t:'#3f8f8a', p:'#3a3226', o:'#2a1d14' } },
+  Sekar: { gaya:{ rambut:'cepol', tali:'#2a2230' }, warna:{ h:'#e0672e', s:'#f6cba6', t:'#f4efe6', p:'#2a2230', o:'#1f2937' } },
+  Bayu:  { gaya:{ rambut:'pendek', jenggot:true, topi:'#c4482a', kerah:'#8c8a52' }, warna:{ h:'#b5502a', s:'#e8b48a', t:'#6f6d3c', p:'#3a3226', o:'#1f1a14' } },
+  Laras: { gaya:{ rambut:'panjang', topi:'#b89a5e', topiBentuk:'bucket', kerah:'#ffffff' }, warna:{ h:'#a8442a', s:'#f6cba6', t:'#f4efe6', p:'#4a5568', o:'#5a3a22' } },
+  Dewi:  { gaya:{ rambut:'samping', kerah:'#ffffff', tali:'#7a4a2a' }, warna:{ h:'#c9542a', s:'#f6cba6', t:'#e9eef2', p:'#3b3550', o:'#2a1d14' } },
+  Tari:  { gaya:{ rambut:'cepol1', jepit:'#7dd3fc', rok:'#e8952a', kerah:'#fde68a' }, warna:{ h:'#e0723a', s:'#f6cba6', t:'#f2a52c', p:'#f2a52c', o:'#7a4a2a' } },
+  Yoga:  { gaya:{ rambut:'acak', jaket:'#3d5a80', tali:'#7a4a2a' }, warna:{ h:'#2b1d14', s:'#f0c09a', t:'#e8e1d0', p:'#2d3550', o:'#2a1d14' } },
+  Nadia: { gaya:{ rambut:'panjang', jaket:'#24212b', kancing:'#e3b341' }, warna:{ h:'#2a1f1a', s:'#e8b48a', t:'#5a4a3a', p:'#1e293b', o:'#111827' } },
+  Bos:   { gaya:{ rambut:'tebal', kacamata:'#1fb5c9', jaket:'#3f7a4a', kerah:'#f4f4f0' }, warna:{ h:'#e8e4d0', s:'#f0c8a0', t:'#f4f4f0', p:'#2d3550', o:'#111827' } },
 }
 const KERJA = { riset:'Riset', naskah:'Nulis naskah', paket:'Judul & deskripsi', suara:'Rekam suara', ilustrasi:'Cari foto', animasi:'Animasi', qc:'Cek kualitas', youtube:'Upload YouTube', sosmed:'Jadwal sosmed' }
 const LAMA_BICARA = 9000
@@ -396,7 +396,7 @@ function gambarDunia(t) {
   }
   // Cahaya siang lembut dari jendela-jendela belakang.
   g.globalCompositeOperation = 'lighter'
-  const siang = g.createRadialGradient(...P(10, 2, 40), 10, ...P(10, 2, 40), 900)
+  const siang = g.createRadialGradient(...P(10, 2, 40), 10 * S, ...P(10, 2, 40), 900 * S)
   siang.addColorStop(0, 'rgba(255,240,210,.10)'); siang.addColorStop(1, 'rgba(255,240,210,0)')
   g.fillStyle = siang
   g.fillRect(0, 0, W, H)
@@ -409,7 +409,7 @@ const layar = document.getElementById('layar')
 const x = layar.getContext('2d')
 const kamera = { z: 0.5, x: 0, y: 0 }
 let ZOOM_MIN = 0.3
-const ZOOM_MAKS = 3
+const ZOOM_MAKS = 1.5 * K
 let animasiKamera = null
 function ukurLayar() {
   const dpr = window.devicePixelRatio || 1

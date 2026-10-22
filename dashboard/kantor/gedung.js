@@ -100,7 +100,10 @@ function kucing(t) {
   kotak(0.4, 4.85, 1.0, 0.12, 4, ['#3a4b6e', '#1f2a40', '#27344e'], 2.5)
   kotak(0.4, 4.85, 0.12, 1.0, 4, ['#3a4b6e', '#1f2a40', '#27344e'], 2.5)
   for (let k = 0; k < 12; k++) titik(P(0.5 + (k * 0.37) % 0.85, 4.95 + ((k * 0.53) % 0.85), 2.6), '#8aa0c8')
-  const [cx, cy] = P(0.92, 5.4, 2.5)
+  const [kx, ky] = P(0.92, 5.4, 2.5)
+  // Gambar pixel kucing dibuat untuk kerapatan 2; diperbesar sesuai K.
+  g.save(); g.translate(Math.round(kx), Math.round(ky)); g.scale(S, S)
+  const cx = 0, cy = 0
   const napas = Math.sin(t / 700) > 0 ? 1 : 0
   KUCING.forEach((b, y) => [...b].forEach((c, x) => {
     if (c === '.') return
@@ -113,6 +116,7 @@ function kucing(t) {
   const zx = Math.round(cx - 12 + fase * 6), zy = Math.round(cy - 18 - fase * 14)
   g.fillRect(zx, zy, 4, 1); g.fillRect(zx + 2, zy + 1, 1, 1); g.fillRect(zx + 1, zy + 2, 1, 1); g.fillRect(zx, zy + 3, 4, 1)
   g.globalAlpha = 1
+  g.restore()
 }
 
 
@@ -127,7 +131,7 @@ function tulisDinding(teks, bidang, v, z, ukuran, warna) {
   const [sx, sy] = bidang === 'kiri' ? P(0.02, v, z) : P(v, 0.02, z)
   g.save()
   g.setTransform(1, bidang === 'kiri' ? -0.5 : 0.5, 0, 1, sx, sy)
-  g.font = `bold ${ukuran}px ui-monospace, Menlo, Consolas, monospace`
+  g.font = `bold ${ukuran * S}px ui-monospace, Menlo, Consolas, monospace`
   g.fillStyle = warna
   g.fillText(teks, 0, 0)
   g.restore()
@@ -349,8 +353,8 @@ const MEDIA = {
           monitor(8.0, t, nadia, 0.8, 3)
           kotak(8.75, 0.8, 0.05, 0.05, 16, BESI, 14)
           const [cx, cy] = P(8.77, 0.82, 34)
-          g.strokeStyle = nadia ? '#fff7d6' : '#cbd5e1'; g.lineWidth = 3
-          g.beginPath(); g.ellipse(cx, cy, 9, 10, 0, 0, Math.PI * 2); g.stroke()
+          g.strokeStyle = nadia ? '#fff7d6' : '#cbd5e1'; g.lineWidth = 3 * S
+          g.beginPath(); g.ellipse(cx, cy, 9 * S, 10 * S, 0, 0, Math.PI * 2); g.stroke()
         },
         depan() { kotak(7.6, 1.0, 0.15, 0.25, 0.6, ['#0ea5e9', '#0369a1', '#0284c7'], 14) },
       }),
@@ -466,8 +470,9 @@ const RUANG_BOS = {
       { dalam: 7.3, gambar() {
         kotak(1.2, 4.2, 2.6, 1.0, 15, ['#4a2c1c', '#2e1a10', '#3b2316'])
         kotak(1.2, 4.2, 2.6, 1.0, 1, ['#6b4029', '#2e1a10', '#3b2316'], 15)
-        kotak(2.95, 4.3, 0.6, 0.08, 9, ['#111827', '#0b1220', '#1f2937'], 19)
-        kotak(3.18, 4.34, 0.14, 0.06, 3, ['#111827', '#0b1220', '#1f2937'], 16)
+        // Laptop di samping supaya wajah Bos tetap kelihatan.
+        kotak(3.2, 4.45, 0.45, 0.35, 0.6, ['#9ca3af', '#4b5563', '#6b7280'], 16)
+        kotak(3.6, 4.45, 0.05, 0.35, 5, ['#1f2937', '#0b1220', '#38bdf8'], 16.6)
         kotak(2.2, 4.95, 0.6, 0.15, 3, ['#d4a017', '#8a6a1a', '#b8860b'], 16)
         silinder(1.5, 4.5, 0.1, 5, 16, ['#fcd34d', '#d4a017']); silinder(1.5, 4.5, 0.16, 3, 21, ['#fde68a', '#eab308'])
         if (st.nunggu) titik(P(3.6, 4.9, 16.5), Math.floor(t / 500) % 2 ? '#f59e0b' : '#7c4a03', 3)
