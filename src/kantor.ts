@@ -17,6 +17,7 @@ export const PEMEGANG: Record<string, { agen: string; divisi: string }> = {
   paket: { agen: 'Sekar', divisi: 'Naskah' },
   bos: { agen: 'Bos', divisi: 'Meja Bos' },
   youtube: { agen: 'Yoga', divisi: 'Publikasi' },
+  cekyt: { agen: 'Yoga', divisi: 'Publikasi' },
   sosmed: { agen: 'Nadia', divisi: 'Publikasi' },
 }
 
@@ -29,6 +30,7 @@ const PEKERJAAN: Record<string, string> = {
   qc: 'cek kualitas',
   paket: 'judul & deskripsi',
   youtube: 'upload YouTube',
+  cekyt: 'cek hak cipta YouTube',
   sosmed: 'jadwal sosmed',
 }
 

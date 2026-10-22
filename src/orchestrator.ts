@@ -5,13 +5,13 @@ import { agenSuara } from './agen/suara.ts'
 import { agenAnimasi } from './agen/animasi.ts'
 import { agenQC } from './agen/qc.ts'
 import { agenPaket } from './agen/paket.ts'
-import { agenPublisher } from './agen/publisher.ts'
+import { agenPublisher, agenCekYoutube } from './agen/publisher.ts'
 import { agenIlustrator } from './agen/ilustrator.ts'
 import { agenSosmed } from './agen/sosmed.ts'
 import { agenAnalis } from './agen/analis.ts'
 import { tahapBerikut, rekrutan, lepasVideo, kerjakan, usulTopikHarian, UBAH } from './tim.ts'
 
-export const URUTAN = ['riset', 'naskah', 'suara', 'ilustrasi', 'animasi', 'qc', 'paket', 'bos', 'youtube', 'sosmed'] as const
+export const URUTAN = ['riset', 'naskah', 'suara', 'ilustrasi', 'animasi', 'qc', 'paket', 'bos', 'youtube', 'cekyt', 'sosmed'] as const
 
 type Hasil = Partial<Video>
 // Tahap 'bos' sengaja tidak punya pekerja: video menunggu tombol Setujui/Tolak di dashboard.
@@ -24,6 +24,7 @@ const PEKERJA: Record<string, { nama: string; kerja: (v: Video) => Promise<Hasil
   qc: { nama: 'Tari', kerja: agenQC },
   paket: { nama: 'Sekar', kerja: agenPaket },
   youtube: { nama: 'Yoga', kerja: agenPublisher },
+  cekyt: { nama: 'Yoga', kerja: agenCekYoutube },
   sosmed: { nama: 'Nadia', kerja: agenSosmed },
 }
 

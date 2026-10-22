@@ -75,14 +75,17 @@ Isi `ELEVENLABS_API_KEY` dan `ELEVENLABS_VOICE_ID` di `.env`, lalu restart `npm 
 
 **Bahasa konten:** default-nya `BAHASA=en`, jadi riset, naskah, judul, deskripsi, dan tag dibuat dalam American English untuk penonton AS dan global. Pilih suara ElevenLabs penutur asli Inggris. Dashboard dan chat manajer tetap berbahasa Indonesia. Ganti ke `BAHASA=id` kalau mau konten Indonesia. Tips jadwal: penonton AS paling aktif sekitar jam 7–9 malam waktu New York, yaitu sekitar jam 06.00–09.00 WIB (tergantung musim panas atau dingin di AS).
 
-## 3. Sambungkan YouTube (sekali, di laptop)
+## 3. Sambungkan YouTube (sekali, dari dashboard)
 
 1. Di [Google Cloud Console](https://console.cloud.google.com/), buat project, lalu aktifkan **YouTube Data API v3**.
-2. Buka **OAuth consent screen**: pilih tipe External, tambahkan Gmail channel-mu sebagai test user, lalu ubah status ke **In production**. Selama masih Testing, token mati dalam 7 hari.
-3. Buka **Credentials → Create OAuth client ID**, pilih tipe **Desktop app**, unduh JSON-nya, lalu simpan sebagai `rahasia/client_secret.json`.
-4. Jalankan `npm run login-youtube`. Browser akan terbuka. Login dengan akun channel, lalu klik Advanced dan lanjutkan saat muncul peringatan "belum diverifikasi". Hasilnya `rahasia/token.json`.
+2. Buka **OAuth consent screen**: tipe External, tambahkan Gmail channel-mu sebagai test user, lalu ubah status ke **In production**. Selama masih Testing, token mati dalam 7 hari.
+3. **Credentials → Create OAuth client ID**, tipe **Web application**. Di *Authorized redirect URIs* isi `PUBLIC_URL` + `/api/youtube/kembali` (mis. `https://bytex-office.duckdns.org/api/youtube/kembali`).
+4. Isi `YOUTUBE_CLIENT_ID` dan `YOUTUBE_CLIENT_SECRET` di `.env`, lalu `sudo systemctl restart ai-virtual-office`.
+5. Di dashboard, kartu **YouTube → Sambungkan YouTube**. Login dengan akun channel; kalau muncul peringatan "belum diverifikasi", klik Advanced lalu lanjutkan.
 
-Penting: project Google Cloud yang belum diaudit hanya boleh mengunggah video **private**. Ajukan audit YouTube API Services sejak awal. Sambil menunggu, set `YOUTUBE_PRIVASI=private` dan publikasikan manual di YouTube Studio.
+Alur setelah Bos menyetujui video: diunggah **private** → tahap **Cek ©** menunggu YouTube selesai memproses (5-30 menit) dan memastikan tidak ditolak (hak cipta, duplikat, dll) → baru dibuka public atau dijadwalkan. Klaim Content ID biasa tidak dibuka YouTube lewat API; lihat kolom *Batasan* di YouTube Studio.
+
+Penting: project Google Cloud yang belum diaudit hanya boleh mengunggah video **private**. Ajukan audit YouTube API Services sejak awal. Sampai disetujui, video tetap private setelah lolos cek dan kamu buka manual di YouTube Studio.
 
 ## 2a. Foto gratis per adegan (bawaan)
 

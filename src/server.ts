@@ -6,6 +6,7 @@ import { tambahGaya } from './gaya.ts'
 import { cekTandaMedia } from './repliz.ts'
 import { obrolan, ringkasanKantor } from './kantor.ts'
 import { pasangLogin } from './masuk.ts'
+import { klienAda, youtubeSiap, urlSambung, terimaKode, putuskan, infoChannel, alamatKembali } from './youtube.ts'
 import { daftarTim, ubahProfil, UbahProfil, rekrut, Rekrut, ubahTugas, aturStatus, pecat, mulaiUji, sedangUji, MAKS_REKRUTAN, UBAH } from './tim.ts'
 
 const app = express()
@@ -51,6 +52,29 @@ app.get('/api/agen', (_req, res) => {
 app.get('/api/kantor', (_req, res) => {
   res.json({ ...ringkasanKantor(), obrolan: obrolan() })
 })
+
+// ---------- YouTube ----------
+// Disambungkan dari dashboard: Google mengembalikan browser ke /api/youtube/kembali (masih memakai cookie login).
+app.get('/api/youtube', async (_req, res) => {
+  const hasil: Record<string, unknown> = { klien: klienAda(), tersambung: youtubeSiap(), alamatKembali: alamatKembali() }
+  if (youtubeSiap()) {
+    try { hasil.channel = await infoChannel() } catch (e) { hasil.galat = e instanceof Error ? e.message.slice(0, 200) : String(e) }
+  }
+  res.json(hasil)
+})
+const keBeranda = (res: express.Response, pesan: string) => res.redirect(`/?${new URLSearchParams({ youtube: pesan })}#youtube`)
+app.get('/api/youtube/sambung', (_req, res) => {
+  try { res.redirect(urlSambung()) } catch (e) { keBeranda(res, e instanceof Error ? e.message : String(e)) }
+})
+app.get('/api/youtube/kembali', async (req, res) => {
+  if (req.query.error) return keBeranda(res, `Dibatalkan di Google (${String(req.query.error).slice(0, 40)})`)
+  try {
+    await terimaKode(String(req.query.code ?? ''), String(req.query.state ?? ''))
+    catat(null, 'Yoga', 'YouTube tersambung')
+    keBeranda(res, 'ok')
+  } catch (e) { keBeranda(res, e instanceof Error ? e.message : String(e)) }
+})
+app.post('/api/youtube/putus', (_req, res) => { putuskan(); catat(null, 'Yoga', 'YouTube diputus'); res.json({ ok: true }) })
 
 // ---------- Tim ----------
 // Nama + rupa tim, dimuat sebagai skrip biasa supaya potret dan label langsung memakai nama baru.
@@ -114,7 +138,7 @@ app.post('/api/video/:id/tolak', (req, res) => {
 // hanya file video dan thumbnail yang dihapus. Video yang sedang dikerjakan agen harus ditunggu dulu.
 app.post('/api/video/:id/buang', (req, res) => {
   const v = ambil(Number(req.params.id))
-  if (!v || v.status === 'jalan' || ['tayang', 'youtube', 'sosmed', 'dibuang'].includes(v.tahap)) return res.status(400).json({ error: 'video ini tidak bisa dibuang sekarang (sedang dikerjakan atau sudah diunggah)' })
+  if (!v || v.status === 'jalan' || ['tayang', 'youtube', 'cekyt', 'sosmed', 'dibuang'].includes(v.tahap)) return res.status(400).json({ error: 'video ini tidak bisa dibuang sekarang (sedang dikerjakan atau sudah diunggah)' })
   for (const f of [v.video_path, v.thumb_path]) if (f) rmSync(f, { force: true })
   simpan(v.id, { tahap: 'dibuang', status: 'selesai' })
   catat(v.id, 'Bos', 'dibuang')

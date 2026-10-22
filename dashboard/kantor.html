@@ -74,7 +74,7 @@ const AGEN = {
   Bos: { ikon:'👑', peran:'Owner', warna:'#8a6a1a' }, manajer: { ikon:'🧠', peran:'Manajer', warna:'#4a4a6a' },
   sistem: { ikon:'⚙️', peran:'Sistem', warna:'#3a3f4a' },
 }
-const KERJA = { riset:'Riset', naskah:'Nulis naskah', paket:'Judul & deskripsi', suara:'Rekam suara', ilustrasi:'Cari foto', animasi:'Animasi', qc:'Cek kualitas', youtube:'Upload YouTube', sosmed:'Jadwal sosmed' }
+const KERJA = { riset:'Riset', naskah:'Nulis naskah', paket:'Judul & deskripsi', suara:'Rekam suara', ilustrasi:'Cari foto', animasi:'Animasi', qc:'Cek kualitas', youtube:'Upload YouTube', cekyt:'Cek hak cipta', sosmed:'Jadwal sosmed' }
 const LAMA_BICARA = 9000
 const keWaktu = (w) => new Date(w.replace(' ', 'T') + 'Z')
 const jamWib = (w) => keWaktu(w).toLocaleTimeString('id-ID', { hour:'2-digit', minute:'2-digit', timeZone:'Asia/Jakarta' })
@@ -245,10 +245,10 @@ function gerakkan(kini) {
 // ---------- Interaksi antar agen ----------
 // Agen saling menghampiri lalu bercakap bergantian: serah terima kerja (dari log asli), Bos memanggil agen yang
 // kerjaannya gagal, dan obrolan santai yang isinya diambil dari keadaan kantor saat itu. Semua dari templat, tanpa AI.
-const PEMEGANG = { riset:'Raka', naskah:'Sekar', paket:'Sekar', suara:'Bayu', ilustrasi:'Laras', animasi:'Dewi', qc:'Tari', bos:'Bos', youtube:'Yoga', sosmed:'Nadia' }
+const PEMEGANG = { riset:'Raka', naskah:'Sekar', paket:'Sekar', suara:'Bayu', ilustrasi:'Laras', animasi:'Dewi', qc:'Tari', bos:'Bos', youtube:'Yoga', cekyt:'Yoga', sosmed:'Nadia' }
 const pemegang = (t) => PEMEGANG[t] ?? t
-const HASIL = { riset:'riset', naskah:'naskah', paket:'judul & deskripsi', suara:'rekaman suara', ilustrasi:'foto-foto', animasi:'animasi', qc:'cek QC', youtube:'upload', sosmed:'jadwal sosmed' }
-const GILIRAN = { naskah:'tolong tulis naskahnya ya', paket:'tinggal judul & deskripsi', suara:'siap kamu rekam', ilustrasi:'tinggal cari fotonya', animasi:'siap dianimasikan', qc:'tolong dicek ya', youtube:'siap diupload', sosmed:'siap dijadwalkan', riset:'perlu riset ulang' }
+const HASIL = { riset:'riset', naskah:'naskah', paket:'judul & deskripsi', suara:'rekaman suara', ilustrasi:'foto-foto', animasi:'animasi', qc:'cek QC', youtube:'upload', cekyt:'cek hak cipta', sosmed:'jadwal sosmed' }
+const GILIRAN = { naskah:'tolong tulis naskahnya ya', paket:'tinggal judul & deskripsi', suara:'siap kamu rekam', ilustrasi:'tinggal cari fotonya', animasi:'siap dianimasikan', qc:'tolong dicek ya', youtube:'siap diupload', cekyt:'tinggal cek hak cipta', sosmed:'siap dijadwalkan', riset:'perlu riset ulang' }
 const LANGKAH_CAKAP = 3300
 let jedaNgobrol = Date.now() + 6000
 const arahKe = (dx, dy) => { const sx = dx - dy, sy = dx + dy; return Math.abs(sx) >= Math.abs(sy) * 0.9 ? (sx > 0 ? 'kanan' : 'kiri') : sy > 0 ? 'depan' : 'belakang' }
