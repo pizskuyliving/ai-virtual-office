@@ -31,6 +31,8 @@ app.use((req, res, next) => {
   res.set('WWW-Authenticate', 'Basic realm="studio"').status(401).send('Perlu login')
 })
 
+// Sebelum static: folder dashboard/kantor/ akan membuat /kantor dialihkan ke /kantor/.
+app.get(['/kantor', '/kantor/'], (_req, res) => res.sendFile('kantor.html', { root: 'dashboard' }))
 app.use(express.static('dashboard'))
 app.use('/out', express.static('out'))
 

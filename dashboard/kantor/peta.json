@@ -1,0 +1,31 @@
+{
+  "gambar": "/kantor/kantor.jpg",
+  "catatan": "Koordinat dalam persen dari lebar/tinggi gambar (0-100). Ganti gambar? Tandai ulang x/y di sini.",
+  "agen": {
+    "Raka": { "x": 17.5, "y": 13, "ruang": "Riset" },
+    "Sekar": { "x": 34.5, "y": 15, "ruang": "Naskah" },
+    "Bayu": { "x": 46.5, "y": 15, "ruang": "Rekaman" },
+    "Laras": { "x": 61, "y": 17, "ruang": "Arsip foto" },
+    "Dewi": { "x": 78.5, "y": 27.5, "ruang": "Animasi" },
+    "Tari": { "x": 15, "y": 37, "ruang": "Ruang QC" },
+    "Yoga": { "x": 71.5, "y": 47.5, "ruang": "Publikasi" },
+    "Nadia": { "x": 94, "y": 51, "ruang": "Sosmed" },
+    "Bos": { "x": 17, "y": 66, "ruang": "Ruang Bos" }
+  },
+  "ruang": [
+    { "nama": "Semua", "x": 50, "y": 50, "zoom": 1 },
+    { "nama": "Riset", "x": 17, "y": 16, "zoom": 2.6 },
+    { "nama": "Naskah", "x": 34, "y": 18, "zoom": 2.6 },
+    { "nama": "Rekaman", "x": 47, "y": 18, "zoom": 2.8 },
+    { "nama": "Arsip foto", "x": 61, "y": 20, "zoom": 2.6 },
+    { "nama": "Animasi", "x": 79, "y": 28, "zoom": 2.4 },
+    { "nama": "Ruang QC", "x": 13, "y": 35, "zoom": 2.4 },
+    { "nama": "Rapat", "x": 34, "y": 42, "zoom": 2.2 },
+    { "nama": "Pantry", "x": 59, "y": 42, "zoom": 2.6 },
+    { "nama": "Publikasi", "x": 72, "y": 50, "zoom": 2.6 },
+    { "nama": "Sosmed", "x": 91, "y": 52, "zoom": 2.6 },
+    { "nama": "Ruang Bos", "x": 17, "y": 66, "zoom": 2.2 },
+    { "nama": "Lounge", "x": 40, "y": 70, "zoom": 2.2 },
+    { "nama": "Kolam", "x": 78, "y": 72, "zoom": 2.2 }
+  ]
+}
