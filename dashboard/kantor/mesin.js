@@ -4,7 +4,7 @@
 // ---------- Kanvas dunia ----------
 // Dunia digambar di kanvas "kecil" (resolusi pixel art), lalu diperbesar ke layar tanpa penghalusan.
 const K = 2 // kerapatan pixel
-const GX = 21, GY = 13 // ukuran gedung dalam petak
+const GX = 23, GY = 16 // ukuran gedung dalam petak
 const TEPI = 24
 const W = (GX + GY) * 16 * K + TEPI * 2
 const H = (GX + GY) * 8 * K + 72 * K + TEPI * 2

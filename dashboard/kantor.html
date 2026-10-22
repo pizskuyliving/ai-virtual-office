@@ -114,13 +114,14 @@ for (const r of RUANGAN) for (const [kunci, t] of Object.entries(r.tempat ?? {})
     dalam: t.dalam !== undefined ? t.dalam + r.x + r.y : null,
   }
 }
-// Kursi yang digambar sesudah karakter (sofa, bangku taman) perlu urutan kedalaman khusus.
-for (const k of ['sofa-1', 'sofa-2', 'sofa-3']) TEMPAT[k].dalam = 9.4 + 6
-TEMPAT['bangku-taman'].dalam = 4.5 + 17 + 6
 
 // ---------- Peta jalan: petak 0,5 dengan perabot dan sekat sebagai penghalang ----------
 const SEL = 0.5, NX = GX / SEL, NY = GY / SEL
-const blok = Array.from({ length: NX }, () => new Array(NY).fill(false))
+// Petak di luar semua ruangan (sudut gedung yang kosong) juga tidak bisa dilewati.
+const blok = Array.from({ length: NX }, (_, i) => Array.from({ length: NY }, (_, j) => {
+  const x = (i + 0.5) * SEL, y = (j + 0.5) * SEL
+  return !RUANGAN.some((r) => x > r.x && x < r.x + r.w && y > r.y && y < r.y + r.d)
+}))
 for (const r of RUANGAN) for (const [x0, y0, x1, y1] of r.halang) {
   for (let i = 0; i < NX; i++) for (let j = 0; j < NY; j++) {
     const cx = (i + 0.5) * SEL - r.x, cy = (j + 0.5) * SEL - r.y
@@ -272,7 +273,6 @@ let jedaNgobrol = Date.now() + 6000
 const arahKe = (dx, dy) => { const sx = dx - dy, sy = dx + dy; return Math.abs(sx) >= Math.abs(sy) * 0.9 ? (sx > 0 ? 'kanan' : 'kiri') : sy > 0 ? 'depan' : 'belakang' }
 const pilih = (a) => a[Math.floor(Math.random() * a.length)]
 const ruangDi = (x, y) => RUANGAN.find((r) => x >= r.x && x < r.x + r.w && y >= r.y && y < r.y + r.d)?.nama ?? ''
-const DEPAN_BOS = [14.3, 9.0], POSISI_BOS = [14.3, 7.1]
 function bicarakan(o, teks, sekarang, lama = 4200) { if (o) o.bicara = { teks, mulai: sekarang, sampai: sekarang + lama } }
 function titikTemu(a, b) {
   if (b.nama === 'Bos') return DEPAN_BOS
@@ -332,12 +332,12 @@ function obrolanSantai(a, b) {
   }
   if (k.beres) berdata.push([[A, `Hari ini udah ${k.beres} kerjaan beres`], [B, 'Produktif banget kita'], [A, 'Habis ini ngopi yuk']])
   const umum = [
-    [[A, 'Kopi di pantry udah diisi belum?'], [B, 'Udah, barusan aku isi'], [A, 'Asik, makasih!']],
+    [[A, 'Barista kafe bikin menu baru lho'], [B, 'Yang gula aren itu? Enak!'], [A, 'Asik, makasih!']],
     [[A, 'Mochi tidur terus dari pagi'], [B, 'Kucing paling santai sekantor'], [A, 'Pengen jadi Mochi deh']],
     [[A, 'Ada ide topik baru nggak?'], [B, 'Gimana kalau fakta soal laut dalam?'], [A, 'Boleh, nanti aku usulin ke Bos']],
     [[A, 'Hook video kemarin kuat banget'], [B, 'Iya, tiga detik pertama nendang'], [A, 'Pertahankan gaya itu!']],
-    [[A, `${B}, makan siang di mana?`], [B, 'Bawa bekal, mau bareng di pantry?'], [A, 'Yuk!']],
-    [[A, 'Musik di lounge enak juga'], [B, 'Piringan hitamnya Bayu tuh'], [A, 'Pantes santai banget']],
+    [[A, `${B}, makan siang di mana?`], [B, 'Bawa bekal, mau bareng di kafe?'], [A, 'Yuk!']],
+    [[A, 'Nonton apa di TV ruang media?'], [B, 'Video kompetitor, buat bahan riset'], [A, 'Nanti aku ikut nonton']],
     [[A, 'Fakta paling aneh yang kamu tahu apa?'], [B, 'Gurita punya tiga jantung!'], [A, 'Serius? Itu harus jadi video']],
   ]
   return berdata.length && Math.random() < 0.6 ? pilih(berdata) : pilih(umum)
