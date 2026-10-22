@@ -155,6 +155,8 @@ Semua perintah di bawah yang butuh root (`nano /opt/...`, `systemctl ...`) cukup
 
 Punya domain? Jalankan `DOMAIN=studio.bytex.id bash deploy/pasang-vps.sh` sebagai ganti baris terakhir. Arahkan dulu subdomain itu ke IP VPS (record A). Skrip akan memasang Caddy, dan HTTPS-nya otomatis.
 
+Sudah terpasang tanpa domain dan mau pindah ke HTTPS? Arahkan subdomain ke IP VPS (record A), lalu jalankan `sudo bash /opt/ai-virtual-office/deploy/pasang-domain.sh office.bytex.id`. Skrip memasang Caddy, mengisi `HOST=127.0.0.1`, dan menutup port 3000.
+
 Lalu buat `.env`:
 
 ```
