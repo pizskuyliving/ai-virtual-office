@@ -295,8 +295,10 @@ const Tahun = ({ teks, p, mulai }: { teks: string; p: Palet; mulai: number }) =>
 /** Panel warna aksen menyapu layar sebagai tanda babak baru. */
 const Sapuan = ({ p }: { p: Palet }) => {
   const frame = useCurrentFrame()
-  const x = interpolate(frame, [0, 12], [0, 1180], { ...jepit, easing: (t) => t * t * (3 - 2 * t) })
-  return <div style={{ position: 'absolute', top: -100, bottom: -100, left: x - 1180, width: 1080, background: p.aksen, transform: 'skewX(-8deg)' }} />
+  // Panel warna lewat dari kiri ke kanan lalu hilang: masuk menutup layar (0-8), keluar ke kanan (8-16).
+  if (frame > 16) return null
+  const x = interpolate(frame, [0, 16], [-1300, 1300], { ...jepit, easing: (t) => t * t * (3 - 2 * t) })
+  return <div style={{ position: 'absolute', top: -100, bottom: -100, left: x, width: 1180, background: p.aksen, transform: 'skewX(-8deg)' }} />
 }
 
 /** Kartu reaksi layar penuh untuk fakta paling mengejutkan, sekali per video. */

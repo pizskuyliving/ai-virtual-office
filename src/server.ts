@@ -82,6 +82,15 @@ app.post('/api/video/:id/buang', (req, res) => {
   res.json({ ok: true })
 })
 
+// Render ulang animasi saja (mis. setelah perbaikan tampilan), tanpa menulis naskah atau membuat suara lagi.
+app.post('/api/video/:id/render-ulang', (req, res) => {
+  const v = ambil(Number(req.params.id))
+  if (!v || v.tahap !== 'bos') return res.status(400).json({ error: 'video tidak sedang menunggu Bos' })
+  simpan(v.id, { tahap: 'animasi', status: 'antri', percobaan: 0 })
+  catat(v.id, 'Bos', 'render ulang animasi')
+  res.json({ ok: true })
+})
+
 app.post('/api/video/:id/ulang', (req, res) => {
   const v = ambil(Number(req.params.id))
   if (!v || v.status !== 'gagal') return res.status(400).json({ error: 'video tidak gagal' })

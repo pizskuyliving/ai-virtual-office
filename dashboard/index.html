@@ -107,6 +107,7 @@ function kartu(v) {
       <button class="utama" onclick="setujui(${v.id})">Setujui</button>
       <button class="bahaya" onclick="tolak(${v.id})" title="Minta revisi: naskah dan suara dibuat ulang">Tolak</button>
       <button onclick="buang(${v.id})" title="Tidak dipakai sama sekali">Buang</button>
+      <button onclick="renderUlang(${v.id})" title="Render ulang tampilan dengan versi terbaru, tanpa naskah dan suara baru">↻ Render ulang</button>
     </div>`
   if (v.status === 'gagal') aksi = `<div class="aksi"><button onclick="ulang(${v.id})">Coba lagi</button><button onclick="buang(${v.id})">Buang</button></div>`
   const link = v.youtube_id ? ` · <a href="https://youtube.com/shorts/${esc(v.youtube_id)}" target="_blank">buka</a>` : ''
@@ -164,6 +165,11 @@ function tutup() {
   document.getElementById('pemutar').classList.remove('buka')
 }
 document.addEventListener('keydown', (e) => { if (e.key === 'Escape') tutup() })
+async function renderUlang(id) {
+  if (!confirm('Render ulang video ini dengan tampilan terbaru? Naskah dan suara tetap sama (tidak memakai kuota ElevenLabs).')) return
+  await api(`/api/video/${id}/render-ulang`, {})
+  muat()
+}
 async function ulang(id) { await api(`/api/video/${id}/ulang`, {}); muat() }
 
 document.getElementById('formIde').addEventListener('submit', async (e) => {
