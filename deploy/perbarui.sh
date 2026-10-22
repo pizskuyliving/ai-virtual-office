@@ -33,7 +33,7 @@ fi
 
 echo '== 2. Izin file'
 chown -R studio:studio "$APP"
-chmod +x "$APP/kantor/bin/studio" "$APP/deploy/perbarui.sh" "$APP/deploy/pasang-domain.sh"
+chmod +x "$APP/kantor/bin/studio" "$APP/deploy/perbarui.sh" "$APP/deploy/pasang-domain.sh" "$APP/deploy/kunci-ssh.sh"
 # Satpam milik root supaya manajer AI (user studio) tidak bisa mengubah aturannya sendiri.
 chown -R root:root "$APP/deploy/satpam" "$APP/.git"
 node "$APP/deploy/satpam/buat-settings.mjs" /etc/claude-code/managed-settings.json >/dev/null

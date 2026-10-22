@@ -157,6 +157,8 @@ Punya domain? Jalankan `DOMAIN=studio.bytex.id bash deploy/pasang-vps.sh` sebaga
 
 Sudah terpasang tanpa domain dan mau pindah ke HTTPS? Arahkan subdomain ke IP VPS (record A), lalu jalankan `sudo bash /opt/ai-virtual-office/deploy/pasang-domain.sh office.bytex.id`. Skrip memasang Caddy, mengisi `HOST=127.0.0.1`, dan menutup port 3000.
 
+Setelah SSH key terpasang dan login tanpa password berhasil, jalankan `sudo bash /opt/ai-virtual-office/deploy/kunci-ssh.sh` untuk mematikan login password/root dan memasang fail2ban. Skrip berhenti sendiri kalau akunmu belum punya key.
+
 Lalu buat `.env`:
 
 ```
