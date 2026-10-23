@@ -16,7 +16,7 @@ export async function agenPublisher(v: Video) {
       snippet: {
         title: p.judul,
         description: `${p.deskripsi}\n\n#Shorts`,
-        tags: p.tag,
+        tags: batasiTag(p.tag ?? []),
         categoryId: '27', // Education
         defaultLanguage: BAHASA,
         defaultAudioLanguage: BAHASA,
@@ -27,6 +27,19 @@ export async function agenPublisher(v: Video) {
   })
   if (!res.data.id) throw new Error('YouTube tidak mengembalikan ID video')
   return { youtube_id: res.data.id, tahap: 'cekyt' }
+}
+
+/** YouTube menolak upload kalau total tag lebih dari 500 karakter (tag berspasi dihitung plus 2 tanda kutip). */
+function batasiTag(tag: string[]) {
+  const hasil: string[] = []
+  let panjang = 0
+  for (const t of tag.map((x) => x.replace(/[<>]/g, '').trim()).filter(Boolean)) {
+    const biaya = t.length + (t.includes(' ') ? 2 : 0) + (hasil.length ? 1 : 0)
+    if (panjang + biaya > 480) break
+    hasil.push(t)
+    panjang += biaya
+  }
+  return hasil
 }
 
 const jeda = (ms: number) => new Promise((r) => setTimeout(r, ms))
