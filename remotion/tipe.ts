@@ -7,7 +7,7 @@ export const LATAR = ['lab', 'pantai', 'gunung', 'dapur', 'kantor', 'kota'] as c
 export const POSE = ['berdiri', 'kaget', 'menunjuk', 'berpikir', 'senang'] as const
 // Suasana adegan menentukan gerak kamera dan efek suara. Musik dipilih sekali per video.
 export const SUASANA = ['kejutan', 'misteri', 'serius', 'lucu', 'tenang', 'senang'] as const
-export const MUSIK = ['ceria', 'misteri', 'santai'] as const
+export const MUSIK = ['ceria', 'misteri', 'santai', 'epik', 'lucu', 'haru', 'tegang'] as const
 // Alat peraga grafis di tengah layar (gaya tipografi). Lihat remotion/Peraga.tsx.
 export const PERAGA = ['browser', 'form', 'folder', 'angka', 'timeline', 'checklist', 'stempel', 'grafik', 'ikon'] as const
 
@@ -38,13 +38,16 @@ export const Adegan = z.strictObject({
 
 export const Naskah = z.strictObject({
   judul: z.string(),
-  musik: z.enum(MUSIK).describe('Musik latar: ceria (penemuan, kabar baik), misteri (rahasia, kejadian aneh), santai (cerita sehari-hari)'),
+  musik: z.enum(MUSIK).describe('Musik latar, pilih yang paling cocok dengan emosi utama cerita: ceria (penemuan, kabar baik), misteri (rahasia, kejadian aneh), santai (cerita sehari-hari, kebiasaan), epik (sejarah besar, kerajaan, angka raksasa, luar angkasa), lucu (kejadian konyol, kebetulan kocak), haru (kisah manusia, pengorbanan, inspiratif), tegang (bahaya, bencana, nyaris celaka)'),
   adegan: z.array(Adegan).min(4).max(8),
 })
 export type Naskah = z.infer<typeof Naskah>
 
 /** Satu kata narasi dengan waktu mulai/selesai dalam detik (dari ElevenLabs). */
 export type Kata = { kata: string; mulai: number; selesai: number }
+
+/** Lama kartu penutup (nama channel + Subscribe) setelah narasi selesai. */
+export const PENUTUP_DETIK = 2.5
 
 export type PropsShort = {
   naskah: Naskah
@@ -53,4 +56,6 @@ export type PropsShort = {
   durasi: number
   /** Gambar per adegan dari agen Ilustrator (path di remotion/public), null = tanpa gambar. Gaya tipografi: kartu foto; gaya kartun: latar. */
   gambar?: (string | null)[]
+  /** Nama dan handle channel untuk kartu penutup. */
+  channel?: { nama: string; handle: string }
 }

@@ -5,7 +5,8 @@ import { execFileSync } from 'node:child_process'
 import { createRequire } from 'node:module'
 import { dirname, join, resolve } from 'node:path'
 import type { Video } from '../db.ts'
-import type { Kata, PropsShort } from '../../remotion/tipe.ts'
+import { PENUTUP_DETIK, type Kata, type PropsShort } from '../../remotion/tipe.ts'
+import { CHANNEL_HANDLE, CHANNEL_NAMA } from '../bahasa.ts'
 import { siapkanAudio } from '../audio-sintetis.ts'
 import { catat } from '../db.ts'
 
@@ -22,8 +23,9 @@ export async function agenAnimasi(v: Video) {
     naskah: JSON.parse(v.naskah!),
     audio: v.audio_path,
     kata,
-    durasi: (kata.at(-1)?.selesai ?? 30) + 1.2,
+    durasi: (kata.at(-1)?.selesai ?? 30) + 1.2 + PENUTUP_DETIK,
     gambar: v.gambar ? JSON.parse(v.gambar) : undefined,
+    channel: { nama: CHANNEL_NAMA, handle: CHANNEL_HANDLE },
   }
 
   const serveUrl = await ambilBundle()

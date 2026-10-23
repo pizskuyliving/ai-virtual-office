@@ -73,5 +73,5 @@ export function cekKemiripan(topik: string, n: Naskah, lain: Pembanding[]): Temu
 
 /** Ringkasan untuk prompt penulis naskah: hindari pola ini. */
 export function ringkasanUntukNaskah(lain: Pembanding[], jumlah = 8) {
-  return lain.slice(0, jumlah).map((v) => `- #${v.id} "${v.naskah.judul}" | pembuka: "${hook(v.naskah)}" | latar: ${v.naskah.adegan.map((a) => a.latar).join('>')}`).join('\n')
+  return lain.slice(0, jumlah).map((v) => `- #${v.id} "${v.naskah.judul}" | pembuka: "${hook(v.naskah)}" | latar: ${v.naskah.adegan.map((a) => a.latar).join('>')} | musik: ${v.naskah.musik ?? '-'}`).join('\n')
 }

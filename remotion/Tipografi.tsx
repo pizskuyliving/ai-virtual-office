@@ -2,6 +2,8 @@ import { AbsoluteFill, Audio, Img, interpolate, random, Sequence, spring, static
 import './font'
 import { bukaMulut, waktuAdegan } from './Kartun'
 import { buatGaya, buatPalet, type Palet } from './gaya'
+import { volumeMusik } from './musik'
+import { Penutup } from './Penutup'
 import { jadwalPeraga, Peraga, type EfekPeraga } from './Peraga'
 import { Tokoh } from './Tokoh'
 import type { Adegan, Kata, PropsShort } from './tipe'
@@ -119,7 +121,7 @@ function rencanakan(naskah: PropsShort['naskah'], kata: Kata[], fps: number, tot
   })
 }
 
-export const Tipografi = ({ naskah, audio, kata, durasi, gambar }: PropsShort) => {
+export const Tipografi = ({ naskah, audio, kata, durasi, gambar, channel }: PropsShort) => {
   const frame = useCurrentFrame()
   const { fps } = useVideoConfig()
   const total = Math.ceil(durasi * fps)
@@ -138,11 +140,11 @@ export const Tipografi = ({ naskah, audio, kata, durasi, gambar }: PropsShort) =
       ))}
       <Narator naskah={naskah} rencana={rencana} kata={kata} p={p} />
       <CaptionMini kata={kata} p={p} />
-      <Ajakan total={total} p={p} />
+      <Penutup total={total} nama={channel?.nama ?? 'Brain Bites Facts'} handle={channel?.handle ?? '@brainbites60s'} w={p} maskot={buatGaya(naskah.judul, naskah.adegan)} kunci={naskah.judul} />
       <div style={{ position: 'absolute', left: 0, top: 0, height: 12, width: `${(frame / Math.max(1, total)) * 100}%`, background: p.aksen }} />
       {audio ? <Audio src={staticFile(audio)} /> : null}
-      {/* Musik nyaris tak terdengar: suasana dibangun oleh efek suara, seperti gaya referensi. */}
-      <Audio src={staticFile(`sfx/musik-${musik}.wav`)} loop volume={(f) => interpolate(f, [0, 15, total - 30, total], [0, 0.04, 0.04, 0], jepit)} />
+      {/* Musik pelan di bawah narasi, sedikit naik di jeda: suasana tetap dibangun terutama oleh efek suara. */}
+      <Audio src={staticFile(`sfx/musik-${musik}.wav`)} loop volume={volumeMusik(kata, fps, total, 0.05, 0.09)} />
     </AbsoluteFill>
   )
 }
@@ -370,20 +372,6 @@ const CaptionMini = ({ kata, p }: { kata: Kata[]; p: Palet }) => {
           {k.kata}{' '}
         </span>
       ))}
-    </div>
-  )
-}
-
-/** Ajakan di detik terakhir. */
-const Ajakan = ({ total, p }: { total: number; p: Palet }) => {
-  const frame = useCurrentFrame()
-  const { fps } = useVideoConfig()
-  const mulai = total - 55
-  if (frame < mulai) return null
-  const m = spring({ frame: frame - mulai, fps, config: { damping: 10 } })
-  return (
-    <div style={{ position: 'absolute', left: 0, right: 0, top: AVATAR_ATAS - 110, display: 'flex', justifyContent: 'center' }}>
-      <div style={{ padding: '14px 34px', borderRadius: 999, background: p.tinta, color: p.latar, fontFamily: 'Anton', fontSize: 54, transform: `scale(${m}) rotate(-2deg)` }}>FOLLOW FOR A NEW FACT DAILY</div>
     </div>
   )
 }

@@ -1,4 +1,4 @@
-import type { Kata, Naskah, PropsShort } from './tipe'
+import { PENUTUP_DETIK, type Kata, type Naskah, type PropsShort } from './tipe'
 
 // Data contoh untuk Remotion Studio (npm run studio), supaya bisa melihat
 // tampilan tanpa menjalankan pipeline.
@@ -27,4 +27,4 @@ function perkiraan(teks: string): Kata[] {
 
 const kata = perkiraan(naskah.adegan.map((a) => a.narasi).join(' '))
 
-export const contoh: PropsShort = { naskah, audio: null, kata, durasi: kata.at(-1)!.selesai + 1.2 }
+export const contoh: PropsShort = { naskah, audio: null, kata, durasi: kata.at(-1)!.selesai + 1.2 + PENUTUP_DETIK }

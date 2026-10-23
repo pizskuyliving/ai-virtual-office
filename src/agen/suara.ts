@@ -1,6 +1,6 @@
 import { mkdirSync, writeFileSync } from 'node:fs'
 import type { Video } from '../db.ts'
-import type { Kata, Naskah } from '../../remotion/tipe.ts'
+import { PENUTUP_DETIK, type Kata, type Naskah } from '../../remotion/tipe.ts'
 import { BAHASA } from '../bahasa.ts'
 
 type Alignment = {
@@ -53,7 +53,7 @@ const BATAS_DETIK = 59
 
 /** Cek durasi di sini (murah), sebelum render video yang mahal. */
 function lanjut(v: Video, audio_path: string | null, kata: Kata[]) {
-  const durasi = (kata.at(-1)?.selesai ?? 0) + 1.2
+  const durasi = (kata.at(-1)?.selesai ?? 0) + 1.2 + PENUTUP_DETIK
   if (durasi > BATAS_DETIK) {
     return { tahap: 'naskah', revisi: v.revisi + 1, catatan: `Suara: durasi ${durasi.toFixed(0)} detik, maksimal ${BATAS_DETIK}. Pendekkan narasi.` }
   }

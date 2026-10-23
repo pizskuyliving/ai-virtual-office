@@ -17,7 +17,10 @@ export async function agenPaket(v: Video) {
   })
   // Kredit foto CC BY / CC BY-SA wajib dicantumkan. Ditempel di kode, bukan diserahkan ke AI.
   const kredit: string[] = v.kredit ? JSON.parse(v.kredit) : []
-  if (kredit.length) paket.deskripsi = `${paket.deskripsi.trim()}\n\nPhotos:\n${kredit.map((k) => `- ${k}`).join('\n')}`.slice(0, 4900)
+  const foto = kredit.length ? `\n\nPhotos:\n${kredit.map((k) => `- ${k}`).join('\n')}` : ''
+  // Musik dan efek suara disintesis sendiri (src/audio-sintetis.ts), dicatat supaya mudah dibuktikan saat ada klaim.
+  const asli = '\n\nMusic & sound effects: original, composed in-house. Narration: AI voice.'
+  paket.deskripsi = `${paket.deskripsi.trim()}${foto}`.slice(0, 4900 - asli.length) + asli
   // Berhenti di tahap Bos: tidak ada pekerja otomatis, menunggu tombol di dashboard.
   return { paket: JSON.stringify(paket), tahap: 'bos' }
 }

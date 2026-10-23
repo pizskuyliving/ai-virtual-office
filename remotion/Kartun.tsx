@@ -1,6 +1,8 @@
 import { AbsoluteFill, Audio, Img, interpolate, random, Sequence, spring, staticFile, useCurrentFrame, useVideoConfig } from 'remotion'
 import { Latar, LANTAI } from './Latar'
 import { Tokoh } from './Tokoh'
+import { volumeMusik } from './musik'
+import { Penutup } from './Penutup'
 import { buatGaya, type GayaAdegan, type GayaVideo, type Kamera, type Transisi } from './gaya'
 import type { Adegan, Kata, POSE, PropsShort, SUASANA } from './tipe'
 import type { z } from 'zod'
@@ -33,7 +35,7 @@ export function bukaMulut(kata: Kata[], t: number) {
 }
 
 // Gaya lama: tokoh kartun di latar SVG. Dipakai untuk naskah lama yang belum punya kolom `layar`.
-export const Kartun = ({ naskah, audio, kata, durasi, gambar }: PropsShort) => {
+export const Kartun = ({ naskah, audio, kata, durasi, gambar, channel }: PropsShort) => {
   const { fps } = useVideoConfig()
   const mulai = waktuAdegan(naskah.adegan, kata)
   const total = Math.ceil(durasi * fps)
@@ -56,8 +58,9 @@ export const Kartun = ({ naskah, audio, kata, durasi, gambar }: PropsShort) => {
       })}
       <Subtitle kata={kata} aksen={gaya.aksen} />
       <Kemajuan total={total} aksen={gaya.aksen} />
+      <Penutup total={total} nama={channel?.nama ?? 'Brain Bites Facts'} handle={channel?.handle ?? '@brainbites60s'} w={{ latar: '#151515', tinta: '#FFFFFF', aksen: gaya.aksen, tintaAksen: '#151515' }} maskot={gaya} kunci={naskah.judul} />
       {audio ? <Audio src={staticFile(audio)} /> : null}
-      <Audio src={staticFile(`sfx/musik-${musik}.wav`)} loop volume={(f) => interpolate(f, [0, 15, total - 30, total], [0, 0.13, 0.13, 0], jepit)} />
+      <Audio src={staticFile(`sfx/musik-${musik}.wav`)} loop volume={volumeMusik(kata, fps, total, 0.1, 0.15)} />
     </AbsoluteFill>
   )
 }

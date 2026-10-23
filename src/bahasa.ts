@@ -10,6 +10,8 @@ export const aturanBahasa = () =>
 // Tema channel. "Taukah Kamu": fakta nyata yang mengejutkan dari sains, sejarah, penemuan, alam, tubuh manusia, dan benda sehari-hari.
 export const CHANNEL_NAMA = process.env.CHANNEL_NAMA || 'Brain Bites Facts'
 // Nama yang diucapkan di narasi (lebih pendek, enak didengar).
+/** Handle channel, tampil di kartu penutup video. */
+export const CHANNEL_HANDLE = process.env.CHANNEL_HANDLE || '@brainbites60s'
 export const CHANNEL_SEBUTAN = process.env.CHANNEL_SEBUTAN || 'Brain Bites'
 export const CHANNEL_TEMA =
   process.env.CHANNEL_TEMA ||
