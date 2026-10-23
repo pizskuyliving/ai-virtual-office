@@ -6,6 +6,8 @@ export async function agenAnalis() {
   if (!youtubeSiap()) return
   const rows = db.prepare('SELECT id, youtube_id FROM video WHERE youtube_id IS NOT NULL').all() as { id: number; youtube_id: string }[]
   if (!rows.length) return
+  const total = () => (db.prepare('SELECT COALESCE(SUM(views), 0) AS n FROM video').get() as { n: number }).n
+  const sebelum = total()
   setAgen('Tari', 'analis', 'bekerja', null)
   try {
     for (let i = 0; i < rows.length; i += 50) {
@@ -15,7 +17,9 @@ export async function agenAnalis() {
         db.prepare('UPDATE video SET views = ? WHERE youtube_id = ?').run(Number(item.statistics?.viewCount ?? 0), item.id!)
       }
     }
-    catat(null, 'Tari', `views diperbarui untuk ${rows.length} video`)
+    // Hanya dikabarkan kalau angkanya berubah, supaya obrolan kantor tidak penuh tiap 20 menit.
+    const sesudah = total()
+    if (sesudah !== sebelum) catat(null, 'Tari', `views diperbarui: ${sesudah.toLocaleString('id-ID')} total (+${(sesudah - sebelum).toLocaleString('id-ID')}) dari ${rows.length} video`)
   } catch (e) {
     catat(null, 'Tari', `gagal ambil views: ${e}`)
   } finally {

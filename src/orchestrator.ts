@@ -110,7 +110,8 @@ export function mulaiOrchestrator() {
   db.prepare("UPDATE video SET status = 'antri' WHERE status = 'jalan'").run()
   for (const tahap of Object.keys(PEKERJA)) jalankanPekerja(tahap)
   agenAnalis()
-  setInterval(agenAnalis, 3 * 60 * 60 * 1000)
+  // Tiap 20 menit: murah (1 unit kuota per 50 video dari 10.000 sehari), angka di dashboard tetap segar.
+  setInterval(agenAnalis, 20 * 60 * 1000)
   cekRekrutan()
   setInterval(cekRekrutan, 30 * 1000)
   setTimeout(usulTopikHarian, 60 * 1000)
