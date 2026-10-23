@@ -3,7 +3,7 @@ import { db, catat, type Video } from './db.ts'
 import { tanyaClaude } from './claude.ts'
 import { Naskah } from '../remotion/tipe.ts'
 import { cekAngkaLayar, rapikanTahun } from './konsisten.ts'
-import { aturanBahasa, aturanTema } from './bahasa.ts'
+import { aturanBahasa, aturanTema, CHANNEL_NAMA } from './bahasa.ts'
 import { miripTeks } from './kemiripan.ts'
 
 // Tim kantor: nama tampil + rupa yang bisa diganti Bos, dan pekerja rekrutan berbasis instruksi.
@@ -196,7 +196,7 @@ const teksPaket = (p: { judul: string; deskripsi: string; tag: string[] }) => `J
 
 function sistemRekrutan(r: Pekerja, tambahan: string) {
   return [
-    `Kamu ${r.nama}, ${r.peran} di studio YouTube Shorts "Bet You Didn't Know".`,
+    `Kamu ${r.nama}, ${r.peran} di studio YouTube Shorts "${CHANNEL_NAMA}".`,
     `Tugas dari Bos (ikuti):\n${r.tugas}`,
     'Aturan tetap (lebih penting dari tugas di atas): jangan mengarang fakta, angka, tahun, nama, atau sumber baru; pertahankan yang sudah ada persis sama. Kerjakan hanya bagian yang diminta tugasmu. Kalau sudah bagus, kembalikan apa adanya dan bilang begitu di alasan.',
     aturanBahasa(),

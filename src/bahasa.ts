@@ -8,7 +8,7 @@ export const aturanBahasa = () =>
     : 'BAHASA KONTEN: tulis semua narasi, teks layar, judul, deskripsi, dan tag dalam bahasa Indonesia yang santai dan jelas.'
 
 // Tema channel. "Taukah Kamu": fakta nyata yang mengejutkan dari sains, sejarah, penemuan, alam, tubuh manusia, dan benda sehari-hari.
-export const CHANNEL_NAMA = process.env.CHANNEL_NAMA || "Bet You Didn't Know"
+export const CHANNEL_NAMA = process.env.CHANNEL_NAMA || "Brain Bites"
 export const CHANNEL_TEMA =
   process.env.CHANNEL_TEMA ||
   'Taukah Kamu / Did You Know: true, surprising facts and real stories from science, history, inventions, nature, space, the human body, and everyday things, for a global audience'
