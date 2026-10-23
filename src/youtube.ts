@@ -1,6 +1,7 @@
 import { existsSync, readFileSync, writeFileSync, rmSync, mkdirSync } from 'node:fs'
 import { randomBytes } from 'node:crypto'
 import { google } from 'googleapis'
+import { db } from './db.ts'
 
 export const CLIENT_SECRET = 'rahasia/client_secret.json'
 export const TOKEN = 'rahasia/token.json'
@@ -58,7 +59,11 @@ export async function terimaKode(code: string, state: string) {
   if (!tokens.refresh_token) throw new Error('Google tidak memberi refresh token. Hapus akses aplikasi di myaccount.google.com/permissions lalu sambungkan lagi.')
   simpanToken(tokens)
 }
-export const putuskan = () => rmSync(TOKEN, { force: true })
+/** Putus: hapus token dan data statistik YouTube yang tersimpan (sesuai kebijakan privasi). */
+export function putuskan() {
+  rmSync(TOKEN, { force: true })
+  db.prepare('UPDATE video SET views = 0').run()
+}
 
 export async function infoChannel() {
   const r = await klienYoutube().channels.list({ part: ['snippet', 'statistics'], mine: true })
