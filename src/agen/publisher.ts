@@ -15,7 +15,8 @@ export async function agenPublisher(v: Video) {
     requestBody: {
       snippet: {
         title: p.judul,
-        description: `${p.deskripsi}\n\n#Shorts`,
+        // Paket baru sudah berisi hashtag (termasuk #shorts); paket lama belum.
+        description: /#shorts/i.test(p.deskripsi) ? p.deskripsi : `${p.deskripsi}\n\n#Shorts`,
         tags: batasiTag(p.tag ?? []),
         categoryId: '27', // Education
         defaultLanguage: BAHASA,
