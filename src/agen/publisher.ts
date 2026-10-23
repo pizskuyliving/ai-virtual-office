@@ -5,6 +5,8 @@ import { klienYoutube, youtubeSiap } from '../youtube.ts'
 import { replizSiap } from '../repliz.ts'
 import { BAHASA } from '../bahasa.ts'
 
+// Label konten sintetis (containsSyntheticMedia) hanya wajib untuk konten realistis yang bisa menipu penonton
+// (suara tiruan orang nyata, kejadian palsu yang tampak asli). Narasi fakta + animasi kartun tidak termasuk.
 // Selalu diunggah PRIVATE dulu. Baru dibuka (public atau dijadwalkan) oleh agenCekYoutube
 // setelah YouTube selesai memproses dan tidak menolaknya (copyright, duplikat, dll).
 export async function agenPublisher(v: Video) {
@@ -16,13 +18,13 @@ export async function agenPublisher(v: Video) {
       snippet: {
         title: p.judul,
         // Paket baru sudah berisi hashtag (termasuk #shorts); paket lama belum.
-        description: /#shorts/i.test(p.deskripsi) ? p.deskripsi : `${p.deskripsi}\n\n#Shorts`,
+        description: (/#shorts/i.test(p.deskripsi) ? p.deskripsi : `${p.deskripsi}\n\n#Shorts`).replace(/ Narration: AI voice\./, ''),
         tags: batasiTag(p.tag ?? []),
         categoryId: '27', // Education
         defaultLanguage: BAHASA,
         defaultAudioLanguage: BAHASA,
       },
-      status: { privacyStatus: 'private', selfDeclaredMadeForKids: false, containsSyntheticMedia: true },
+      status: { privacyStatus: 'private', selfDeclaredMadeForKids: false, containsSyntheticMedia: false },
     },
     media: { body: createReadStream(v.video_path!) },
   })
@@ -88,7 +90,7 @@ export async function agenCekYoutube(v: Video) {
     try {
       await yt.videos.update({
         part: ['status'],
-        requestBody: { id: v.youtube_id, status: { privacyStatus: nanti ? 'private' : privasi, publishAt: nanti, selfDeclaredMadeForKids: false, containsSyntheticMedia: true } },
+        requestBody: { id: v.youtube_id, status: { privacyStatus: nanti ? 'private' : privasi, publishAt: nanti, selfDeclaredMadeForKids: false, containsSyntheticMedia: false } },
       })
       catat(v.id, 'Yoga', nanti ? `dijadwalkan tayang ${nanti}` : `dibuka ${privasi}`)
     } catch (e) {

@@ -30,7 +30,7 @@ export async function agenPaket(v: Video) {
     p.sumber.length ? `Sources:\n${p.sumber.map((s) => `- ${s}`).join('\n')}` : '',
     kredit.length ? `Photos:\n${kredit.map((k) => `- ${k}`).join('\n')}` : '',
     // Musik dan efek suara disintesis sendiri (src/audio-sintetis.ts), dicatat supaya mudah dibuktikan saat ada klaim.
-    'Music & sound effects: original, composed in-house. Narration: AI voice.',
+    'Music & sound effects: original, composed in-house.',
   ].filter(Boolean)
   const akhir = `\n\n${[...hashtag, 'shorts'].map((h) => `#${h}`).join(' ')}`
   const paket = {
