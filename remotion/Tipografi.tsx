@@ -3,7 +3,7 @@ import './font'
 import { bukaMulut, waktuAdegan } from './Kartun'
 import { buatGaya, buatPalet, type Palet } from './gaya'
 import { volumeMusik } from './musik'
-import { Penutup } from './Penutup'
+import { Penutup, Watermark } from './Penutup'
 import { jadwalPeraga, Peraga, type EfekPeraga } from './Peraga'
 import { Tokoh } from './Tokoh'
 import type { Adegan, Kata, PropsShort } from './tipe'
@@ -140,7 +140,8 @@ export const Tipografi = ({ naskah, audio, kata, durasi, gambar, channel }: Prop
       ))}
       <Narator naskah={naskah} rencana={rencana} kata={kata} p={p} />
       <CaptionMini kata={kata} p={p} />
-      <Penutup total={total} nama={channel?.nama ?? 'Brain Bites Facts'} handle={channel?.handle ?? '@brainbites60s'} w={p} maskot={buatGaya(naskah.judul, naskah.adegan)} kunci={naskah.judul} />
+      <Watermark total={total} />
+      <Penutup total={total} handle={channel?.handle ?? '@brainbites60s'} w={p} />
       <div style={{ position: 'absolute', left: 0, top: 0, height: 12, width: `${(frame / Math.max(1, total)) * 100}%`, background: p.aksen }} />
       {audio ? <Audio src={staticFile(audio)} /> : null}
       {/* Musik pelan di bawah narasi, sedikit naik di jeda: suasana tetap dibangun terutama oleh efek suara. */}

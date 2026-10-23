@@ -1,8 +1,7 @@
-import { AbsoluteFill, Audio, interpolate, Sequence, spring, staticFile, useCurrentFrame, useVideoConfig } from 'remotion'
-import { Tokoh } from './Tokoh'
+import { AbsoluteFill, Audio, Img, interpolate, Sequence, spring, staticFile, useCurrentFrame, useVideoConfig } from 'remotion'
 import { PENUTUP_DETIK } from './tipe'
 
-// Kartu penutup setelah narasi selesai: maskot, nama channel, handle, dan tombol Subscribe yang diklik kursor.
+// Kartu penutup setelah narasi selesai: logo channel, handle, dan tombol Subscribe yang diklik kursor.
 // Semua posisi ditulis pasti (bukan flex), supaya kursor jatuh tepat di tengah tombol di setiap video.
 // Isi berada di tengah atas layar, di luar area yang tertutup judul dan tombol UI Shorts.
 
@@ -10,26 +9,26 @@ const jepit = { extrapolateLeft: 'clamp', extrapolateRight: 'clamp' } as const
 const halus = (t: number) => 1 - (1 - t) ** 3
 
 const TENGAH = 540
-const MASKOT_ATAS = 360
-const MASKOT = 230
-const SUB_ATAS = 640
-const NAMA_ATAS = 712
-const BARIS_NAMA = 172
-const TOMBOL_ATAS = 1330
+const SUB_ATAS = 560
+const LOGO_LEBAR = 920
+/** Logo asli 800x214 (remotion/public/merek/logo.png). */
+const LOGO_TINGGI = Math.round((LOGO_LEBAR * 214) / 800)
+const LOGO_ATAS = 650
+const HANDLE_ATAS = LOGO_ATAS + LOGO_TINGGI + 40
+const TOMBOL_ATAS = HANDLE_ATAS + 120
 const TOMBOL_LEBAR = 600
 const TOMBOL_TINGGI = 128
 /** Frame (dihitung dari awal kartu) saat kursor menekan tombol. */
 const KLIK = 36
 
 type Warna = { latar: string; tinta: string; aksen: string; tintaAksen: string }
-type Maskot = { jas: string; rambut: string; dasi: string }
 
-export const Penutup = ({ total, nama, handle, w, maskot, kunci }: { total: number; nama: string; handle: string; w: Warna; maskot: Maskot; kunci: string }) => {
+export const Penutup = ({ total, handle, w }: { total: number; handle: string; w: Warna }) => {
   const { fps } = useVideoConfig()
   const lama = Math.round(PENUTUP_DETIK * fps)
   return (
     <Sequence from={total - lama} durationInFrames={lama}>
-      <Kartu nama={nama} handle={handle} w={w} maskot={maskot} kunci={kunci} />
+      <Kartu handle={handle} w={w} />
       <Audio src={staticFile('sfx/tutup.wav')} volume={0.35} />
       <Sequence from={KLIK} layout="none">
         <Audio src={staticFile('sfx/klik.wav')} volume={0.55} />
@@ -41,15 +40,9 @@ export const Penutup = ({ total, nama, handle, w, maskot, kunci }: { total: numb
   )
 }
 
-const Kartu = ({ nama, handle, w, maskot, kunci }: { nama: string; handle: string; w: Warna; maskot: Maskot; kunci: string }) => {
+const Kartu = ({ handle, w }: { handle: string; w: Warna }) => {
   const frame = useCurrentFrame()
   const { fps } = useVideoConfig()
-  const kata = nama.toUpperCase().split(/\s+/).filter(Boolean)
-  // Nama panjang tetap muat: ukuran huruf mengikuti kata terpanjang (Anton ~0.47 em per huruf).
-  const terpanjang = Math.max(...kata.map((k) => k.length))
-  const ukuran = Math.min(190, Math.floor(900 / (terpanjang * 0.47)))
-  const tinggiBaris = Math.round(ukuran * 0.93)
-
   // Lingkaran warna aksen membuka kartu dari tengah, lalu isi muncul berurutan.
   const buka = interpolate(frame, [0, 10], [0, 1], { ...jepit, easing: halus })
   const muncul = (mulai: number) => spring({ frame: frame - mulai, fps, config: { damping: 13, mass: 0.7 } })
@@ -60,29 +53,18 @@ const Kartu = ({ nama, handle, w, maskot, kunci }: { nama: string; handle: strin
   const ky = interpolate(gerak, [0, 1], [1700, TOMBOL_ATAS + TOMBOL_TINGGI / 2 + 4])
   const riak = sudah ? interpolate(frame - KLIK, [0, 14], [0, 1], jepit) : 0
   const lonceng = sudah ? Math.sin((frame - KLIK) * 1.5) * 20 * Math.exp(-(frame - KLIK) / 9) : 0
+  const pLogo = muncul(6)
   const pTombol = muncul(14)
 
   return (
     <AbsoluteFill style={{ backgroundColor: 'transparent' }}>
       <div style={{ position: 'absolute', left: TENGAH, top: 960, width: 2400, height: 2400, marginLeft: -1200, marginTop: -1200, borderRadius: 9999, background: w.latar, transform: `scale(${buka})` }} />
       <AbsoluteFill style={{ opacity: buka }}>
-        <div style={{ position: 'absolute', left: TENGAH - MASKOT / 2, top: MASKOT_ATAS, width: MASKOT, height: MASKOT, borderRadius: 999, background: w.aksen, border: `7px solid ${w.tinta}`, overflow: 'hidden', transform: `scale(${muncul(2)})` }}>
-          <svg viewBox="340 560 400 400" width={MASKOT - 14} height={MASKOT - 14} style={{ position: 'absolute', left: 0, top: 4 }}>
-            <Tokoh pose="senang" x={540} y={1380} bicara={0} masuk="pop" cermin={false} warna={maskot} kunci={kunci} />
-          </svg>
-        </div>
-        <div style={{ position: 'absolute', left: 0, right: 0, top: SUB_ATAS, textAlign: 'center', fontFamily: 'Instrument Serif', fontSize: 62, color: w.tinta, opacity: muncul(5), transform: `translateY(${(1 - muncul(5)) * 20}px)` }}>
+        <div style={{ position: 'absolute', left: 0, right: 0, top: SUB_ATAS, textAlign: 'center', fontFamily: 'Instrument Serif', fontSize: 62, color: w.tinta, opacity: muncul(3), transform: `translateY(${(1 - muncul(3)) * 20}px)` }}>
           a new fact every day on
         </div>
-        {kata.map((k, i) => {
-          const m = muncul(7 + i * 3)
-          return (
-            <div key={i} style={{ position: 'absolute', left: 0, right: 0, top: NAMA_ATAS + i * Math.min(BARIS_NAMA, tinggiBaris), height: tinggiBaris, lineHeight: `${tinggiBaris}px`, textAlign: 'center', fontFamily: 'Anton', fontSize: ukuran, color: i === kata.length - 1 ? w.aksen : w.tinta, transform: `translateY(${(1 - m) * 60}px) scale(${0.85 + 0.15 * m})`, opacity: Math.min(1, m * 1.4) }}>
-              {k}
-            </div>
-          )
-        })}
-        <div style={{ position: 'absolute', left: 0, right: 0, top: NAMA_ATAS + kata.length * Math.min(BARIS_NAMA, tinggiBaris) + 18, textAlign: 'center', fontFamily: 'JetBrains Mono', fontWeight: 700, fontSize: 44, color: w.tinta, opacity: 0.85 * muncul(12) }}>
+        <Img src={staticFile('merek/logo.png')} style={{ position: 'absolute', left: TENGAH - LOGO_LEBAR / 2, top: LOGO_ATAS, width: LOGO_LEBAR, height: LOGO_TINGGI, imageRendering: 'pixelated', filter: 'drop-shadow(0 10px 0 rgba(0,0,0,0.22))', transform: `translateY(${(1 - pLogo) * 70}px) scale(${0.8 + 0.2 * pLogo})`, opacity: Math.min(1, pLogo * 1.5) }} />
+        <div style={{ position: 'absolute', left: 0, right: 0, top: HANDLE_ATAS, textAlign: 'center', fontFamily: 'JetBrains Mono', fontWeight: 700, fontSize: 46, color: w.tinta, opacity: 0.85 * muncul(11) }}>
           {handle}
         </div>
         <div style={{ position: 'absolute', left: TENGAH - TOMBOL_LEBAR / 2, top: TOMBOL_ATAS, width: TOMBOL_LEBAR, height: TOMBOL_TINGGI, transform: `scale(${pTombol * tekan})` }}>
@@ -100,4 +82,13 @@ const Kartu = ({ nama, handle, w, maskot, kunci }: { nama: string; handle: strin
       </svg>
     </AbsoluteFill>
   )
+}
+
+/** Watermark ikon otak di pojok kiri atas sepanjang video, hilang saat kartu penutup tampil. */
+export const Watermark = ({ total }: { total: number }) => {
+  const frame = useCurrentFrame()
+  const { fps } = useVideoConfig()
+  const habis = total - Math.round(PENUTUP_DETIK * fps)
+  const opasitas = interpolate(frame, [6, 18, habis - 4, habis], [0, 0.9, 0.9, 0], jepit)
+  return <Img src={staticFile('merek/ikon.png')} style={{ position: 'absolute', left: 44, top: 44, width: 116, height: Math.round((116 * 214) / 260), imageRendering: 'pixelated', opacity: opasitas, filter: 'drop-shadow(0 4px 0 rgba(0,0,0,0.25))' }} />
 }
