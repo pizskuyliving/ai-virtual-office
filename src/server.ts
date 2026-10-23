@@ -37,6 +37,8 @@ pasangLogin(app)
 
 // Sebelum static: folder dashboard/kantor/ akan membuat /kantor dialihkan ke /kantor/.
 app.get(['/kantor', '/kantor/'], (_req, res) => res.sendFile('kantor.html', { root: 'dashboard' }))
+app.get('/privacy', (_req, res) => res.sendFile('privacy.html', { root: 'dashboard' }))
+app.get('/terms', (_req, res) => res.sendFile('terms.html', { root: 'dashboard' }))
 app.use(express.static('dashboard'))
 app.use('/out', express.static('out'))
 

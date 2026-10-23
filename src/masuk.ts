@@ -11,8 +11,8 @@ const LAMA_SESI = 30 * 24 * 3600 * 1000
 const MAKS_SALAH = 5
 const JEDA_KUNCI = 15 * 60 * 1000
 
-// Yang boleh dibuka tanpa login: halaman masuk dan gambarnya saja, tidak ada data.
-const TERBUKA = ['/masuk', '/gaya-pixel.css', '/kantor/karakter.js', '/gambar/kantor-pratinjau.png']
+// Yang boleh dibuka tanpa login: halaman masuk dan gambarnya, plus kebijakan privasi/ketentuan untuk Google OAuth. Tidak ada data.
+const TERBUKA = ['/masuk', '/privacy', '/terms', '/gaya-pixel.css', '/kantor/karakter.js', '/gambar/kantor-pratinjau.png']
 
 const sama = (a: string, b: string) => {
   const x = Buffer.from(a), y = Buffer.from(b)
