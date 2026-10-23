@@ -66,6 +66,16 @@
   .agen b { display:block; } .agen small { color:var(--redup); font-size:12px; }
   .agen .st { display:inline-block; margin-top:4px; font-family:var(--angka); font-size:16px; border:2px solid var(--tinta); padding:0 6px; background:#e5e7eb; max-width:100%; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
   .agen.kerja .st { background:var(--hijau); } .agen.gagal .st { background:var(--merah); color:#fff; } .agen.nunggu .st { background:var(--kuning); }
+  .jadwal .tugas { border:3px solid var(--tinta); background:var(--putih); padding:10px; margin-bottom:10px; }
+  .jadwal .tugas.mati { background:transparent; opacity:.75; }
+  .jadwal .atas { display:flex; justify-content:space-between; align-items:center; gap:8px; }
+  .jadwal .atas b { font-size:14px; }
+  .jadwal .ket { font-size:12px; color:var(--redup); margin:4px 0 8px; }
+  .jadwal .atur { display:flex; flex-wrap:wrap; gap:6px; align-items:center; }
+  .jadwal .atur .px-input { padding:6px 8px; font-size:13px; }
+  .jadwal .saklar { min-width:64px; }
+  .jadwal .saklar.nyala { background:var(--hijau); }
+  .jadwal .info { font-size:11px; color:var(--redup); margin-top:6px; }
   .yt p { margin:0 0 10px; font-size:13px; color:var(--redup); }
   .yt .px-tombol { width:100%; }
   .yt a.px-tombol { display:block; text-align:center; text-decoration:none; }
@@ -140,6 +150,10 @@
       <section class="blok px-kotak yt" id="youtube">
         <div class="kepala" style="margin-bottom:10px"><h2 class="px-judul">YouTube</h2><span class="chip px-angka" id="ytStatus">...</span></div>
         <div id="ytIsi"></div>
+      </section>
+      <section class="blok px-kotak jadwal" id="jadwal">
+        <div class="kepala" style="margin-bottom:10px"><h2 class="px-judul">Jadwal otomatis</h2><span class="chip px-angka" id="jadwalStatus">...</span></div>
+        <div id="jadwalIsi"></div>
       </section>
       <section class="obrolan px-kotak">
         <header><h2 class="px-judul">Obrolan kantor</h2><span class="live">LIVE</span></header>
@@ -420,6 +434,45 @@ async function putusYoutube() {
   await api('/api/youtube/putus', {})
   muatYoutube()
 }
+const HARI = ['Minggu', 'Senin', 'Selasa', 'Rabu', 'Kamis', 'Jumat', 'Sabtu']
+let jadwalTerakhir = ''
+async function muatJadwal(paksa) {
+  const daftar = await api('/api/jadwal')
+  if (!Array.isArray(daftar)) return
+  // Jangan gambar ulang kalau tidak berubah, supaya jam yang sedang diketik tidak hilang.
+  const kunci = JSON.stringify(daftar)
+  if (kunci === jadwalTerakhir && !paksa) return
+  jadwalTerakhir = kunci
+  const nyala = daftar.filter((j) => j.aktif).length
+  const st = document.getElementById('jadwalStatus')
+  st.textContent = nyala ? `${nyala} nyala` : 'Mati'
+  st.style.color = nyala ? 'var(--hijau-tua)' : 'var(--redup)'
+  document.getElementById('jadwalIsi').innerHTML = daftar.map((j) => `
+    <div class="tugas ${j.aktif ? '' : 'mati'}">
+      <div class="atas"><b>${esc(j.label)}</b>
+        <button class="px-tombol saklar ${j.aktif ? 'nyala' : ''}" onclick="ubahJadwal('${j.nama}', { aktif: ${!j.aktif} })">${j.aktif ? 'ON' : 'OFF'}</button></div>
+      <div class="ket">${esc(j.ket)}</div>
+      <div class="atur">
+        ${j.mingguan ? `<select class="px-input" onchange="ubahJadwal('${j.nama}', { hari: Number(this.value) })">${HARI.map((h, i) => `<option value="${i}" ${i === j.hari ? 'selected' : ''}>${h}</option>`).join('')}</select>` : '<span class="ket" style="margin:0">Tiap hari</span>'}
+        <input class="px-input" type="time" value="${esc(j.jam)}" onchange="ubahJadwal('${j.nama}', { jam: this.value })" title="Jam WIB">
+        <span class="ket" style="margin:0">WIB</span>
+        ${j.nama === 'riset' ? `<select class="px-input" onchange="ubahJadwal('${j.nama}', { jumlah: Number(this.value) })" title="Jumlah topik baru">${[1, 2, 3, 4, 5].map((n) => `<option value="${n}" ${n === j.jumlah ? 'selected' : ''}>${n} topik</option>`).join('')}</select>` : ''}
+        <button class="px-tombol" ${j.berjalan ? 'disabled' : ''} onclick="jalankanJadwal('${j.nama}')">${j.berjalan ? 'Berjalan...' : 'Jalankan'}</button>
+      </div>
+      <div class="info">${j.terakhir ? `Terakhir: ${esc(j.terakhir)} WIB · ${esc(j.hasil ?? '')}` : 'Belum pernah jalan'}</div>
+    </div>`).join('')
+}
+async function ubahJadwal(nama, isi) {
+  await api(`/api/jadwal/${nama}`, isi)
+  muatJadwal(true)
+}
+async function jalankanJadwal(nama) {
+  if (!confirm('Jalankan sekarang? Ini memakai kuota Claude seperti jadwal biasa.')) return
+  await api(`/api/jadwal/${nama}/jalan`, {})
+  muatJadwal(true)
+}
+muatJadwal()
+setInterval(muatJadwal, 15000)
 document.getElementById('avaBos').src = potret('Bos')
 muatYoutube()
 document.getElementById('kirimIde').textContent = `Kirim ke ${nm('Raka')}`

@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Menjalankan tugas terjadwal satu manajer tanpa ditunggui, mis. dari cron:
+# Menjalankan tugas terjadwal satu manajer tanpa ditunggui. Dipanggil oleh src/jadwal.ts (jam diatur di dashboard):
 #   bash deploy/jadwal.sh riset
 # Perintah yang tidak diizinkan otomatis ditolak (dontAsk), dan satpam tetap berjaga.
 set -euo pipefail
@@ -13,5 +13,5 @@ SETTINGS=()
 [ -f /etc/claude-code/managed-settings.json ] || SETTINGS=(--settings "$APP/kantor/satpam.settings.json")
 {
   echo "=== $(date '+%F %T') $MANAJER"
-  claude -p --permission-mode dontAsk --allowedTools WebSearch WebFetch ${CLAUDE_CLI_MODEL:+--model "$CLAUDE_CLI_MODEL"} "${SETTINGS[@]}" < "$APP/kantor/jadwal/$MANAJER.md"
+  claude -p --permission-mode dontAsk --allowedTools WebSearch WebFetch ${CLAUDE_CLI_MODEL:+--model "$CLAUDE_CLI_MODEL"} "${SETTINGS[@]}" < <(sed "s/{{JUMLAH}}/${JUMLAH_TOPIK:-2}/g" "$APP/kantor/jadwal/$MANAJER.md")
 } >> "$APP/kantor/laporan/log-$MANAJER.txt" 2>&1

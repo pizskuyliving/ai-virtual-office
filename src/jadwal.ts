@@ -1,0 +1,113 @@
+import { spawn } from 'node:child_process'
+import { z } from 'zod'
+import { db, catat } from './db.ts'
+
+// Jadwal otomatis para manajer, diatur dari dashboard (dulu lewat cron + JADWAL_OTOMATIS di .env).
+// Jam selalu WIB, apa pun zona waktu server. Tiap tugas menjalankan deploy/jadwal.sh <nama>
+// (Claude Code tanpa ditunggui, satpam tetap berjaga), paling banyak sekali sehari.
+
+export const TUGAS = {
+  riset: { label: 'Cari topik baru', ket: 'Agen riset mencari topik dengan web search lalu memasukkannya ke antrean.', jam: '07:00', mingguan: false },
+  produksi: { label: 'Ringkasan harian', ket: 'Rangkuman video hari ini, yang gagal, dan satu usulan perbaikan.', jam: '20:00', mingguan: false },
+  analis: { label: 'Laporan mingguan', ket: 'Analis membuat laporan performa mingguan.', jam: '09:00', mingguan: true },
+} as const
+export type NamaTugas = keyof typeof TUGAS
+
+db.exec(`
+  CREATE TABLE IF NOT EXISTS jadwal (
+    nama     TEXT PRIMARY KEY,
+    aktif    INTEGER NOT NULL DEFAULT 0,
+    jam      TEXT NOT NULL,
+    hari     INTEGER NOT NULL DEFAULT 1,
+    jumlah   INTEGER NOT NULL DEFAULT 2,
+    terakhir TEXT,
+    hasil    TEXT
+  );
+`)
+// Baris awal: ikut JADWAL_OTOMATIS lama di .env (kalau dulu menyala, tetap menyala).
+const awalAktif = /^(1|true|ya)$/i.test(process.env.JADWAL_OTOMATIS ?? '') ? 1 : 0
+for (const [nama, t] of Object.entries(TUGAS)) {
+  db.prepare('INSERT OR IGNORE INTO jadwal (nama, aktif, jam) VALUES (?, ?, ?)').run(nama, awalAktif, t.jam)
+}
+
+type Baris = { nama: NamaTugas; aktif: number; jam: string; hari: number; jumlah: number; terakhir: string | null; hasil: string | null }
+
+export const UbahJadwal = z.strictObject({
+  aktif: z.boolean().optional(),
+  jam: z.string().regex(/^([01]\d|2[0-3]):[0-5]\d$/).optional(),
+  hari: z.number().int().min(0).max(6).optional(),
+  jumlah: z.number().int().min(1).max(5).optional(),
+})
+
+const berjalan = new Set<NamaTugas>()
+
+/** Waktu sekarang di WIB: tanggal YYYY-MM-DD, jam HH:MM, hari 0 = Minggu. */
+function sekarangWib() {
+  const b = Object.fromEntries(
+    new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Jakarta', year: 'numeric', month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit', weekday: 'short', hourCycle: 'h23' })
+      .formatToParts(new Date())
+      .map((p) => [p.type, p.value]),
+  )
+  return { tanggal: `${b.year}-${b.month}-${b.day}`, jam: `${b.hour}:${b.minute}`, hari: ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'].indexOf(b.weekday) }
+}
+
+const keMenit = (hhmm: string) => Number(hhmm.slice(0, 2)) * 60 + Number(hhmm.slice(3))
+
+export function daftarJadwal() {
+  const baris = db.prepare('SELECT * FROM jadwal').all() as Baris[]
+  return Object.entries(TUGAS).map(([nama, t]) => {
+    const b = baris.find((x) => x.nama === nama)!
+    return { nama, label: t.label, ket: t.ket, mingguan: t.mingguan, aktif: !!b.aktif, jam: b.jam, hari: b.hari, jumlah: b.jumlah, terakhir: b.terakhir, hasil: b.hasil, berjalan: berjalan.has(nama as NamaTugas) }
+  })
+}
+
+export function ubahJadwal(nama: string, ubah: z.infer<typeof UbahJadwal>) {
+  if (!(nama in TUGAS)) throw new Error('jadwal tidak dikenal')
+  for (const [k, v] of Object.entries(ubah)) {
+    if (v !== undefined) db.prepare(`UPDATE jadwal SET ${k} = ? WHERE nama = ?`).run(typeof v === 'boolean' ? Number(v) : v, nama)
+  }
+  const t = TUGAS[nama as NamaTugas]
+  if (ubah.aktif !== undefined) catat(null, 'Bos', `jadwal "${t.label}" ${ubah.aktif ? 'dinyalakan' : 'dimatikan'}`)
+  return daftarJadwal()
+}
+
+export function jalankanJadwal(nama: string, oleh: 'jadwal' | 'manual') {
+  if (!(nama in TUGAS)) throw new Error('jadwal tidak dikenal')
+  const n = nama as NamaTugas
+  if (berjalan.has(n)) throw new Error('masih berjalan')
+  const b = db.prepare('SELECT jumlah FROM jadwal WHERE nama = ?').get(n) as { jumlah: number }
+  const { tanggal, jam } = sekarangWib()
+  berjalan.add(n)
+  db.prepare('UPDATE jadwal SET terakhir = ?, hasil = ? WHERE nama = ?').run(`${tanggal} ${jam}`, 'berjalan', n)
+  catat(null, 'manajer', `${TUGAS[n].label} mulai (${oleh === 'jadwal' ? 'terjadwal' : 'dijalankan Bos'})`)
+  const p = spawn('bash', ['deploy/jadwal.sh', n], { env: { ...process.env, JUMLAH_TOPIK: String(b.jumlah) }, stdio: 'ignore' })
+  const selesai = (ok: boolean, ket: string) => {
+    berjalan.delete(n)
+    db.prepare('UPDATE jadwal SET hasil = ? WHERE nama = ?').run(ok ? 'selesai' : `gagal: ${ket}`, n)
+    catat(null, 'manajer', `${TUGAS[n].label} ${ok ? 'selesai' : `gagal (${ket}), lihat kantor/laporan/log-${n}.txt`}`)
+  }
+  p.on('error', (e) => selesai(false, e.message))
+  p.on('exit', (kode) => selesai(kode === 0, `kode ${kode}`))
+}
+
+/** Cek tiap 30 detik. Tugas jalan kalau jamnya sudah lewat (paling lama 10 menit, supaya restart siang hari tidak memicu tugas pagi). */
+export function mulaiJadwal() {
+  const cek = () => {
+    const kini = sekarangWib()
+    for (const j of daftarJadwal()) {
+      if (!j.aktif || j.berjalan) continue
+      if (j.mingguan && j.hari !== kini.hari) continue
+      const lewat = keMenit(kini.jam) - keMenit(j.jam)
+      if (lewat < 0 || lewat > 10) continue
+      // Sudah jalan hari ini sejak jam jadwalnya (terjadwal atau manual) = lewati. Jalan manual lebih pagi tidak menghalangi.
+      if (j.terakhir?.startsWith(kini.tanggal) && keMenit(j.terakhir.slice(11)) >= keMenit(j.jam)) continue
+      try {
+        jalankanJadwal(j.nama, 'jadwal')
+      } catch (e) {
+        catat(null, 'manajer', `jadwal ${j.nama} gagal mulai: ${e instanceof Error ? e.message : e}`)
+      }
+    }
+  }
+  setInterval(cek, 30_000)
+  cek()
+}

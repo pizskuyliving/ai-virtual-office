@@ -1,12 +1,6 @@
-# Jam kerja otomatis para manajer (zona waktu VPS; set dulu: timedatectl set-timezone Asia/Jakarta)
+# Cron server: hanya backup. Jadwal manajer diatur di dashboard (src/jadwal.ts).
 # Pasang: crontab -u studio /opt/ai-virtual-office/deploy/cron.txt
 PATH=/opt/ai-virtual-office/kantor/bin:/home/studio/.local/bin:/usr/local/bin:/usr/bin:/bin
-# 07:00 tiap hari: Riset mencari dan memasukkan topik baru
-0 7 * * * bash /opt/ai-virtual-office/deploy/jadwal.sh riset
-# 20:00 tiap hari: Produksi merangkum hari ini
-0 20 * * * bash /opt/ai-virtual-office/deploy/jadwal.sh produksi
-# Senin 09:00: Analis membuat laporan mingguan
-0 9 * * 1 bash /opt/ai-virtual-office/deploy/jadwal.sh analis
 # 03:00 tiap hari: backup database, .env, dan rahasia ke /home/studio/backup (14 hari),
 # lalu hapus video/suara yang sudah tayang lebih dari 14 hari supaya disk tidak penuh
 0 3 * * * bash /opt/ai-virtual-office/deploy/backup.sh >> /home/studio/backup.log 2>&1

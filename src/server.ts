@@ -6,6 +6,7 @@ import { tambahGaya } from './gaya.ts'
 import { cekTandaMedia } from './repliz.ts'
 import { obrolan, ringkasanKantor } from './kantor.ts'
 import { pasangLogin } from './masuk.ts'
+import { daftarJadwal, ubahJadwal, UbahJadwal, jalankanJadwal, mulaiJadwal } from './jadwal.ts'
 import { klienAda, youtubeSiap, urlSambung, terimaKode, putuskan, infoChannel, alamatKembali } from './youtube.ts'
 import { daftarTim, ubahProfil, UbahProfil, rekrut, Rekrut, ubahTugas, aturStatus, pecat, mulaiUji, sedangUji, MAKS_REKRUTAN, UBAH } from './tim.ts'
 
@@ -104,6 +105,9 @@ app.post('/api/tim/:id/uji', (req, res) => coba(res, () => mulaiUji(req.params.i
 app.post('/api/tim/:id/terima', (req, res) => coba(res, () => aturStatus(req.params.id, 'aktif')))
 app.post('/api/tim/:id/istirahat', (req, res) => coba(res, () => aturStatus(req.params.id, 'istirahat')))
 app.post('/api/tim/:id/pecat', (req, res) => coba(res, () => pecat(req.params.id)))
+app.get('/api/jadwal', (_req, res) => res.json(daftarJadwal()))
+app.post('/api/jadwal/:nama', (req, res) => coba(res, () => ubahJadwal(req.params.nama, UbahJadwal.parse(req.body))))
+app.post('/api/jadwal/:nama/jalan', (req, res) => coba(res, () => (jalankanJadwal(req.params.nama, 'manual'), daftarJadwal())))
 app.get(['/tim', '/tim/'], (_req, res) => res.sendFile('tim.html', { root: 'dashboard' }))
 
 app.get('/api/log', (_req, res) => {
@@ -169,4 +173,5 @@ app.listen(PORT, HOST, () => {
   console.log(`Dashboard: http://${HOST}:${PORT}`)
   if (!SANDI && HOST !== '127.0.0.1') console.warn('PERINGATAN: DASHBOARD_PASSWORD kosong, dashboard terbuka untuk siapa saja!')
   mulaiOrchestrator()
+  mulaiJadwal()
 })

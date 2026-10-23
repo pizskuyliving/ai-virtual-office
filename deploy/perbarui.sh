@@ -63,15 +63,10 @@ if ! cmp -s deploy/ai-virtual-office.service /etc/systemd/system/ai-virtual-offi
   cp deploy/ai-virtual-office.service deploy/manajer@.service /etc/systemd/system/
   systemctl daemon-reload
 fi
-# Jadwal manajer (topik otomatis tiap pagi, dst.) hanya dipasang kalau JADWAL_OTOMATIS=1 di .env.
-# Backup harian selalu dipasang.
-if grep -qE '^JADWAL_OTOMATIS=(1|true|ya)' .env 2>/dev/null; then
-  crontab -u studio deploy/cron.txt
-  echo 'Jadwal manajer: AKTIF'
-else
-  grep -v 'jadwal.sh' deploy/cron.txt | crontab -u studio -
-  echo 'Jadwal manajer: mati (nyalakan dengan JADWAL_OTOMATIS=1 di .env lalu sudo office-update)'
-fi
+# Cron hanya untuk backup harian. Jadwal manajer (topik pagi, ringkasan, laporan) sekarang dinyalakan
+# dan diatur jamnya dari dashboard (src/jadwal.ts), jadi baris jadwal.sh lama dibuang dari crontab.
+crontab -u studio deploy/cron.txt
+echo 'Jadwal manajer: atur di dashboard (kartu Jadwal otomatis)'
 systemctl restart ai-virtual-office
 sleep 3
 systemctl is-active ai-virtual-office >/dev/null && echo "Selesai: ai-virtual-office berjalan ($(git log -1 --format='%h %s'))." || {
