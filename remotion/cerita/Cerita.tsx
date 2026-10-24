@@ -267,8 +267,13 @@ function Subtitle({ kata, detik }: { kata: KataCerita[]; detik: number }) {
   const kelompok = useMemo(() => {
     const hasil: KataCerita[][] = []
     let kini: KataCerita[] = []
+    // Kelompok 1-3 kata yang muat satu baris (maks 14 huruf), jadi ukuran huruf tetap sama sepanjang video.
+    // Kata yang diucapkan sangat cepat digabung supaya subtitle tidak berkedip terlalu cepat untuk dibaca.
+    const panjang = (g: KataCerita[]) => g.reduce((n, k) => n + k.kata.length, 0) + g.length - 1
     for (const k of kata) {
-      if (kini.length && (kini.length >= 2 || k.shot !== kini[0].shot)) {
+      const terlaluPanjang = panjang([...kini, k]) > 14
+      const cukupLama = kini.length >= 2 && k.mulai - kini[0].mulai >= 0.45
+      if (kini.length && (terlaluPanjang || cukupLama || kini.length >= 3 || k.shot !== kini[0].shot)) {
         hasil.push(kini)
         kini = []
       }
@@ -283,11 +288,12 @@ function Subtitle({ kata, detik }: { kata: KataCerita[]; detik: number }) {
   }, [kata])
   const aktif = kelompok.find((g, i) => detik >= g[0].mulai - 0.05 && detik < Math.min(kelompok[i + 1]?.[0].mulai ?? Infinity, g[g.length - 1].selesai + 0.5) - 0.05)
   if (!aktif) return null
-  const p = spring({ frame: (detik - aktif[0].mulai) * fps + 1, fps, config: { damping: 12, mass: 0.5 } })
+  const p = spring({ frame: (detik - aktif[0].mulai) * fps + 1, fps, config: { damping: 14, mass: 0.5 } })
   const huruf = aktif.reduce((n, k) => n + k.kata.length, 0) + aktif.length - 1
-  const ukuran = Math.min(70, Math.floor(880 / Math.max(1, huruf)))
+  // Ukuran tetap 70; hanya satu kata yang sangat panjang yang dikecilkan supaya muat.
+  const ukuran = Math.min(70, Math.floor(1000 / Math.max(1, huruf * 0.72)))
   return (
-    <div style={{ position: 'absolute', left: 40, right: 40, top: 1460, textAlign: 'center', transform: `scale(${0.85 + 0.15 * p})` }}>
+    <div style={{ position: 'absolute', left: 40, right: 40, top: 1460, textAlign: 'center', transform: `scale(${0.93 + 0.07 * p})` }}>
       {aktif.map((k, i) => {
         const bicara = detik >= k.mulai - 0.03 && detik < k.selesai + 0.12
         return (
@@ -526,7 +532,7 @@ export const Cerita = ({ naskah, kata: kataAsli, audio, handle, suara, musik }: 
         return (
           <Sequence key={n} from={dari} durationInFrames={sampai - dari} layout="none">
             {efek ? <Audio src={sf(efek)} volume={efek === 'whoosh' || efek.startsWith('tr-') ? 0.3 : 0.5} /> : null}
-            {s.hud ? <Audio src={sf('ketik')} volume={0.16} /> : null}
+            {s.hud && (n === 0 || JSON.stringify(s.hud) !== JSON.stringify(naskah.shot[n - 1]?.hud)) ? <Audio src={sf('ketik')} volume={0.14} /> : null}
             {adaSisipan(naskah, n, bt.selesai - bt.mulai, iJawaban) ? (
               <>
                 <Audio src={sf('pop')} volume={0.4} />

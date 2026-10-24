@@ -3,7 +3,7 @@ import { existsSync, mkdirSync, readFileSync, readdirSync, rmSync, unlinkSync, w
 import { join } from 'node:path'
 import { MUSIK } from '../remotion/tipe.ts'
 import { temaDari, type Tema } from '../remotion/cerita/tipe.ts'
-import { aturRms, batasLembut, type Stereo } from './dsp.ts'
+import { aturRms, batasLembut, biquad, type Stereo } from './dsp.ts'
 import { bacaStereo, tulisWav } from './olah-suara.ts'
 import { catat } from './db.ts'
 
@@ -19,6 +19,8 @@ const ASLI_MUSIK = 'data/musik-asli'
 const DAFTAR = 'data/pustaka.json'
 /** Variasi per slot. 4 cukup supaya video berurutan jarang terdengar sama. */
 const PER_SLOT = 4
+/** Naikkan kalau cara olah atau kata kunci berubah: isi lama dibuang dan diunduh ulang. */
+const VERSI_OLAH = 2
 
 type Slot = { cari: string; jenis: 'suasana' | 'efek'; durasi: [number, number]; maks: number }
 
@@ -30,25 +32,25 @@ export const SLOT: Record<string, Slot> = {
   'amb-laut': { cari: 'ocean waves beach', jenis: 'suasana', durasi: [15, 180], maks: 30 },
   'amb-air': { cari: 'underwater ambience', jenis: 'suasana', durasi: [10, 120], maks: 30 },
   'amb-hujan': { cari: 'rain ambience', jenis: 'suasana', durasi: [15, 180], maks: 30 },
-  'amb-api': { cari: 'fire crackling', jenis: 'suasana', durasi: [10, 120], maks: 30 },
+  'amb-api': { cari: 'campfire ambience', jenis: 'suasana', durasi: [10, 120], maks: 30 },
   boom: { cari: 'explosion', jenis: 'efek', durasi: [0.5, 6], maks: 3 },
   gemuruh: { cari: 'earthquake rumble', jenis: 'efek', durasi: [1, 10], maks: 3 },
   guntur: { cari: 'thunder', jenis: 'efek', durasi: [1, 10], maks: 4 },
-  langkah: { cari: 'footsteps walking', jenis: 'efek', durasi: [2, 20], maks: 6 },
+  langkah: { cari: 'footsteps walking soft', jenis: 'efek', durasi: [2, 20], maks: 6 },
   whoosh: { cari: 'whoosh transition', jenis: 'efek', durasi: [0.3, 3], maks: 1.5 },
   swipe: { cari: 'swoosh short', jenis: 'efek', durasi: [0.1, 1.5], maks: 0.8 },
-  ketik: { cari: 'typing keyboard', jenis: 'efek', durasi: [0.5, 5], maks: 0.8 },
+  ketik: { cari: 'ui computer beeps', jenis: 'efek', durasi: [0.3, 4], maks: 0.8 },
   dentum: { cari: 'impact hit cinematic', jenis: 'efek', durasi: [0.3, 4], maks: 2 },
   'tr-angkasa': { cari: 'sci-fi whoosh', jenis: 'efek', durasi: [0.3, 3], maks: 1.5 },
   'tr-tubuh': { cari: 'heartbeat', jenis: 'efek', durasi: [0.5, 10], maks: 1.2 },
   'tr-laut': { cari: 'water splash', jenis: 'efek', durasi: [0.3, 3], maks: 1.5 },
   'tr-alam': { cari: 'wind gust', jenis: 'efek', durasi: [0.5, 6], maks: 1.5 },
   'tr-sejarah': { cari: 'drum hit', jenis: 'efek', durasi: [0.2, 3], maks: 1.5 },
-  'tr-sains': { cari: 'digital glitch', jenis: 'efek', durasi: [0.2, 3], maks: 1.2 },
+  'tr-sains': { cari: 'sci-fi swoosh', jenis: 'efek', durasi: [0.3, 3], maks: 1.2 },
   'tr-bencana': { cari: 'deep boom impact', jenis: 'efek', durasi: [0.5, 5], maks: 2 },
 }
 
-type Item = { id: number; nama: string; oleh: string; url: string; file: string }
+type Item = { id: number; nama: string; oleh: string; url: string; file: string; v?: number }
 type Daftar = Record<string, Item[]>
 
 const bacaDaftar = (): Daftar => (existsSync(DAFTAR) ? JSON.parse(readFileSync(DAFTAR, 'utf8')) : {})
@@ -72,7 +74,8 @@ export async function isiPustaka() {
   try {
     const daftar = bacaDaftar()
     for (const [nama, slot] of Object.entries(SLOT)) {
-      const ada = (daftar[nama] ??= []).filter((x) => existsSync(join(FOLDER, x.file)))
+      for (const x of daftar[nama] ?? []) if (x.v !== VERSI_OLAH) rmSync(join(FOLDER, x.file), { force: true })
+      const ada = (daftar[nama] ??= []).filter((x) => x.v === VERSI_OLAH && existsSync(join(FOLDER, x.file)))
       daftar[nama] = ada
       if (ada.length >= PER_SLOT) continue
       try {
@@ -82,7 +85,7 @@ export async function isiPustaka() {
           if (daftar[nama].some((x) => x.id === h.id)) continue
           const file = `efek/${nama}/${h.id}.wav`
           await unduhDanOlah(h.previews['preview-hq-mp3'], join(FOLDER, file), slot)
-          daftar[nama].push({ id: h.id, nama: h.name, oleh: h.username, url: h.url, file })
+          daftar[nama].push({ id: h.id, nama: h.name, oleh: h.username, url: h.url, file, v: VERSI_OLAH })
           tambah++
           simpanDaftar(daftar)
         }
@@ -106,15 +109,23 @@ async function cariFreesound(slot: Slot, kunci: string): Promise<HasilFreesound[
     // Hanya CC0: tidak perlu kredit dan aman untuk channel yang dimonetisasi.
     filter: `license:"Creative Commons 0" duration:[${slot.durasi[0]} TO ${slot.durasi[1]}]`,
     sort: 'downloads_desc',
-    fields: 'id,name,username,url,previews,license',
+    fields: 'id,name,username,url,previews,license,avg_rating,num_ratings,samplerate,tags',
     page_size: '15',
     token: kunci,
   })
   const r = await fetch(`https://freesound.org/apiv2/search/text/?${q}`)
   if (!r.ok) throw new Error(`Freesound ${r.status}: ${(await r.text()).slice(0, 200)}`)
-  const j = (await r.json()) as { results: (HasilFreesound & { license: string })[] }
-  // Periksa ulang lisensinya di hasil, jangan hanya percaya filter.
-  return j.results.filter((x) => /publicdomain\/zero|Creative Commons 0/i.test(x.license))
+  const j = (await r.json()) as { results: (HasilFreesound & { license: string; avg_rating: number; num_ratings: number; samplerate: number; tags?: string[] })[] }
+  // Periksa ulang lisensinya di hasil, jangan hanya percaya filter. Buang rekaman bermutu rendah
+  // (sample rate kecil, nilai jelek) dan bunyi yang memang sengaja kasar (glitch, distorsi, vinyl).
+  const kasar = /glitch|distort|noise|static|crackl|vinyl|lo-?fi|bitcrush|corrupt/i
+  return j.results.filter(
+    (x) =>
+      /publicdomain\/zero|Creative Commons 0/i.test(x.license) &&
+      (x.samplerate ?? 44100) >= 44100 &&
+      !(x.num_ratings >= 3 && x.avg_rating < 3.5) &&
+      !kasar.test(`${x.name} ${(x.tags ?? []).join(' ')}`)
+  )
 }
 
 async function unduhDanOlah(url: string, tujuan: string, slot: Slot) {
@@ -130,9 +141,19 @@ async function unduhDanOlah(url: string, tujuan: string, slot: Slot) {
   }
 }
 
-/** Efek: buang hening di awal, potong, pudar akhir, puncak disamakan. Suasana: ambil bagian tengah, jadikan loop mulus. */
+/**
+ * Efek: buang hening di awal, potong, pudar akhir, puncak disamakan. Suasana: ambil bagian tengah, jadikan loop mulus.
+ * Keduanya dibersihkan dulu: preview mp3 Freesound membawa desis dan artefak "kresek" di atas ~12 kHz,
+ * dan desis rekaman ikut naik saat puncak efek disamakan, jadi bagian di bawah ambang dibungkam (gerbang derau).
+ */
 export function olah([L, R]: Stereo, slot: Pick<Slot, 'jenis' | 'maks'>): Stereo {
   const maks = Math.round(slot.maks * RATE)
+  for (const c of [L, R]) {
+    biquad(c, RATE, 'tinggi', 45, 0.7)
+    biquad(c, RATE, 'rendah', slot.jenis === 'suasana' ? 9000 : 12000, 0.7)
+    biquad(c, RATE, 'rendah', slot.jenis === 'suasana' ? 9000 : 12000, 0.7)
+  }
+  if (slot.jenis === 'efek') gerbang(L, R)
   if (slot.jenis === 'efek') {
     let puncak = 0
     for (let i = 0; i < L.length; i++) puncak = Math.max(puncak, Math.abs(L[i]), Math.abs(R[i]))
@@ -167,6 +188,23 @@ export function olah([L, R]: Stereo, slot: Pick<Slot, 'jenis' | 'maks'>): Stereo
   aturRms(keluar, -24)
   for (const c of keluar) batasLembut(c, 0.9)
   return keluar
+}
+
+/** Gerbang derau: bagian yang lebih pelan dari 40 dB di bawah puncak diredam pelan-pelan (tanpa klik). */
+function gerbang(L: Float32Array, R: Float32Array) {
+  let puncak = 0
+  for (let i = 0; i < L.length; i++) puncak = Math.max(puncak, Math.abs(L[i]), Math.abs(R[i]))
+  const ambang = puncak * 0.01
+  const a = Math.exp(-1 / (0.002 * RATE)), r = Math.exp(-1 / (0.08 * RATE))
+  let env = 0, g = 1
+  for (let i = 0; i < L.length; i++) {
+    const v = Math.max(Math.abs(L[i]), Math.abs(R[i]))
+    env = v > env ? a * env + (1 - a) * v : r * env + (1 - r) * v
+    const target = env > ambang ? 1 : 0
+    g += (target - g) * (target > g ? 0.05 : 0.0008)
+    L[i] *= g
+    R[i] *= g
+  }
 }
 
 // ---------- musik dari YouTube Audio Library ----------
