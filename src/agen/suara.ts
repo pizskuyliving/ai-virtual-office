@@ -7,6 +7,7 @@ import { adalahCerita, narasiDari, type NaskahApaPun } from '../format.ts'
 import { BAHASA } from '../bahasa.ts'
 import { olahNarasi } from '../olah-suara.ts'
 import { catat } from '../db.ts'
+import { bagiSuara, buatDuaSuara } from './dua-suara.ts'
 
 type Alignment = {
   characters: string[]
@@ -33,6 +34,21 @@ export async function agenSuara(v: Video) {
       return w
     })
     return lanjut(v, null, kata)
+  }
+
+  // Cerita dengan kutipan tokoh pendamping: tokoh bicara dengan suaranya sendiri. Kalau gagal, kembali ke satu suara.
+  const bagian = adalahCerita(naskah) && process.env.DUA_SUARA !== '0' ? bagiSuara(naskah, process.env.ELEVENLABS_VOICE_ID || '') : null
+  if (bagian) {
+    try {
+      mkdirSync('remotion/public/audio', { recursive: true })
+      const nama = `audio/${v.id}.mp3`
+      const kata = await buatDuaSuara(bagian, `remotion/public/${nama}`)
+      catat(v.id, 'Bayu', `narasi ${new Set(bagian.map((b) => b.suara)).size} suara (${bagian.length} bagian)`)
+      olahSuara(v, nama)
+      return lanjut(v, nama, kata)
+    } catch (e) {
+      catat(v.id, 'Bayu', `dua suara gagal, pakai satu suara: ${e instanceof Error ? e.message.slice(0, 160) : e}`)
+    }
   }
 
   const r = await fetch(`${process.env.ELEVENLABS_BASE_URL || 'https://api.elevenlabs.io'}/v1/text-to-speech/${process.env.ELEVENLABS_VOICE_ID}/with-timestamps`, {

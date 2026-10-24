@@ -1,0 +1,101 @@
+import type { NaskahCerita } from '../../remotion/cerita/tipe.ts'
+import type { Kata } from '../../remotion/tipe.ts'
+import { bacaStereo, ffmpegRemotion } from '../olah-suara.ts'
+import { hurufKeKata } from './suara.ts'
+import { writeFileSync, unlinkSync } from 'node:fs'
+
+// Format cerita dengan lebih dari satu suara: narator membaca cerita, dan kalimat yang dikutip dari
+// tokoh pendamping (dalam tanda kutip) dibaca dengan suara tokoh itu. Tiap bagian dibuat terpisah lalu
+// disambung, waktu katanya digeser sesuai posisi bagian, jadi subtitle tetap pas.
+
+/** Suara bawaan ElevenLabs (tersedia di semua akun). Bisa diganti lewat .env. */
+const SUARA = {
+  pria: () => process.env.ELEVENLABS_VOICE_PRIA || 'JBFqnCBsd6RMkjVDRZzb',
+  wanita: () => process.env.ELEVENLABS_VOICE_WANITA || 'EXAVITQu4vr4xnSDxMaL',
+  tua: () => process.env.ELEVENLABS_VOICE_TUA || 'pqHfZKP75CvOlQylNhV4',
+}
+
+type Bagian = { teks: string; suara: string; kata: number }
+
+/** Suara untuk tokoh pendamping, dari kostumnya (gaun = perempuan, uban = orang tua). */
+function suaraTokoh(n: NaskahCerita, id: string) {
+  const t = n.tokoh.find((x) => x.id === id)
+  if (!t) return null
+  if (t.kostum.pakaian === 'gaun') return SUARA.wanita()
+  if (t.kostum.uban) return SUARA.tua()
+  return SUARA.pria()
+}
+
+/** Pecah narasi menjadi bagian per suara, per kata (jumlah kata tidak berubah). Null kalau tidak ada kutipan tokoh. */
+export function bagiSuara(n: NaskahCerita, narator: string): Bagian[] | null {
+  const hasil: Bagian[] = []
+  let adaTokoh = false
+  for (const shot of n.shot) {
+    const pembicara = shot.tokoh.find((t) => t.bicara && t.id !== 'kamu')
+    const suaraKutip = pembicara ? suaraTokoh(n, pembicara.id) : null
+    let dalamKutip = false
+    for (const w of shot.narasi.split(/\s+/).filter(Boolean)) {
+      const buka = /^["“]/.test(w)
+      if (buka) dalamKutip = true
+      const suara = dalamKutip && suaraKutip ? suaraKutip : narator
+      if (suara !== narator) adaTokoh = true
+      const akhir = hasil.at(-1)
+      if (akhir && akhir.suara === suara) {
+        akhir.teks += ` ${w}`
+        akhir.kata++
+      } else hasil.push({ teks: w, suara, kata: 1 })
+      if (/["”][.,!?;:]*$/.test(w) && !(buka && w.length === 1)) dalamKutip = false
+    }
+  }
+  return adaTokoh ? hasil : null
+}
+
+type Alignment = Parameters<typeof hurufKeKata>[0]
+
+/** Buat semua bagian, sambung jadi satu mp3, dan kembalikan waktu kata gabungan. */
+export async function buatDuaSuara(bagian: Bagian[], file: string): Promise<Kata[]> {
+  const RATE = 44100
+  const jeda = Math.round(0.12 * RATE)
+  const potongan: Float32Array[] = []
+  const kata: Kata[] = []
+  let posisi = 0
+  for (let i = 0; i < bagian.length; i++) {
+    const b = bagian[i]
+    const r = await fetch(`${process.env.ELEVENLABS_BASE_URL || 'https://api.elevenlabs.io'}/v1/text-to-speech/${b.suara}/with-timestamps`, {
+      method: 'POST',
+      headers: { 'xi-api-key': process.env.ELEVENLABS_API_KEY || '', 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        text: b.teks,
+        model_id: process.env.ELEVENLABS_MODEL || 'eleven_multilingual_v2',
+        // Konteks kalimat sebelum/sesudah supaya intonasi tiap bagian tetap menyambung.
+        previous_text: bagian[i - 1]?.teks,
+        next_text: bagian[i + 1]?.teks,
+      }),
+    })
+    if (!r.ok) throw new Error(`ElevenLabs ${r.status}: ${(await r.text()).slice(0, 200)}`)
+    const { audio_base64, alignment } = (await r.json()) as { audio_base64: string; alignment: Alignment }
+    const sementara = `${file}.bagian${i}.mp3`
+    writeFileSync(sementara, Buffer.from(audio_base64, 'base64'))
+    let pcm: Float32Array
+    try {
+      pcm = bacaStereo(sementara)[0]
+    } finally {
+      unlinkSync(sementara)
+    }
+    const kataBagian = hurufKeKata(alignment)
+    if (kataBagian.length !== b.kata) throw new Error(`jumlah kata bagian ${i} tidak cocok (${kataBagian.length} vs ${b.kata})`)
+    const geser = posisi / RATE
+    for (const k of kataBagian) kata.push({ kata: k.kata, mulai: k.mulai + geser, selesai: k.selesai + geser })
+    potongan.push(pcm)
+    posisi += pcm.length
+    if (i < bagian.length - 1) {
+      potongan.push(new Float32Array(jeda))
+      posisi += jeda
+    }
+  }
+  const pcm = Buffer.alloc(posisi * 2)
+  let o = 0
+  for (const p of potongan) for (const v of p) pcm.writeInt16LE(Math.round(Math.max(-1, Math.min(1, v)) * 32767), (o++) * 2)
+  ffmpegRemotion()(['-y', '-f', 's16le', '-ar', String(RATE), '-ac', '1', '-i', 'pipe:0', '-c:a', 'libmp3lame', '-b:a', '192k', file], { input: pcm })
+  return kata
+}
