@@ -89,6 +89,6 @@ export const Watermark = ({ total }: { total: number }) => {
   const frame = useCurrentFrame()
   const { fps } = useVideoConfig()
   const habis = total - Math.round(PENUTUP_DETIK * fps)
-  const opasitas = interpolate(frame, [6, 18, habis - 4, habis], [0, 0.9, 0.9, 0], jepit)
+  const opasitas = interpolate(frame, [habis - 4, habis], [0.9, 0], jepit)
   return <Img src={staticFile('merek/ikon.png')} style={{ position: 'absolute', left: 44, top: 44, width: 116, height: Math.round((116 * 214) / 260), imageRendering: 'pixelated', opacity: opasitas, filter: 'drop-shadow(0 4px 0 rgba(0,0,0,0.25))' }} />
 }

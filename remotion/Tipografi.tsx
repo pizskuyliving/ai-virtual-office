@@ -28,6 +28,8 @@ const PERAGA_MIN = 560
 const PERAGA_MAKS = 740
 const KELUAR = 7
 const LAMA_REAKSI = 24
+/** Frame mulai animasi untuk elemen yang harus sudah utuh di frame 0 (animasi selesai sebelum video mulai). */
+const SUDAH_TAMPIL = -30
 const REAKSI = ['WAIT, WHAT?!', 'NO WAY.', 'SERIOUSLY?!', 'WILD.', 'HOLD ON.']
 
 type Token = { teks: string; tekan: boolean; besar: boolean }
@@ -112,11 +114,13 @@ function rencanakan(naskah: PropsShort['naskah'], kata: Kata[], fps: number, tot
     const kunci = `${naskah.judul}|${n}`
     const reaksi = n === reaksiKe ? REAKSI[Math.floor(random(`${kunci}r`) * REAKSI.length)] : null
     const baris = susunBaris(a.layar?.length ? a.layar : [a.teks_layar ?? ''])
-    const mulaiBaris = waktuBaris(baris, kataIni, dari, fps, lama, reaksi ? LAMA_REAKSI - 2 : 0)
-    // Peraga dan foto muncul bersama baris kedua, tapi paling lambat 1 detik setelah adegan mulai supaya
-    // bagian tengah layar tidak kosong lama saat narasi adegan panjang.
-    // Adegan pertama (hook): peraga dan foto langsung tampil, supaya frame awal tidak kosong saat orang scroll.
-    const mulaiPeraga = n === 0 ? 4 : Math.min(Math.max(mulaiBaris[1] ?? 12, 10), 30, Math.max(10, lama - 40))
+    // Adegan pertama (hook): semua tulisan, peraga, dan foto sudah utuh di frame 0. Di feed Shorts orang
+    // memutuskan menggeser dalam 1 detik pertama, jadi frame awal harus langsung terbaca tanpa suara.
+    // Animasi dimulai "sebelum" video (frame negatif) supaya di frame 0 semuanya sudah di tempatnya.
+    const mulaiBaris = n === 0 ? baris.map(() => SUDAH_TAMPIL) : waktuBaris(baris, kataIni, dari, fps, lama, reaksi ? LAMA_REAKSI - 2 : 0)
+    // Adegan lain: peraga dan foto muncul bersama baris kedua, tapi paling lambat 1 detik setelah adegan mulai
+    // supaya bagian tengah layar tidak kosong lama saat narasi adegan panjang.
+    const mulaiPeraga = n === 0 ? SUDAH_TAMPIL - 10 : Math.min(Math.max(mulaiBaris[1] ?? 12, 10), 30, Math.max(10, lama - 40))
     return { a, n, foto: gambar?.[n] ?? null, dari, lama, kata: kataIni, baris, mulaiBaris, mulaiPeraga, reaksi, sapu: n > 0 && !reaksi && n % 3 === 0, kunci }
   })
 }
@@ -201,7 +205,7 @@ const Layar = ({ r, p, terakhir }: { r: Rencana; p: Palet; terakhir: boolean }) 
           </Sequence>
         ) : null}
         <IkonMelayang ikon={r.a.ikon ?? []} atas={atasPeraga} adaFoto={Boolean(r.foto)} mulai={r.mulaiPeraga + 4} kunci={r.kunci} />
-        {labelTahun(r.a) ? <Tahun teks={labelTahun(r.a)} p={p} mulai={Math.max(4, (r.reaksi ? LAMA_REAKSI : 0) + 4)} /> : null}
+        {labelTahun(r.a) ? <Tahun teks={labelTahun(r.a)} p={p} mulai={r.n === 0 ? SUDAH_TAMPIL : Math.max(4, (r.reaksi ? LAMA_REAKSI : 0) + 4)} /> : null}
       </AbsoluteFill>
 
       {r.sapu ? <Sapuan p={p} /> : null}
@@ -345,12 +349,12 @@ const Narator = ({ naskah, rencana, kata, p }: { naskah: PropsShort['naskah']; r
   const ke = Math.max(0, rencana.findLastIndex((r) => frame >= r.dari))
   const r = rencana[ke]
   const sebelum = rencana[Math.max(0, ke - 1)]
-  const m = spring({ frame: frame - 6, fps, config: { damping: 11 } })
+  const m = spring({ frame: frame - SUDAH_TAMPIL, fps, config: { damping: 11 } })
   const lonjak = Math.exp(-Math.max(0, frame - r.dari) / 5) * (ke > 0 ? 14 : 0)
   return (
     <div style={{ position: 'absolute', left: 48, top: AVATAR_ATAS - lonjak, width: 230, height: 230, borderRadius: 999, background: p.aksen, border: `7px solid ${p.nama === 'hitam' ? '#F2F2F2' : '#151515'}`, overflow: 'hidden', transform: `scale(${m})` }}>
       <svg viewBox="340 560 400 400" width={216} height={216} style={{ position: 'absolute', left: 0, top: 4 }}>
-        <Tokoh pose={r.a.pose} poseSebelum={sebelum.a.pose} gantiPada={r.dari + 1} x={540} y={1380} bicara={bukaMulut(kata, frame / fps)} masuk="pop" cermin={false} warna={gaya} kunci={naskah.judul} />
+        <Tokoh pose={r.a.pose} poseSebelum={sebelum.a.pose} gantiPada={r.dari + 1} x={540} y={1380} bicara={bukaMulut(kata, frame / fps)} masuk="diam" cermin={false} warna={gaya} kunci={naskah.judul} />
       </svg>
     </div>
   )
@@ -384,6 +388,8 @@ const SuaraLayar = ({ r }: { r: Rencana }) => {
     ...jadwalPeraga(r.a.peraga ?? 'ikon', r.a.peraga_isi ?? '').map((e) => ({ ...e, frame: e.frame + r.mulaiPeraga })),
     ...(r.foto ? [{ frame: r.mulaiPeraga + 8, sfx: 'swipe', volume: 0.22 }] : []),
     ...(r.sapu ? [{ frame: 0, sfx: 'whoosh', volume: 0.4 }] : []),
+    // Hook: satu hentakan di frame 0 (efek baris dan peraga adegan ini terjadi sebelum video mulai).
+    ...(r.n === 0 ? [{ frame: 0, sfx: 'pop', volume: 0.3 }] : []),
     ...(r.reaksi ? [{ frame: 0, sfx: 'boom', volume: 0.5 }, { frame: LAMA_REAKSI - 5, sfx: 'whoosh', volume: 0.35 }] : []),
   ].filter((e) => e.frame >= 0 && e.frame < r.lama)
   return (

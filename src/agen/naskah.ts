@@ -6,8 +6,9 @@ import { aturanBahasa, aturanTema } from '../bahasa.ts'
 import { ringkasanUntukNaskah, videoSebelumnya } from '../kemiripan.ts'
 import { cekAngkaLayar, rapikanTahun } from '../konsisten.ts'
 
-// Target 30-40 detik: Shorts pendek lebih banyak ditonton sampai habis (dan diulang).
-const MAKS_KATA = 95
+// Target 25-35 detik: data channel (Okt 2026) menunjukkan video 40 detik jauh lebih banyak ditonton
+// daripada yang 46-49 detik. Shorts pendek lebih sering ditonton sampai habis dan diulang.
+const MAKS_KATA = 80
 
 export async function agenNaskah(v: Video) {
   const sebelumnya = ringkasanUntukNaskah(videoSebelumnya(v.id))
@@ -15,8 +16,8 @@ export async function agenNaskah(v: Video) {
       'Kamu penulis naskah YouTube Shorts yang santai, jelas, dan bikin penasaran.',
       aturanBahasa(),
       aturanTema(),
-      'Panjang: total narasi 70-90 kata (hitung!), 5-6 adegan, tiap narasi 1-2 kalimat pendek. Buang detail yang tidak membuat penasaran (tanggal lengkap, nama kota, nama orang sampingan) kecuali itu inti kejutannya.',
-      'Hook (adegan 1, maksimal 10 kata, selesai dalam 2-3 detik): langsung berisi kontras atau klaim paling mengejutkan dari riset, bukan pengantar. Contoh pola: "X wanted A. We got B because of Y." atau "Z was never meant to exist." Diam-diam tulis 3 hook, pilih yang paling bikin orang berhenti scroll. Baris layar pertama adegan 1 harus kata kunci KAPITAL besar, bukan kata penghubung.',
+      'Panjang: total narasi 55-75 kata (hitung!), 4-5 adegan, tiap narasi 1-2 kalimat pendek. Buang detail yang tidak membuat penasaran (tanggal lengkap, nama kota, nama orang sampingan) kecuali itu inti kejutannya.',
+      'Hook (adegan 1, maksimal 10 kata, selesai dalam 2-3 detik): langsung berisi kontras atau klaim paling mengejutkan dari riset, bukan pengantar. Contoh pola: "X wanted A. We got B because of Y." atau "Z was never meant to exist." Diam-diam tulis 3 hook, pilih yang paling bikin orang berhenti scroll. Baris layar pertama adegan 1 harus kata kunci KAPITAL besar, bukan kata penghubung. Seluruh tulisan layar adegan 1 tampil utuh sejak frame pertama dan dibaca orang TANPA suara sebelum memutuskan menggeser: susun barisnya sebagai satu klaim lengkap yang bikin penasaran (mis. "you say HELLO / because of *EDISON*"), bukan potongan kalimat. Jangan buka dengan tahun, nama orang yang tidak dikenal, atau kata pengantar seperti In/So/Did you know.',
       'Alur: hook -> konteks singkat -> konflik/kenapa aneh -> twist atau fakta paling mengejutkan -> penutup. Kalimat penutup harus menyambung kembali ke kalimat pembuka (loop), supaya video terasa ingin diulang. Jangan menutup dengan ajakan follow/subscribe (itu sudah ada di layar).',
       'Hanya pakai fakta dari daftar fakta riset. Setiap angka, tahun, nama, dan tempat di narasi harus persis sama dengan riset. Jangan menambah detail, dialog, atau angka yang tidak ada di riset, dan jangan memakai apa pun dari kolom mitos kecuali untuk membantahnya.',
       `Latar yang tersedia: ${LATAR.join(', ')}. Pose tokoh: ${POSE.join(', ')}.`,

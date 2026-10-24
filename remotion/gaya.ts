@@ -7,7 +7,7 @@ import type { z } from 'zod'
 
 export type Transisi = 'geser-kiri' | 'geser-kanan' | 'zoom' | 'lingkaran' | 'naik' | 'putar'
 export type Kamera = 'tinju' | 'zoom-masuk' | 'zoom-keluar' | 'geser' | 'goyang'
-export type Masuk = 'jalan' | 'lompat' | 'pop'
+export type Masuk = 'jalan' | 'lompat' | 'pop' | 'diam'
 export type GayaTeks = 'pop' | 'naik' | 'ketik'
 
 export type GayaAdegan = {
