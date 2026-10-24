@@ -7,6 +7,7 @@ import { PENUTUP_DETIK, type Kata, type PropsShort } from '../../remotion/tipe.t
 import { CHANNEL_HANDLE, CHANNEL_NAMA } from '../bahasa.ts'
 import { siapkanAudio, siapkanMusik } from '../audio-sintetis.ts'
 import { temaDari } from '../../remotion/cerita/tipe.ts'
+import { pilihSuara } from '../pustaka-suara.ts'
 import { catat } from '../db.ts'
 import { adalahCerita } from '../format.ts'
 import { normalkanVideo, olahNarasi } from '../olah-suara.ts'
@@ -50,9 +51,18 @@ export async function agenAnimasi(v: Video) {
     copyFileSync(join('remotion/public', v.audio_path), tujuan)
   }
   // Musik bertema dibuat saat dibutuhkan, jadi belum ada di bundle: salin juga.
+  // Rekaman pustaka (Freesound, musik unggahan Bos) juga disalin, hanya yang dipakai video ini.
   if (cerita) {
-    const musik = siapkanMusik(naskah.musik, temaDari(naskah))
-    copyFileSync(join('remotion/public', musik), join(serveUrl, 'public', musik))
+    const p = inputProps as PropsCerita
+    const pilihan = pilihSuara(v.id, naskah.musik, temaDari(naskah))
+    p.suara = pilihan.suara
+    p.musik = pilihan.musik
+    const salin = [...Object.values(pilihan.suara), pilihan.musik ?? siapkanMusik(naskah.musik, temaDari(naskah))]
+    for (const f of salin) {
+      const tujuan = join(serveUrl, 'public', f)
+      mkdirSync(dirname(tujuan), { recursive: true })
+      copyFileSync(join('remotion/public', f), tujuan)
+    }
   }
   // Gambar dari Ilustrator juga disalin ke bundle, sama seperti audio.
   for (const g of gambar) {

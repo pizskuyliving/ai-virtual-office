@@ -2,7 +2,7 @@ import { execFileSync, spawnSync } from 'node:child_process'
 import { existsSync, renameSync, writeFileSync } from 'node:fs'
 import { createRequire } from 'node:module'
 import { dirname, join } from 'node:path'
-import { aturRms, batasLembut, biquad, kompresor } from './dsp.ts'
+import { aturRms, batasLembut, biquad, kompresor, type Stereo } from './dsp.ts'
 
 // Olah suara narator dan kekerasan akhir video. ffmpeg bawaan Remotion dipakai untuk membaca/menulis
 // file saja (filternya hanya loudnorm), pengolahan suaranya dikerjakan di src/dsp.ts.
@@ -89,4 +89,40 @@ export function normalkanVideo(video: string) {
   const sementara = video.replace(/\.mp4$/, '.norm.mp4')
   ffmpegRemotion()(['-y', '-i', video, '-c:v', 'copy', '-af', filter, '-c:a', 'aac', '-b:a', '192k', '-ar', '48000', '-movflags', '+faststart', sementara])
   renameSync(sementara, video)
+}
+
+/** Baca file audio apa pun (mp3, wav, ...) menjadi stereo 44,1 kHz. */
+export function bacaStereo(file: string): Stereo {
+  const wav = ffmpegRemotion()(['-i', file, '-vn', '-f', 'wav', '-c:a', 'pcm_s16le', '-ac', '2', '-ar', String(RATE), 'pipe:1'])
+  const awal = wav.indexOf('data') + 8
+  const n = Math.floor((wav.length - awal) / 4)
+  const L = new Float32Array(n), R = new Float32Array(n)
+  for (let i = 0; i < n; i++) {
+    L[i] = wav.readInt16LE(awal + i * 4) / 32768
+    R[i] = wav.readInt16LE(awal + i * 4 + 2) / 32768
+  }
+  return [L, R]
+}
+
+/** Tulis stereo 44,1 kHz ke WAV 16-bit. */
+export function tulisWav(file: string, [L, R]: Stereo) {
+  const n = L.length
+  const buf = Buffer.alloc(44 + n * 4)
+  buf.write('RIFF', 0)
+  buf.writeUInt32LE(36 + n * 4, 4)
+  buf.write('WAVEfmt ', 8)
+  buf.writeUInt32LE(16, 16)
+  buf.writeUInt16LE(1, 20)
+  buf.writeUInt16LE(2, 22)
+  buf.writeUInt32LE(RATE, 24)
+  buf.writeUInt32LE(RATE * 4, 28)
+  buf.writeUInt16LE(4, 32)
+  buf.writeUInt16LE(16, 34)
+  buf.write('data', 36)
+  buf.writeUInt32LE(n * 4, 40)
+  for (let i = 0; i < n; i++) {
+    buf.writeInt16LE(Math.round(Math.max(-1, Math.min(1, L[i])) * 32767), 44 + i * 4)
+    buf.writeInt16LE(Math.round(Math.max(-1, Math.min(1, R[i])) * 32767), 46 + i * 4)
+  }
+  writeFileSync(file, buf)
 }

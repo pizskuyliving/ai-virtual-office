@@ -8,6 +8,7 @@ import { obrolan, ringkasanKantor } from './kantor.ts'
 import { pasangLogin } from './masuk.ts'
 import { daftarJadwal, ubahJadwal, UbahJadwal, jalankanJadwal, mulaiJadwal } from './jadwal.ts'
 import { aturFormat, FORMAT, formatAktif, type Format } from './format.ts'
+import { hapusMusik, isiPustaka, simpanMusik, statusPustaka } from './pustaka-suara.ts'
 import { klienAda, youtubeSiap, urlSambung, terimaKode, putuskan, infoChannel, alamatKembali } from './youtube.ts'
 import { daftarTim, ubahProfil, UbahProfil, rekrut, Rekrut, ubahTugas, aturStatus, pecat, mulaiUji, sedangUji, MAKS_REKRUTAN, UBAH } from './tim.ts'
 
@@ -119,6 +120,18 @@ app.post('/api/format', (req, res) =>
     return { format: formatAktif() }
   }),
 )
+// Pustaka suara: efek Freesound (CC0) dan musik unggahan Bos (YouTube Audio Library).
+app.get('/api/pustaka', (_req, res) => res.json(statusPustaka()))
+app.post('/api/pustaka/isi', (_req, res) =>
+  coba(res, () => {
+    isiPustaka().catch((e) => catat(null, 'Bayu', `pustaka suara gagal: ${e instanceof Error ? e.message : e}`))
+    return { ...statusPustaka(), sedangIsi: true }
+  }),
+)
+app.post('/api/pustaka/musik/:emosi', express.raw({ type: () => true, limit: '40mb' }), (req, res) =>
+  coba(res, () => simpanMusik(req.params.emosi, decodeURIComponent(String(req.headers['x-nama'] ?? 'lagu')), req.body as Buffer)),
+)
+app.post('/api/pustaka/musik/:emosi/:nama/hapus', (req, res) => coba(res, () => hapusMusik(req.params.emosi, req.params.nama)))
 app.get(['/tim', '/tim/'], (_req, res) => res.sendFile('tim.html', { root: 'dashboard' }))
 
 app.get('/api/log', (_req, res) => {
@@ -185,4 +198,6 @@ app.listen(PORT, HOST, () => {
   if (!SANDI && HOST !== '127.0.0.1') console.warn('PERINGATAN: DASHBOARD_PASSWORD kosong, dashboard terbuka untuk siapa saja!')
   mulaiOrchestrator()
   mulaiJadwal()
+  // Lengkapi pustaka efek suara di latar belakang (hanya slot yang kurang, jadi cepat kalau sudah lengkap).
+  if (process.env.FREESOUND_API_KEY) isiPustaka().catch((e) => catat(null, 'Bayu', `pustaka suara gagal: ${e instanceof Error ? e.message : e}`))
 })

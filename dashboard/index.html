@@ -159,6 +159,19 @@
           <button class="px-tombol saklar" id="format-tipografi" onclick="aturFormat('tipografi')" title="Teks kinetik + foto asli">Tipografi</button>
         </div>
       </section>
+      <section class="blok px-kotak jadwal" id="pustaka">
+        <div class="kepala" style="margin-bottom:10px"><h2 class="px-judul">Pustaka suara</h2><span class="chip px-angka" id="pustakaStatus">...</span></div>
+        <div class="ket">Efek dan suara latar rekaman asli dari Freesound (CC0). Kalau kosong, suara sintetis yang dipakai.</div>
+        <div class="atur"><button class="px-tombol" id="pustakaIsi" onclick="isiPustaka()">Tarik efek dari Freesound</button></div>
+        <div class="info" id="pustakaEfek"></div>
+        <div class="ket" style="margin-top:12px">Musik dari YouTube Audio Library (pilih yang "Attribution not required"). Unggah mp3 per emosi. Nama file yang memuat nama tema (mis. angkasa-, tubuh-, laut-, alam-, sejarah-, sains-, bencana-) diutamakan untuk video bertema sama.</div>
+        <div class="atur">
+          <select class="px-input" id="musikEmosi"><option>tegang</option><option>misteri</option><option>epik</option><option>ceria</option><option>santai</option><option>lucu</option><option>haru</option></select>
+          <input class="px-input" type="file" id="musikFile" accept="audio/*" multiple style="max-width:190px">
+          <button class="px-tombol" onclick="unggahMusik()">Unggah</button>
+        </div>
+        <div class="info" id="pustakaMusik"></div>
+      </section>
       <section class="blok px-kotak jadwal" id="jadwal">
         <div class="kepala" style="margin-bottom:10px"><h2 class="px-judul">Jadwal otomatis</h2><span class="chip px-angka" id="jadwalStatus">...</span></div>
         <div id="jadwalIsi"></div>
@@ -489,7 +502,43 @@ async function aturFormat(format) {
   await api('/api/format', { format })
   muatFormat()
 }
+async function muatPustaka() {
+  const p = await api('/api/pustaka')
+  if (!p.efek) return
+  const efek = Object.values(p.efek)
+  const terisi = efek.filter((n) => n > 0).length
+  const lagu = Object.values(p.musik).reduce((a, l) => a + l.length, 0)
+  document.getElementById('pustakaStatus').textContent = `${terisi}/${efek.length} efek · ${lagu} lagu`
+  const tombol = document.getElementById('pustakaIsi')
+  tombol.disabled = !p.kunci || p.sedangIsi
+  tombol.textContent = !p.kunci ? 'Isi FREESOUND_API_KEY di .env dulu' : p.sedangIsi ? 'Sedang menarik...' : 'Tarik efek dari Freesound'
+  document.getElementById('pustakaEfek').textContent = Object.entries(p.efek).map(([s, n]) => `${s} ${n}/${p.perSlot}`).join(' · ')
+  document.getElementById('pustakaMusik').innerHTML = Object.entries(p.musik).map(([e, l]) =>
+    `<b>${esc(e)}</b>: ${l.length ? l.map((n) => `${esc(n)} <a href="#" onclick="hapusMusik('${esc(e)}','${esc(n)}');return false" title="Hapus">✕</a>`).join(', ') : '<i>sintetis</i>'}`).join('<br>')
+  if (p.sedangIsi) setTimeout(muatPustaka, 5000)
+}
+async function isiPustaka() {
+  await api('/api/pustaka/isi', {})
+  muatPustaka()
+}
+async function unggahMusik() {
+  const emosi = document.getElementById('musikEmosi').value
+  const berkas = [...document.getElementById('musikFile').files]
+  if (!berkas.length) return alert('Pilih file mp3 dulu')
+  for (const f of berkas) {
+    const r = await fetch(`/api/pustaka/musik/${emosi}`, { method:'POST', headers:{ 'Content-Type':'application/octet-stream', 'X-Nama': encodeURIComponent(f.name) }, body:f })
+    if (!r.ok) alert(`${f.name}: ${(await r.json().catch(() => ({}))).error ?? r.statusText}`)
+  }
+  document.getElementById('musikFile').value = ''
+  muatPustaka()
+}
+async function hapusMusik(emosi, nama) {
+  if (!confirm(`Hapus lagu ${nama}?`)) return
+  await api(`/api/pustaka/musik/${emosi}/${encodeURIComponent(nama)}/hapus`, {})
+  muatPustaka()
+}
 muatFormat()
+muatPustaka()
 muatJadwal()
 setInterval(muatJadwal, 15000)
 document.getElementById('avaBos').src = potret('Bos')

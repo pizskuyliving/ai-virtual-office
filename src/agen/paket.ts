@@ -2,6 +2,7 @@ import { z } from 'zod'
 import { tanyaClaude } from '../claude.ts'
 import type { Video } from '../db.ts'
 import { aturanTema, aturanBahasa, CHANNEL_HANDLE, CHANNEL_NAMA } from '../bahasa.ts'
+import { keteranganSuara } from '../pustaka-suara.ts'
 
 // Standar paket Shorts: judul pendek dengan kata kunci di depan (feed Shorts memotong judul di ~40 karakter),
 // kalimat pertama deskripsi = kalimat yang tampil di pencarian, 2-3 hashtag topik, tag dari spesifik ke umum.
@@ -29,8 +30,8 @@ export async function agenPaket(v: Video) {
     `🔔 Subscribe to ${CHANNEL_NAMA} for a new fact every day: https://www.youtube.com/${CHANNEL_HANDLE}?sub_confirmation=1`,
     p.sumber.length ? `Sources:\n${p.sumber.map((s) => `- ${s}`).join('\n')}` : '',
     kredit.length ? `Photos:\n${kredit.map((k) => `- ${k}`).join('\n')}` : '',
-    // Musik dan efek suara disintesis sendiri (src/audio-sintetis.ts), dicatat supaya mudah dibuktikan saat ada klaim.
-    'Music & sound effects: original, composed in-house.',
+    // Asal musik dan efek suara dicatat (sintetis sendiri, Freesound CC0, atau YouTube Audio Library) supaya mudah dibuktikan saat ada klaim.
+    keteranganSuara(v.id, JSON.parse(v.naskah ?? '{}')),
   ].filter(Boolean)
   const akhir = `\n\n${[...hashtag, 'shorts'].map((h) => `#${h}`).join(' ')}`
   const paket = {

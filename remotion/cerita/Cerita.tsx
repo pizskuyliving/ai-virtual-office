@@ -23,6 +23,10 @@ export type PropsCerita = {
   kata: KataCerita[]
   audio: string | null
   handle: string
+  /** Slot suara -> file di public dari pustaka rekaman (src/pustaka-suara.ts). Slot yang tidak ada memakai sintetis. */
+  suara?: Record<string, string>
+  /** File musik dari pustaka (unggahan Bos). Kosong = musik sintetis sesuai emosi + tema. */
+  musik?: string | null
 }
 
 /** Garis waktu: kata setelah shot keputusan digeser sejauh jeda tebakan. */
@@ -353,7 +357,9 @@ function efekShot(shot: Shot, sebelum: Shot | undefined, tema: Tema) {
   return null
 }
 
-export const Cerita = ({ naskah, kata: kataAsli, audio, handle }: PropsCerita) => {
+export const Cerita = ({ naskah, kata: kataAsli, audio, handle, suara, musik }: PropsCerita) => {
+  // Rekaman dari pustaka (Freesound) kalau ada, kalau tidak suara sintetis bawaan.
+  const sf = (nama: string) => staticFile(suara?.[nama] ?? `sfx/${nama}.wav`)
   const frame = useCurrentFrame()
   const { fps, durationInFrames } = useVideoConfig()
   const detik = frame / fps
@@ -449,14 +455,14 @@ export const Cerita = ({ naskah, kata: kataAsli, audio, handle }: PropsCerita) =
           <Audio src={staticFile(audio)} />
         )
       ) : null}
-      <Audio src={staticFile(`sfx/${fileMusik(naskah.musik, temaDari(naskah))}.wav`)} volume={(f) => ambil(campur.musik, f)} loop />
+      <Audio src={staticFile(musik ?? `sfx/${fileMusik(naskah.musik, temaDari(naskah))}.wav`)} volume={(f) => ambil(campur.musik, f)} loop />
       {suasanaRun.map((r, n) => {
         const dari = Math.max(0, r.dari - (n > 0 ? silang : 0))
         const lama = r.sampai - dari + (n < suasanaRun.length - 1 ? silang : 0)
         if (lama < 2) return null
         return (
           <Sequence key={`s${n}`} from={dari} durationInFrames={lama} layout="none">
-            <Audio src={staticFile(`sfx/${r.file}.wav`)} loop volume={(f) => ambil(campur.suasana, dari + f) * Math.min(1, f / silang) * Math.min(1, (lama - f) / silang)} />
+            <Audio src={sf(r.file)} loop volume={(f) => ambil(campur.suasana, dari + f) * Math.min(1, f / silang) * Math.min(1, (lama - f) / silang)} />
           </Sequence>
         )
       })}
@@ -469,10 +475,10 @@ export const Cerita = ({ naskah, kata: kataAsli, audio, handle }: PropsCerita) =
         if (sampai - dari < 2) return null
         return (
           <Sequence key={n} from={dari} durationInFrames={sampai - dari} layout="none">
-            {efek ? <Audio src={staticFile(`sfx/${efek}.wav`)} volume={efek === 'whoosh' || efek.startsWith('tr-') ? 0.3 : 0.5} /> : null}
-            {s.hud ? <Audio src={staticFile('sfx/ketik.wav')} volume={0.16} /> : null}
-            {s.fakta && n !== 0 ? <Sequence from={8} layout="none"><Audio src={staticFile('sfx/swipe.wav')} volume={0.22} /></Sequence> : null}
-            {s.tokoh.some((x) => x.gerak === 'lari' || x.gerak === 'jalan') ? <Audio src={staticFile('sfx/langkah.wav')} volume={0.2} loop /> : null}
+            {efek ? <Audio src={sf(efek)} volume={efek === 'whoosh' || efek.startsWith('tr-') ? 0.3 : 0.5} /> : null}
+            {s.hud ? <Audio src={sf('ketik')} volume={0.16} /> : null}
+            {s.fakta && n !== 0 ? <Sequence from={8} layout="none"><Audio src={sf('swipe')} volume={0.22} /></Sequence> : null}
+            {s.tokoh.some((x) => x.gerak === 'lari' || x.gerak === 'jalan') ? <Audio src={sf('langkah')} volume={0.2} loop /> : null}
           </Sequence>
         )
       })}
@@ -486,7 +492,7 @@ export const Cerita = ({ naskah, kata: kataAsli, audio, handle }: PropsCerita) =
           ))}
           {iJawaban >= 0 ? (
             <Sequence from={Math.round(w.batas[iJawaban].mulai * fps)} layout="none">
-              <Audio src={staticFile('sfx/dentum.wav')} volume={0.5} />
+              <Audio src={sf('dentum')} volume={0.5} />
               <Audio src={staticFile('sfx/ding.wav')} volume={0.28} />
             </Sequence>
           ) : null}
