@@ -11,6 +11,8 @@ export const contohCerita: NaskahCerita = {
   hook_layar: "YOU'RE FALLING INTO A BLACK HOLE",
   era: 'modern',
   musik: 'tegang',
+  panjang: 'pendek',
+  tema: 'angkasa',
   kostum_kamu: { pakaian: 'seragam', warna: 'putih' },
   tokoh: [{ id: 'a', peran: 'friend', kostum: { pakaian: 'seragam', warna: 'biru', rambut: 'panjang', kulit: 'sedang', uban: false, jenggot: false } }],
   shot: [

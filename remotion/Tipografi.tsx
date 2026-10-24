@@ -149,7 +149,7 @@ export const Tipografi = ({ naskah, audio, kata, durasi, gambar, channel }: Prop
       <div style={{ position: 'absolute', left: 0, top: 0, height: 12, width: `${(frame / Math.max(1, total)) * 100}%`, background: p.aksen }} />
       {audio ? <Audio src={staticFile(audio)} /> : null}
       {/* Musik pelan di bawah narasi, sedikit naik di jeda: suasana tetap dibangun terutama oleh efek suara. */}
-      <Audio src={staticFile(`sfx/musik-${musik}.wav`)} loop volume={volumeMusik(kata, fps, total, 0.05, 0.09)} />
+      <Audio src={staticFile(`sfx/musik-${musik}.wav`)} loop volume={volumeMusik(kata, fps, total, 0.2, 0.4)} />
     </AbsoluteFill>
   )
 }

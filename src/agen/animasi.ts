@@ -1,15 +1,15 @@
 import { bundle } from '@remotion/bundler'
 import { renderMedia, renderStill, selectComposition } from '@remotion/renderer'
-import { copyFileSync, existsSync, mkdirSync, renameSync } from 'node:fs'
-import { execFileSync } from 'node:child_process'
-import { createRequire } from 'node:module'
+import { copyFileSync, mkdirSync } from 'node:fs'
 import { dirname, join, resolve } from 'node:path'
 import type { Video } from '../db.ts'
 import { PENUTUP_DETIK, type Kata, type PropsShort } from '../../remotion/tipe.ts'
 import { CHANNEL_HANDLE, CHANNEL_NAMA } from '../bahasa.ts'
-import { siapkanAudio } from '../audio-sintetis.ts'
+import { siapkanAudio, siapkanMusik } from '../audio-sintetis.ts'
+import { temaDari } from '../../remotion/cerita/tipe.ts'
 import { catat } from '../db.ts'
 import { adalahCerita } from '../format.ts'
+import { normalkanVideo } from '../olah-suara.ts'
 import type { PropsCerita } from '../../remotion/cerita/Cerita.tsx'
 
 // Bundling (webpack) berat di RAM dan waktu, jadi cukup sekali per proses.
@@ -42,6 +42,11 @@ export async function agenAnimasi(v: Video) {
     const tujuan = join(serveUrl, 'public', v.audio_path)
     mkdirSync(dirname(tujuan), { recursive: true })
     copyFileSync(join('remotion/public', v.audio_path), tujuan)
+  }
+  // Musik bertema dibuat saat dibutuhkan, jadi belum ada di bundle: salin juga.
+  if (cerita) {
+    const musik = siapkanMusik(naskah.musik, temaDari(naskah))
+    copyFileSync(join('remotion/public', musik), join(serveUrl, 'public', musik))
   }
   // Gambar dari Ilustrator juga disalin ke bundle, sama seperti audio.
   for (const g of gambar) {
@@ -96,21 +101,10 @@ async function render(v: Video, serveUrl: string, id: string, inputProps: PropsS
   return { video_path, thumb_path, tahap: 'qc' }
 }
 
-/**
- * Samakan kekerasan suara dengan standar Shorts (-14 LUFS). Render Remotion keluar sekitar -23 LUFS,
- * jauh lebih pelan dari video lain di feed. Memakai ffmpeg bawaan Remotion, jadi tidak perlu dipasang.
- */
+/** Samakan kekerasan suara dengan standar Shorts (-14 LUFS), lihat src/olah-suara.ts. */
 export function normalkanSuara(video: string, id: number) {
   try {
-    const folder = dirname(createRequire(import.meta.url).resolve('@remotion/compositor-linux-x64-gnu/package.json'))
-    const ffmpeg = join(folder, 'ffmpeg')
-    if (!existsSync(ffmpeg)) throw new Error('ffmpeg Remotion tidak ditemukan')
-    const sementara = video.replace(/\.mp4$/, '.norm.mp4')
-    execFileSync(ffmpeg, ['-y', '-loglevel', 'error', '-i', video, '-c:v', 'copy', '-af', 'loudnorm=I=-14:TP=-1.5:LRA=11', '-c:a', 'aac', '-b:a', '192k', '-ar', '48000', '-movflags', '+faststart', sementara], {
-      env: { ...process.env, LD_LIBRARY_PATH: folder },
-      timeout: 120_000,
-    })
-    renameSync(sementara, video)
+    normalkanVideo(video)
   } catch (e) {
     // Suara pelan lebih baik daripada video gagal.
     catat(id, 'Dewi', `normalisasi suara dilewati: ${e instanceof Error ? e.message : e}`)

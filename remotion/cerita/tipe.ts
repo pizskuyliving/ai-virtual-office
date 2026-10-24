@@ -60,17 +60,49 @@ export const Shot = z.strictObject({
 })
 export type Shot = z.infer<typeof Shot>
 
+/**
+ * Tema suara: menentukan alat musik, pola drum, dan efek transisi supaya bunyi video cocok dengan topiknya
+ * (emosi tetap dari kolom musik). umum = bunyi standar.
+ */
+export const TEMA = ['angkasa', 'tubuh', 'laut', 'alam', 'sejarah', 'sains', 'bencana', 'umum'] as const
+export type Tema = (typeof TEMA)[number]
+
+/** Nama file musik (tanpa .wav) di public/sfx untuk emosi + tema. */
+export const fileMusik = (musik: string, tema: Tema) => (tema === 'umum' ? `musik-${musik}` : `musik-${musik}-${tema}`)
+
+/** Naskah lama belum punya kolom tema: tebak dari set yang paling sering dipakai. */
+export function temaDari(n: { tema?: Tema; shot: { set: string }[] }): Tema {
+  if (n.tema) return n.tema
+  const set = n.shot.map((s) => s.set)
+  if (set.includes('angkasa')) return 'angkasa'
+  if (set.some((s) => s === 'laut' || s === 'bawah_laut' || s === 'kapal')) return 'laut'
+  if (set.includes('lab')) return 'sains'
+  return 'umum'
+}
+
+/** Panjang video dipilih penulis naskah sesuai banyaknya fakta kuat, bukan dipaksa sama. */
+export const PANJANG = ['pendek', 'sedang', 'panjang'] as const
+export type Panjang = (typeof PANJANG)[number]
+/** Batas kata narasi dan jumlah shot per panjang (kira-kira 2,3 kata per detik suara). */
+export const UKURAN: Record<Panjang, { kata: [number, number]; shot: [number, number] }> = {
+  pendek: { kata: [50, 85], shot: [6, 9] },
+  sedang: { kata: [90, 130], shot: [8, 12] },
+  panjang: { kata: [135, 195], shot: [11, 16] },
+}
+
 export const NaskahCerita = z.strictObject({
   judul: z.string(),
   hook_layar: z.string().describe('Maks 40 huruf. ' + '2-6 kata KAPITAL yang tampil besar di frame pertama, dibaca tanpa suara, mis. "YOU HAVE 18 HOURS LEFT"'),
   era: z.enum(ERA),
   musik: z.enum(MUSIK),
+  tema: z.enum(TEMA).describe('Tema suara sesuai topik: angkasa (luar angkasa, planet, bintang), tubuh (tubuh manusia, kesehatan, otak, tidur), laut (laut, kapal, makhluk laut), alam (hewan, hutan, cuaca, tumbuhan), sejarah (masa lalu, kerajaan, penemuan lama), sains (fisika, kimia, teknologi, eksperimen), bencana (letusan, gempa, kecelakaan besar), umum (lainnya)'),
   kostum_kamu: z.strictObject({ pakaian: z.enum(PAKAIAN), warna: z.enum(WARNA) }).describe('Pakaian tokoh "you" sesuai era (syal merah khas channel ditambah otomatis)'),
   tokoh: z
     .array(z.strictObject({ id: z.enum(['a', 'b']), peran: z.string().describe('mis. neighbor, captain, sister'), kostum: Kostum }))
     .max(2)
     .describe('Maks 2 tokoh pendamping'),
-  shot: z.array(Shot).min(5).max(10),
+  panjang: z.enum(PANJANG).describe('Panjang video menurut kekayaan fakta riset: pendek ~30-40 detik, sedang ~45-60 detik, panjang ~65-90 detik'),
+  shot: z.array(Shot).min(5).max(16),
   keputusan: z.strictObject({ tanya: z.string().describe('maks 5 kata / 34 huruf'), a: z.string().describe('maks 3 kata / 20 huruf'), b: z.string().describe('maks 3 kata / 20 huruf'), benar: z.enum(['a', 'b', 'tidak_ada']).describe('Jawaban yang benar menurut fakta riset (pilihan yang menyelamatkan, atau tebakan yang tepat); tidak_ada kalau keduanya salah') }),
   pertanyaan: z.string().describe('Maks 60 huruf. ' + 'Pertanyaan penutup untuk komentar, mis. "Would you have survived?"'),
 })

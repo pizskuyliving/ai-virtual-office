@@ -231,7 +231,7 @@ export async function kerjakan(r: Pekerja, v: Video | null): Promise<HasilKerja>
       // Format cerita: struktur hook-keputusan-jawaban-twist dan isi visual harus tetap utuh.
       const lama = NaskahCerita.parse(mentah)
       const hasil = await tanyaClaude({
-        sistem: sistemRekrutan(r, 'Kamu menerima naskah format cerita (JSON). Kembalikan naskah lengkap dengan format sama persis: jumlah dan peran shot tetap, kolom visual boleh disesuaikan kalau narasinya berubah. Total narasi maksimal 85 kata.'),
+        sistem: sistemRekrutan(r, 'Kamu menerima naskah format cerita (JSON). Kembalikan naskah lengkap dengan format sama persis: jumlah dan peran shot tetap, kolom visual boleh disesuaikan kalau narasinya berubah. Kolom panjang dan batas katanya tetap (pendek maks 85, sedang maks 130, panjang maks 195 kata).'),
         pesan: `Topik: ${v.topik}\n\nRiset:\n${v.riset ?? '-'}\n\nNaskah:\n${v.naskah}`,
         skema: z.strictObject({ naskah: NaskahCerita, alasan: Alasan }),
       })

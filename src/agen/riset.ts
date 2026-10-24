@@ -38,7 +38,7 @@ export async function agenRiset(v: Video) {
       'Jangan mengarang, jangan membulatkan angka secara berlebihan, dan jangan memasukkan fakta yang tidak bisa kamu temukan sumbernya. Cerita populer yang ternyata mitos masukkan ke kolom mitos, bukan ke fakta.',
       'Kalau topiknya sendiri ternyata mitos, tulis itu di ringkasan dan jadikan kebenarannya sebagai cerita.',
       BAHASA === 'en' ? 'Penonton dari AS dan global: utamakan sumber berbahasa Inggris dan tulis hasil riset dalam bahasa Inggris.' : '',
-      formatAktif() === 'cerita' ? 'Video dibuat sebagai cerita dengan penonton sebagai tokoh ("you"). Kumpulkan juga: urutan kejadian atau akibat yang bisa dialami langsung (apa yang terjadi detik/jam/hari demi hari), angka dan waktu yang konkret, serta satu titik keputusan atau tebakan A/B yang jawabannya mengejutkan dan didukung sumber. Tulis titik keputusan itu di ringkasan.' : '',
+      formatAktif() === 'cerita' ? 'Video dibuat sebagai cerita dengan penonton sebagai tokoh ("you"). Kumpulkan juga: urutan kejadian atau akibat yang bisa dialami langsung (apa yang terjadi detik/jam/hari demi hari), angka dan waktu yang konkret, serta satu titik keputusan atau tebakan A/B yang jawabannya mengejutkan dan didukung sumber. Tulis titik keputusan itu di ringkasan. Kalau topiknya kaya (kronologi panjang, banyak tahap), kumpulkan sampai 10-12 fakta kuat supaya videonya bisa lebih panjang; kalau tidak, cukup fakta yang benar-benar kuat.' : '',
     ].filter(Boolean).join(' '),
     pesan: `Riset topik untuk Short 45 detik: ${v.topik}${v.seri ? ` (seri: ${v.seri})` : ''}`,
     skema: Riset,

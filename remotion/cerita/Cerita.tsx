@@ -5,7 +5,7 @@ import { PENUTUP_DETIK } from '../tipe'
 import { Boneka, berkedip, MERAH_MEREK, poseGerak, type Kostum } from './Boneka'
 import { kostumKamu, kostumTokoh } from './kostum'
 import { buatSet, Cuaca, TINGGI_BONEKA, posisiTokoh, type HasilSet, type Suasana } from './Set'
-import { JEDA_KEPUTUSAN, type KataCerita, type NaskahCerita, type Shot } from './tipe'
+import { fileMusik, JEDA_KEPUTUSAN, temaDari, type KataCerita, type NaskahCerita, type Shot, type Tema } from './tipe'
 
 // Format "cerita pilihan" bergaya Brain Bites: penonton jadi tokoh ("you", syal merah khas channel),
 // penanda waktu dan tempat, meter bahaya, kartu REAL FACT bersumber, subtitle dengan kata aktif di pita merah,
@@ -343,12 +343,13 @@ function suasanaSuara(shot: Shot) {
 }
 
 /** Efek suara satu kali di awal shot, dari peristiwa yang terlihat. */
-function efekShot(shot: Shot, sebelum: Shot | undefined) {
+function efekShot(shot: Shot, sebelum: Shot | undefined, tema: Tema) {
   if (shot.peristiwa !== 'tidak' && shot.peristiwa !== sebelum?.peristiwa) {
     return { letusan: 'boom', kebakaran: 'gemuruh', banjir: 'gemuruh', gempa: 'gemuruh', gunung_es: 'dun', petir: 'guntur', ledakan: 'boom' }[shot.peristiwa]
   }
   if (shot.cuaca === 'badai' && sebelum?.cuaca !== 'badai') return 'guntur'
-  if (sebelum && shot.set !== sebelum.set) return 'whoosh'
+  // Pindah tempat (dan hook di awal): transisi khas tema, mis. kilau di angkasa, detak di tema tubuh.
+  if (!sebelum || shot.set !== sebelum.set) return tema === 'umum' ? 'whoosh' : `tr-${tema}`
   return null
 }
 
@@ -373,22 +374,52 @@ export const Cerita = ({ naskah, kata: kataAsli, audio, handle }: PropsCerita) =
   const adaBahaya = naskah.shot.some((s) => s.bahaya > 0)
   const awalPenutup = durationInFrames - Math.round(PENUTUP_DETIK * fps)
 
-  // Volume musik: turun saat narasi, hening saat hitung mundur, naik pelan sepanjang cerita.
-  const volume = useMemo(() => {
-    const target = new Float32Array(durationInFrames)
+  // Campuran suara (file musik -18 dBFS, suasana -24 dBFS, narasi sudah diolah ke -18 dBFS):
+  // musik sekitar 15 dB di bawah narasi saat bicara dan naik di jeda; suasana tipis di bawah semuanya.
+  // "bicara" = 0..1 per frame, dihaluskan (turun cepat, naik pelan) supaya ducking tidak terdengar memompa.
+  const campur = useMemo(() => {
+    const bicara = new Float32Array(durationInFrames)
+    for (const k of w.kata) for (let f = Math.max(0, Math.floor((k.mulai - 0.1) * fps)); f < Math.min(durationInFrames, Math.ceil((k.selesai + 0.3) * fps)); f++) bicara[f] = 1
+    const halus = new Float32Array(durationInFrames)
+    let b = 0
+    for (let f = 0; f < durationInFrames; f++) {
+      b += (bicara[f] - b) * (bicara[f] > b ? 0.4 : 0.07)
+      halus[f] = b
+    }
     const puncak = Number.isFinite(w.potong) ? w.potong : w.akhirBicara
-    for (let f = 0; f < durationInFrames; f++) target[f] = (audio ? 0.13 : 0.2) * (0.75 + 0.45 * Math.min(1, f / Math.max(1, puncak * fps)))
-    for (const k of w.kata) for (let f = Math.max(0, Math.floor((k.mulai - 0.12) * fps)); f < Math.min(durationInFrames, Math.ceil((k.selesai + 0.25) * fps)); f++) target[f] = Math.min(target[f], audio ? 0.06 : 0.2)
-    if (w.iKeputusan >= 0) for (let f = Math.floor(w.potong * fps); f < Math.min(durationInFrames, Math.ceil((w.potong + w.jeda) * fps)); f++) target[f] = 0.015
-    for (let f = Math.max(0, awalPenutup); f < durationInFrames; f++) target[f] = 0.16
-    const hasil = new Float32Array(durationInFrames)
+    const musik = new Float32Array(durationInFrames)
+    const suasana = new Float32Array(durationInFrames)
     let v = 0
     for (let f = 0; f < durationInFrames; f++) {
-      v += (target[f] - v) * (target[f] < v ? 0.35 : 0.08)
-      hasil[f] = v * Math.min(1, f / 10) * Math.min(1, (durationInFrames - f) / 20)
+      // Musik makin penuh menjelang keputusan.
+      const bangun = 0.85 + 0.3 * Math.min(1, f / Math.max(1, puncak * fps))
+      let target = (audio ? 0.42 - 0.24 * halus[f] : 0.4) * bangun
+      const jeda = w.iKeputusan >= 0 && f >= w.potong * fps && f < (w.potong + w.jeda) * fps
+      if (jeda) target = 0.05
+      if (f >= awalPenutup) target = 0.55
+      v += (target - v) * (target < v ? 0.3 : 0.08)
+      musik[f] = v * Math.min(1, f / 8) * Math.min(1, (durationInFrames - f) / 20)
+      suasana[f] = f >= awalPenutup ? 0 : jeda ? 0.16 : 0.24 - 0.12 * halus[f]
     }
-    return hasil
+    return { musik, suasana }
   }, [w, durationInFrames, fps, audio, awalPenutup])
+  const ambil = (arr: Float32Array, f: number) => arr[Math.max(0, Math.min(durationInFrames - 1, Math.round(f)))]
+
+  // Suasana bersambung: shot berurutan dengan suasana sama memakai satu loop yang tidak putus,
+  // dan pergantian suasana dipudar silang 0,4 detik (dulu tiap shot mulai ulang dan terdengar patah-patah).
+  const suasanaRun = useMemo(() => {
+    const run: { file: string; dari: number; sampai: number }[] = []
+    w.batas.forEach((bt, n) => {
+      const file = suasanaSuara(naskah.shot[n])
+      const dari = Math.round(bt.mulai * fps)
+      const sampai = Math.min(awalPenutup, Math.round(bt.selesai * fps))
+      const akhir = run.at(-1)
+      if (akhir && akhir.file === file) akhir.sampai = sampai
+      else run.push({ file, dari, sampai })
+    })
+    return run
+  }, [w, naskah, fps, awalPenutup])
+  const silang = Math.round(0.4 * fps)
 
   return (
     <AbsoluteFill style={{ backgroundColor: '#1A1512' }}>
@@ -418,36 +449,45 @@ export const Cerita = ({ naskah, kata: kataAsli, audio, handle }: PropsCerita) =
           <Audio src={staticFile(audio)} />
         )
       ) : null}
-      <Audio src={staticFile(`sfx/musik-${naskah.musik}.wav`)} volume={(f) => volume[Math.max(0, Math.min(durationInFrames - 1, Math.round(f)))]} loop />
-      {/* Suasana per shot dan efek di awal shot. */}
+      <Audio src={staticFile(`sfx/${fileMusik(naskah.musik, temaDari(naskah))}.wav`)} volume={(f) => ambil(campur.musik, f)} loop />
+      {suasanaRun.map((r, n) => {
+        const dari = Math.max(0, r.dari - (n > 0 ? silang : 0))
+        const lama = r.sampai - dari + (n < suasanaRun.length - 1 ? silang : 0)
+        if (lama < 2) return null
+        return (
+          <Sequence key={`s${n}`} from={dari} durationInFrames={lama} layout="none">
+            <Audio src={staticFile(`sfx/${r.file}.wav`)} loop volume={(f) => ambil(campur.suasana, dari + f) * Math.min(1, f / silang) * Math.min(1, (lama - f) / silang)} />
+          </Sequence>
+        )
+      })}
+      {/* Efek di awal shot. */}
       {w.batas.map((bt, n) => {
         const s = naskah.shot[n]
-        const efek = efekShot(s, naskah.shot[n - 1])
+        const efek = efekShot(s, naskah.shot[n - 1], temaDari(naskah))
         const dari = Math.round(bt.mulai * fps)
         const sampai = Math.min(awalPenutup, Math.round(bt.selesai * fps))
         if (sampai - dari < 2) return null
         return (
           <Sequence key={n} from={dari} durationInFrames={sampai - dari} layout="none">
-            <Audio src={staticFile(`sfx/${suasanaSuara(s)}.wav`)} volume={(f) => 0.3 * Math.min(1, f / 8) * Math.min(1, (sampai - dari - f) / 8)} loop />
-            {efek ? <Audio src={staticFile(`sfx/${efek}.wav`)} volume={0.55} /> : null}
-            {s.hud ? <Audio src={staticFile('sfx/ketik.wav')} volume={0.25} /> : null}
-            {s.fakta && n !== 0 ? <Sequence from={8} layout="none"><Audio src={staticFile('sfx/swipe.wav')} volume={0.4} /></Sequence> : null}
-            {s.tokoh.some((x) => x.gerak === 'lari' || x.gerak === 'jalan') ? <Audio src={staticFile('sfx/langkah.wav')} volume={0.35} loop /> : null}
+            {efek ? <Audio src={staticFile(`sfx/${efek}.wav`)} volume={efek === 'whoosh' || efek.startsWith('tr-') ? 0.3 : 0.5} /> : null}
+            {s.hud ? <Audio src={staticFile('sfx/ketik.wav')} volume={0.16} /> : null}
+            {s.fakta && n !== 0 ? <Sequence from={8} layout="none"><Audio src={staticFile('sfx/swipe.wav')} volume={0.22} /></Sequence> : null}
+            {s.tokoh.some((x) => x.gerak === 'lari' || x.gerak === 'jalan') ? <Audio src={staticFile('sfx/langkah.wav')} volume={0.2} loop /> : null}
           </Sequence>
         )
       })}
       {/* Hitung mundur: naik sebelum jeda, dentum, detak tiap detik, lalu jawaban. */}
       {w.iKeputusan >= 0 ? (
         <>
-          <Sequence from={Math.max(0, Math.round((w.potong - 1.2) * fps))} layout="none"><Audio src={staticFile('sfx/naik.wav')} volume={0.4} /></Sequence>
-          <Sequence from={Math.round(w.potong * fps)} layout="none"><Audio src={staticFile('sfx/dun.wav')} volume={0.6} /></Sequence>
+          <Sequence from={Math.max(0, Math.round((w.potong - 1.2) * fps))} layout="none"><Audio src={staticFile('sfx/naik.wav')} volume={0.32} /></Sequence>
+          <Sequence from={Math.round(w.potong * fps)} layout="none"><Audio src={staticFile('sfx/dun.wav')} volume={0.55} /></Sequence>
           {[0, 1, 2].map((n) => (
-            <Sequence key={n} from={Math.round((w.potong + (n * w.jeda) / 3 + 0.05) * fps)} layout="none"><Audio src={staticFile('sfx/tik.wav')} volume={0.55} /></Sequence>
+            <Sequence key={n} from={Math.round((w.potong + (n * w.jeda) / 3 + 0.05) * fps)} layout="none"><Audio src={staticFile('sfx/tik.wav')} volume={0.4} /></Sequence>
           ))}
           {iJawaban >= 0 ? (
             <Sequence from={Math.round(w.batas[iJawaban].mulai * fps)} layout="none">
-              <Audio src={staticFile('sfx/dentum.wav')} volume={0.6} />
-              <Audio src={staticFile('sfx/ding.wav')} volume={0.35} />
+              <Audio src={staticFile('sfx/dentum.wav')} volume={0.5} />
+              <Audio src={staticFile('sfx/ding.wav')} volume={0.28} />
             </Sequence>
           ) : null}
         </>

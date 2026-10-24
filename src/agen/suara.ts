@@ -5,6 +5,8 @@ import { durasiCerita } from '../../remotion/cerita/Cerita.tsx'
 import type { KataCerita } from '../../remotion/cerita/tipe.ts'
 import { adalahCerita, narasiDari, type NaskahApaPun } from '../format.ts'
 import { BAHASA } from '../bahasa.ts'
+import { olahNarasi } from '../olah-suara.ts'
+import { catat } from '../db.ts'
 
 type Alignment = {
   characters: string[]
@@ -49,10 +51,21 @@ export async function agenSuara(v: Video) {
   mkdirSync('remotion/public/audio', { recursive: true })
   const nama = `audio/${v.id}.mp3`
   writeFileSync(`remotion/public/${nama}`, Buffer.from(audio_base64, 'base64'))
+  olahSuara(v, nama)
   return lanjut(v, nama, hurufKeKata(alignment))
 }
 
-const BATAS_DETIK = 59
+// Shorts boleh sampai 3 menit; format cerita versi panjang sekitar 90 detik, jadi beri ruang sampai 100.
+/** EQ, de-esser, dan kompresor untuk narasi. Kalau gagal, suara mentah tetap dipakai. */
+function olahSuara(v: Video, nama: string) {
+  try {
+    olahNarasi(`remotion/public/${nama}`)
+  } catch (e) {
+    catat(v.id, 'Bayu', `olah suara dilewati: ${e instanceof Error ? e.message.slice(0, 200) : e}`)
+  }
+}
+
+const BATAS_DETIK = 100
 
 /** Format cerita: tiap kata diberi nomor shot, dihitung dari jumlah kata narasi tiap shot. */
 export function kataPerShot(naskah: NaskahApaPun, kata: Kata[]): KataCerita[] {
@@ -119,6 +132,7 @@ async function suaraFal(v: Video, teks: string) {
   mkdirSync('remotion/public/audio', { recursive: true })
   const nama = `audio/${v.id}.mp3`
   writeFileSync(`remotion/public/${nama}`, Buffer.from(await unduh.arrayBuffer()))
+  olahSuara(v, nama)
   return lanjut(v, nama, kata)
 }
 

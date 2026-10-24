@@ -1,7 +1,7 @@
 import { tanyaClaude } from '../claude.ts'
 import { catat, type Video } from '../db.ts'
 import { MUSIK } from '../../remotion/tipe.ts'
-import { CUACA, EKSPRESI, GERAK, KAMERA, NaskahCerita, PERISTIWA, SET, VARIAN } from '../../remotion/cerita/tipe.ts'
+import { CUACA, EKSPRESI, GERAK, KAMERA, NaskahCerita, PERISTIWA, SET, TEMA, UKURAN, VARIAN } from '../../remotion/cerita/tipe.ts'
 import { bacaGaya } from '../gaya.ts'
 import { aturanBahasa, aturanTema } from '../bahasa.ts'
 import { ringkasanUntukNaskah, videoSebelumnya } from '../kemiripan.ts'
@@ -10,9 +10,8 @@ import { jumlahKata } from '../format.ts'
 
 // Penulis naskah format "cerita pilihan": satu cerita utuh per video dengan penonton sebagai tokoh ("you").
 // Struktur: hook -> cerita yang memanas -> keputusan/tebakan A atau B -> jawaban dari fakta -> twist.
-// Video jadi kira-kira 30-40 detik: narasi + jeda tebakan 2,6 detik + kartu penutup 3 detik.
-const MIN_KATA = 50
-const MAKS_KATA = 85
+// Panjang video mengikuti kekayaan fakta (pendek/sedang/panjang, lihat UKURAN), ditambah jeda tebakan
+// 2,6 detik dan kartu penutup 3 detik.
 
 export const SISTEM_CERITA = () =>
   [
@@ -20,7 +19,11 @@ export const SISTEM_CERITA = () =>
     aturanBahasa(),
     aturanTema(),
     'FORMAT: penonton adalah tokoh utama ("you"), kalimat masa kini, sudut orang kedua. Topik apa pun bisa: sains, tubuh manusia, luar angkasa, hewan, alam, teknologi, sejarah, benda sehari-hari. Ubah fakta menjadi situasi yang dialami penonton, mis. "You stop sleeping. Day 3...", "You\'re on the Titanic. It\'s 11:40 PM.", "You fall into a black hole.", "You swallow a piece of gum."',
-    `PANJANG: total narasi ${MIN_KATA + 10}-${MAKS_KATA - 5} kata (hitung!), 6-9 shot, tiap narasi 1-2 kalimat pendek (maks 12 kata per kalimat).`,
+    'PANJANG (kolom panjang): pilih menurut riset, bukan selera. Setiap kalimat harus membawa fakta atau ketegangan baru; video panjang yang kosong lebih buruk daripada video pendek yang padat.',
+    `- pendek: ${UKURAN.pendek.kata.join('-')} kata, ${UKURAN.pendek.shot.join('-')} shot (~30-40 detik). Pilihan bawaan, untuk satu fakta mengejutkan.`,
+    `- sedang: ${UKURAN.sedang.kata.join('-')} kata, ${UKURAN.sedang.shot.join('-')} shot (~45-60 detik). Hanya kalau riset punya minimal 6 fakta kuat yang membentuk alur.`,
+    `- panjang: ${UKURAN.panjang.kata.join('-')} kata, ${UKURAN.panjang.shot.join('-')} shot (~65-90 detik). Hanya kalau riset punya minimal 8 fakta kuat dan kronologi yang jelas (mis. hari demi hari, tahap demi tahap). Di video panjang, taruh "mini hook" (pertanyaan atau angka baru) kira-kira tiap 15 detik supaya penonton tidak swipe.`,
+    'Hitung kata! Tiap narasi 1-2 kalimat pendek (maks 12 kata per kalimat). Kalau ragu, pilih yang lebih pendek.',
     'STRUKTUR WAJIB (kolom peran):',
     '1. hook (shot 1): langsung di tengah situasi, maksimal 9 kata, ada taruhan atau keanehan yang membuat penasaran. Jangan buka dengan "Did you know", "Imagine", tahun, atau pengantar. hook_layar = 3-6 kata KAPITAL yang tampil besar di frame pertama dan bisa dipahami TANPA suara (sering berupa versi pendek hook, mis. "YOU HAVE 18 HOURS LEFT"). Diam-diam tulis 3 hook, pilih yang paling kuat.',
     '2. cerita (2-3 shot): naikkan ketegangan bertahap. Tiap shot menambah satu fakta nyata yang konkret (angka, waktu, rasa, akibat) dan membuka pertanyaan baru. Pakai detail indrawi dan tekanan waktu. Hindari kalimat umum yang tidak membawa fakta.',
@@ -39,6 +42,7 @@ export const SISTEM_CERITA = () =>
     '- fakta: kartu REAL FACT di 2-3 shot berisi fakta terpenting (maks 7 kata) dan sumber singkat (nama lembaga/tokoh, mis. "NASA", "Pliny the Younger"). Angka di kartu harus sama dengan narasi atau riset.',
     '- bahaya: 0-5, naik menjelang keputusan; pakai 0 di semua shot kalau cerita tidak berbahaya.',
     `- musik (${MUSIK.join(', ')}): pilih dari emosi utama cerita. Kalau dua video sebelumnya memakai musik yang sama, pilih yang lain.`,
+    `- tema (${TEMA.join(', ')}): pilih dari TOPIK cerita, bukan emosinya. Tema menentukan alat musik dan efek suara (mis. angkasa = lonceng dan kilau, tubuh = detak jantung, laut = harpa dan percikan air, sejarah = kecapi dan gendang, sains = synth digital). Pakai umum hanya kalau tidak ada yang cocok.`,
     '- keputusan.tanya maks 5 kata, a dan b maks 3 kata. pertanyaan = pertanyaan komentar penutup yang mudah dijawab (mis. "Would you have survived?").',
     'Setiap video harus punya situasi dan sudut sendiri, jangan meniru struktur kalimat video sebelumnya.',
   ].join('\n')
@@ -52,9 +56,13 @@ export function cekCerita(n: NaskahCerita, riset: string): string[] {
   if (iK < 0 || peran.lastIndexOf('keputusan') !== iK) masalah.push('harus ada tepat 1 shot keputusan')
   else if (peran[iK + 1] !== 'jawaban') masalah.push('shot setelah keputusan harus berperan jawaban')
   if (peran.at(-1) !== 'twist') masalah.push('shot terakhir harus berperan twist')
+  const ukuran = UKURAN[n.panjang] ?? UKURAN.pendek
   const kata = jumlahKata(n)
-  if (kata > MAKS_KATA) masalah.push(`narasi ${kata} kata, maksimal ${MAKS_KATA}`)
-  if (kata < MIN_KATA) masalah.push(`narasi ${kata} kata, minimal ${MIN_KATA}`)
+  const [minKata, maksKata] = ukuran.kata
+  if (kata > maksKata) masalah.push(`narasi ${kata} kata, maksimal ${maksKata} untuk panjang "${n.panjang}"`)
+  if (kata < minKata) masalah.push(`narasi ${kata} kata, minimal ${minKata} untuk panjang "${n.panjang}" (atau pilih panjang yang lebih pendek)`)
+  const [minShot, maksShot] = ukuran.shot
+  if (n.shot.length < minShot - 1 || n.shot.length > maksShot + 1) masalah.push(`${n.shot.length} shot, seharusnya ${minShot}-${maksShot} untuk panjang "${n.panjang}"`)
   const panjang = (nama: string, teks: string | undefined, maks: number) => {
     if (teks && teks.length > maks) masalah.push(`${nama} "${teks}" ${teks.length} huruf, maksimal ${maks}`)
   }
