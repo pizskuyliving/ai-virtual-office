@@ -1,6 +1,6 @@
 import { spawn } from 'node:child_process'
 import { z } from 'zod'
-import { db, catat } from './db.ts'
+import { db, catat, ideHariIni, MAKS_IDE_PER_HARI } from './db.ts'
 
 // Jadwal otomatis para manajer, diatur dari dashboard (dulu lewat cron + JADWAL_OTOMATIS di .env).
 // Jam selalu WIB, apa pun zona waktu server. Tiap tugas menjalankan deploy/jadwal.sh <nama>
@@ -57,7 +57,7 @@ export function daftarJadwal() {
   const baris = db.prepare('SELECT * FROM jadwal').all() as Baris[]
   return Object.entries(TUGAS).map(([nama, t]) => {
     const b = baris.find((x) => x.nama === nama)!
-    return { nama, label: t.label, ket: t.ket, mingguan: t.mingguan, aktif: !!b.aktif, jam: b.jam, hari: b.hari, jumlah: b.jumlah, terakhir: b.terakhir, hasil: b.hasil, berjalan: berjalan.has(nama as NamaTugas) }
+    return { nama, label: t.label, ket: t.ket, mingguan: t.mingguan, aktif: !!b.aktif, jam: b.jam, hari: b.hari, jumlah: b.jumlah, ide: nama === 'riset' ? { hariIni: ideHariIni(), maks: MAKS_IDE_PER_HARI } : null, terakhir: b.terakhir, hasil: b.hasil, berjalan: berjalan.has(nama as NamaTugas) }
   })
 }
 
@@ -75,6 +75,17 @@ export function jalankanJadwal(nama: string, oleh: 'jadwal' | 'manual') {
   if (!(nama in TUGAS)) throw new Error('jadwal tidak dikenal')
   const n = nama as NamaTugas
   if (berjalan.has(n)) throw new Error('masih berjalan')
+  // Jangan habiskan kuota Claude kalau topiknya pasti ditolak karena jatah ide hari ini sudah penuh.
+  if (n === 'riset' && ideHariIni() >= MAKS_IDE_PER_HARI) {
+    const ket = `jatah ide hari ini penuh (${ideHariIni()}/${MAKS_IDE_PER_HARI}), dibuka lagi 00:00 WIB`
+    if (oleh === 'jadwal') {
+      const { tanggal, jam } = sekarangWib()
+      db.prepare('UPDATE jadwal SET terakhir = ?, hasil = ? WHERE nama = ?').run(`${tanggal} ${jam}`, `dilewati: ${ket}`, n)
+      catat(null, 'manajer', `${TUGAS[n].label} dilewati: ${ket}`)
+      return
+    }
+    throw new Error(`Tidak dijalankan: ${ket}.`)
+  }
   const b = db.prepare('SELECT jumlah FROM jadwal WHERE nama = ?').get(n) as { jumlah: number }
   const { tanggal, jam } = sekarangWib()
   berjalan.add(n)

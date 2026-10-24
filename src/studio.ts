@@ -1,4 +1,4 @@
-import { db, catat, type Video } from './db.ts'
+import { db, catat, ideHariIni, MAKS_IDE_PER_HARI, type Video } from './db.ts'
 import { bacaGaya, tambahGaya } from './gaya.ts'
 import { narasiDari } from './format.ts'
 
@@ -13,7 +13,6 @@ import { narasiDari } from './format.ts'
 //   npm run studio -- gaya
 //   npm run studio -- usul-gaya "<aturan>"
 
-const MAKS_IDE_PER_HARI = Number(process.env.MAKS_IDE_PER_HARI || 5)
 const [perintah, ...arg] = process.argv.slice(2)
 
 const ringkas = (v: Video) => {
@@ -54,7 +53,7 @@ switch (perintah) {
     const [topik, seri] = arg
     if (!topik) throw new Error('Pakai: tambah "<topik>" ["<seri>"]')
     // Jatah harian menjaga kuota Claude dan ElevenLabs tidak habis oleh manajer yang terlalu rajin.
-    if (ideHariIni() >= MAKS_IDE_PER_HARI) throw new Error(`Jatah ide hari ini sudah ${MAKS_IDE_PER_HARI}. Simpan sisanya untuk besok.`)
+    if (ideHariIni() >= MAKS_IDE_PER_HARI) throw new Error(`Jatah ide hari ini sudah ${MAKS_IDE_PER_HARI}. Jatah baru mulai 00:00 WIB, simpan sisanya untuk besok.`)
     const r = db.prepare('INSERT INTO video (topik, seri) VALUES (?, ?)').run(topik, seri ?? null)
     catat(Number(r.lastInsertRowid), 'manajer', `ide baru: ${topik}`)
     console.log(`Video #${r.lastInsertRowid} masuk antrean riset.`)
@@ -82,6 +81,3 @@ switch (perintah) {
     console.log('Perintah: status | daftar [tahap] | lihat <id> | tambah "<topik>" ["<seri>"] | topik-lama | terlaris [n] | gaya | usul-gaya "<aturan>"')
 }
 
-function ideHariIni() {
-  return (db.prepare("SELECT COUNT(*) AS n FROM video WHERE date(dibuat) = date('now')").get() as { n: number }).n
-}

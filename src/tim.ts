@@ -1,5 +1,5 @@
 import { z } from 'zod'
-import { db, catat, type Video } from './db.ts'
+import { db, catat, ideHariIni, MAKS_IDE_PER_HARI, type Video } from './db.ts'
 import { tanyaClaude } from './claude.ts'
 import { Naskah } from '../remotion/tipe.ts'
 import { NaskahCerita } from '../remotion/cerita/tipe.ts'
@@ -304,16 +304,14 @@ export const sedangUji = (id: string) => ujiJalan.has(id)
 
 /** Pengusul topik bekerja sekali sehari (maksimal 3 ide, tetap tunduk pada jatah ide harian). */
 export async function usulTopikHarian() {
-  const jatah = Number(process.env.MAKS_IDE_PER_HARI || 5)
   for (const r of rekrutan('aktif').filter((x) => x.ubah === 'topik')) {
-    const sudah = (db.prepare("SELECT COUNT(*) AS n FROM log WHERE agen = ? AND pesan = 'usul topik' AND date(waktu) = date('now')").get(r.id) as { n: number }).n
+    const sudah = (db.prepare("SELECT COUNT(*) AS n FROM log WHERE agen = ? AND pesan = 'usul topik' AND date(waktu, '+7 hours') = date('now', '+7 hours')").get(r.id) as { n: number }).n
     if (sudah) continue
     catat(null, r.id, 'usul topik')
     try {
       const h = await kerjakan(r, null)
       for (const t of h.ide ?? []) {
-        const hariIni = (db.prepare("SELECT COUNT(*) AS n FROM video WHERE date(dibuat) = date('now')").get() as { n: number }).n
-        if (hariIni >= jatah) break
+        if (ideHariIni() >= MAKS_IDE_PER_HARI) break
         const baru = db.prepare('INSERT INTO video (topik) VALUES (?)').run(t)
         catat(Number(baru.lastInsertRowid), r.id, `ide baru: ${t}`)
       }

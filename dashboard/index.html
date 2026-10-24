@@ -481,6 +481,7 @@ async function muatJadwal(paksa) {
         <button class="px-tombol" ${j.berjalan ? 'disabled' : ''} onclick="jalankanJadwal('${j.nama}')">${j.berjalan ? 'Berjalan...' : 'Jalankan'}</button>
       </div>
       <div class="info">${j.terakhir ? `Terakhir: ${esc(j.terakhir)} WIB · ${esc(j.hasil ?? '')}` : 'Belum pernah jalan'}</div>
+      ${j.ide ? `<div class="info">Ide hari ini: ${j.ide.hariIni}/${j.ide.maks}${j.ide.hariIni >= j.ide.maks ? ' · jatah penuh, dibuka lagi 00:00 WIB' : ''}</div>` : ''}
     </div>`).join('')
 }
 async function ubahJadwal(nama, isi) {

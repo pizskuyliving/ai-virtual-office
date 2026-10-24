@@ -99,6 +99,12 @@ export function ambil(id: number) {
   return db.prepare('SELECT * FROM video WHERE id = ?').get(id) as Video | undefined
 }
 
+/** Jatah ide dihitung per hari WIB (00:00-24:00 WIB), bukan hari UTC yang baru berganti jam 07:00 WIB. */
+export const MAKS_IDE_PER_HARI = Number(process.env.MAKS_IDE_PER_HARI || 5)
+export function ideHariIni() {
+  return (db.prepare("SELECT COUNT(*) AS n FROM video WHERE date(dibuat, '+7 hours') = date('now', '+7 hours')").get() as { n: number }).n
+}
+
 export function catat(videoId: number | null, agen: string, pesan: string) {
   db.prepare('INSERT INTO log (video_id, agen, pesan) VALUES (?, ?, ?)').run(videoId, agen, pesan)
   console.log(`[${agen}] ${videoId ? `#${videoId} ` : ''}${pesan}`)
