@@ -30,7 +30,7 @@ export const SISTEM_CERITA = () =>
     'Jangan menutup dengan ajakan follow/subscribe; kartu penutup channel dan pertanyaan komentar sudah otomatis.',
     'FAKTA: hanya pakai fakta dari riset. Semua angka, waktu, nama, tempat, dan jawaban keputusan harus didukung riset. Detail cerita yang dibayangkan (apa yang "you" lihat atau rasakan) boleh, asalkan tidak menambah klaim fakta baru. Jangan memakai mitos dari riset kecuali untuk membantahnya.',
     'VISUAL (semua digambar otomatis, pilih yang paling menggambarkan isi shot):',
-    `- set: ${SET.join(', ')}. varian: ${VARIAN.join(', ')}. era menentukan gaya rumah, jalan, kapal, dan pakaian.`,
+    `- set: ${SET.join(', ')}. varian: ${VARIAN.join(', ')}. era menentukan gaya rumah, jalan, kapal, dan pakaian: kuno = sebelum 500 M, abad_pertengahan = 500-1500, 1800an = 1700-1899, 1900an = 1900-1969, modern = 1970 sampai sekarang (juga topik sains/tubuh tanpa waktu jelas).`,
     `- waktu, cuaca (${CUACA.join(', ')}), peristiwa (${PERISTIWA.join(', ')}): peristiwa hanya kalau benar-benar terjadi di cerita.`,
     `- kamera: ${KAMERA.join(', ')}. Variasikan: lebar untuk tempat baru, dekat untuk emosi atau keputusan, langit untuk peristiwa di kejauhan. Jangan pakai jenis kamera yang sama di 3 shot berturut-turut.`,
     `- tokoh: "kamu" muncul di hampir semua shot. Tokoh pendamping a/b (maks 2) hanya kalau membantu cerita (tetangga, dokter, kapten). Gerak: ${GERAK.join(', ')}. Ekspresi: ${EKSPRESI.join(', ')}. menghadap membelakangi saat tokoh menatap peristiwa di kejauhan. bicara=true hanya jika narasi mengutip ucapan tokoh itu (setelah titik dua atau dalam tanda kutip).`,
