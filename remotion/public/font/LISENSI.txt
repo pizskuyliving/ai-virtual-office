@@ -1,1 +1,1 @@
-Font di folder ini berlisensi SIL Open Font License 1.1 (bebas dipakai komersial): Poppins, Anton, Instrument Serif, JetBrains Mono. Sumber: Google Fonts lewat paket @fontsource.
+Font di folder ini berlisensi SIL Open Font License 1.1 (bebas dipakai komersial): Poppins, Anton, Instrument Serif, JetBrains Mono, Montserrat. Sumber: Google Fonts lewat paket @fontsource.

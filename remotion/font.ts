@@ -7,6 +7,7 @@ const FONT = [
   ['Anton', 'anton-latin-400-normal.woff2', '400'],
   ['Instrument Serif', 'instrument-serif-latin-400-normal.woff2', '400'],
   ['JetBrains Mono', 'jetbrains-mono-latin-700-normal.woff2', '700'],
+  ['Montserrat', 'montserrat-latin-900-normal.woff2', '900'],
 ] as const
 
 const tunggu = delayRender('Memuat font')
