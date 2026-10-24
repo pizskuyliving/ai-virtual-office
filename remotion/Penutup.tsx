@@ -9,6 +9,8 @@ const jepit = { extrapolateLeft: 'clamp', extrapolateRight: 'clamp' } as const
 const halus = (t: number) => 1 - (1 - t) ** 3
 
 const TENGAH = 540
+/** Gelembung pertanyaan (maks 2 baris) di atas tagline. */
+const TANYA_ATAS = 300
 const SUB_ATAS = 560
 const LOGO_LEBAR = 920
 /** Logo asli 800x214 (remotion/public/merek/logo.png). */
@@ -19,16 +21,16 @@ const TOMBOL_ATAS = HANDLE_ATAS + 120
 const TOMBOL_LEBAR = 600
 const TOMBOL_TINGGI = 128
 /** Frame (dihitung dari awal kartu) saat kursor menekan tombol. */
-const KLIK = 36
+const KLIK = 44
 
 type Warna = { latar: string; tinta: string; aksen: string; tintaAksen: string }
 
-export const Penutup = ({ total, handle, w }: { total: number; handle: string; w: Warna }) => {
+export const Penutup = ({ total, handle, w, pertanyaan }: { total: number; handle: string; w: Warna; pertanyaan?: string }) => {
   const { fps } = useVideoConfig()
   const lama = Math.round(PENUTUP_DETIK * fps)
   return (
     <Sequence from={total - lama} durationInFrames={lama}>
-      <Kartu handle={handle} w={w} />
+      <Kartu handle={handle} w={w} pertanyaan={pertanyaan} />
       <Audio src={staticFile('sfx/tutup.wav')} volume={0.35} />
       <Sequence from={KLIK} layout="none">
         <Audio src={staticFile('sfx/klik.wav')} volume={0.55} />
@@ -40,7 +42,7 @@ export const Penutup = ({ total, handle, w }: { total: number; handle: string; w
   )
 }
 
-const Kartu = ({ handle, w }: { handle: string; w: Warna }) => {
+const Kartu = ({ handle, w, pertanyaan }: { handle: string; w: Warna; pertanyaan?: string }) => {
   const frame = useCurrentFrame()
   const { fps } = useVideoConfig()
   // Lingkaran warna aksen membuka kartu dari tengah, lalu isi muncul berurutan.
@@ -48,7 +50,7 @@ const Kartu = ({ handle, w }: { handle: string; w: Warna }) => {
   const muncul = (mulai: number) => spring({ frame: frame - mulai, fps, config: { damping: 13, mass: 0.7 } })
   const sudah = frame >= KLIK
   const tekan = sudah ? 1 - 0.07 * Math.exp(-(frame - KLIK) / 2.5) : 1
-  const gerak = interpolate(frame, [16, KLIK - 1], [0, 1], { ...jepit, easing: halus })
+  const gerak = interpolate(frame, [22, KLIK - 1], [0, 1], { ...jepit, easing: halus })
   const kx = interpolate(gerak, [0, 1], [930, TENGAH + 40])
   const ky = interpolate(gerak, [0, 1], [1700, TOMBOL_ATAS + TOMBOL_TINGGI / 2 + 4])
   const riak = sudah ? interpolate(frame - KLIK, [0, 14], [0, 1], jepit) : 0
@@ -60,6 +62,15 @@ const Kartu = ({ handle, w }: { handle: string; w: Warna }) => {
     <AbsoluteFill style={{ backgroundColor: 'transparent' }}>
       <div style={{ position: 'absolute', left: TENGAH, top: 960, width: 2400, height: 2400, marginLeft: -1200, marginTop: -1200, borderRadius: 9999, background: w.latar, transform: `scale(${buka})` }} />
       <AbsoluteFill style={{ opacity: buka }}>
+        {/* Pertanyaan pemancing komentar, seperti gelembung chat. */}
+        {pertanyaan ? (
+          <div style={{ position: 'absolute', left: 90, right: 90, top: TANYA_ATAS, display: 'flex', justifyContent: 'center', transform: `scale(${muncul(1)}) rotate(${-1.5 * muncul(1)}deg)` }}>
+            <div style={{ position: 'relative', padding: '22px 34px', borderRadius: 28, background: w.tinta, color: w.latar, fontFamily: 'Poppins', fontWeight: 600, fontSize: 52, lineHeight: 1.18, textAlign: 'center', boxShadow: '0 10px 0 rgba(0,0,0,0.22)' }}>
+              {pertanyaan} 👇
+              <div style={{ position: 'absolute', left: '50%', bottom: -22, marginLeft: -22, width: 0, height: 0, borderLeft: '22px solid transparent', borderRight: '22px solid transparent', borderTop: `24px solid ${w.tinta}` }} />
+            </div>
+          </div>
+        ) : null}
         <div style={{ position: 'absolute', left: 0, right: 0, top: SUB_ATAS, textAlign: 'center', fontFamily: 'Instrument Serif', fontSize: 62, color: w.tinta, opacity: muncul(3), transform: `translateY(${(1 - muncul(3)) * 20}px)` }}>
           a new fact every day on
         </div>
@@ -77,7 +88,7 @@ const Kartu = ({ handle, w }: { handle: string; w: Warna }) => {
           </div>
         </div>
       </AbsoluteFill>
-      <svg width={84} height={104} viewBox="0 0 18 22" style={{ position: 'absolute', left: kx - 4, top: ky - 4, opacity: interpolate(frame, [14, 18, 50, 56], [0, 1, 1, 0], jepit), transform: `scale(${sudah ? 1 - 0.12 * Math.exp(-(frame - KLIK) / 2.5) : 1})`, transformOrigin: '4px 4px' }}>
+      <svg width={84} height={104} viewBox="0 0 18 22" style={{ position: 'absolute', left: kx - 4, top: ky - 4, opacity: interpolate(frame, [20, 24, KLIK + 16, KLIK + 22], [0, 1, 1, 0], jepit), transform: `scale(${sudah ? 1 - 0.12 * Math.exp(-(frame - KLIK) / 2.5) : 1})`, transformOrigin: '4px 4px' }}>
         <path d="M1 1 L1 17 L5 13 L8 20 L11 19 L8 12 L14 12 Z" fill="#FFFFFF" stroke="#151515" strokeWidth={1.3} strokeLinejoin="round" />
       </svg>
     </AbsoluteFill>

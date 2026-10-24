@@ -5,6 +5,7 @@ import { PENUTUP_DETIK, type Kata, type Naskah, type PropsShort } from './tipe'
 const naskah: Naskah = {
   judul: 'The Post-it Note Started as a Failed Glue Nobody Wanted',
   musik: 'ceria',
+  pertanyaan: 'Would you have kept the useless glue?',
   adegan: [
     { narasi: 'In 1968, a scientist tried to make the strongest glue ever. He failed completely.', teks_layar: 'The glue failed', layar: ['a scientist tried to make', 'the STRONGEST GLUE', '*FAILED*'], peraga: 'stempel', peraga_isi: 'FAILED', latar: 'lab', pose: 'kaget', suasana: 'kejutan', properti: '🧪', tahun: '1968', foto: 'Spencer Silver 3M laboratory', foto_jenis: 'umum', ikon: ["🧪","💥"], ilustrasi: '' },
     { narasi: 'His name was Spencer Silver, and his glue barely stuck to anything.', teks_layar: 'Barely sticky', layar: ['Spencer Silver', 'his glue', '*BARELY* STUCK'], peraga: 'form', peraga_isi: 'Lab notebook', latar: 'lab', pose: 'berpikir', suasana: 'misteri', properti: '🤔', tahun: '', foto: 'Post-it adhesive', foto_jenis: 'umum', ikon: ["🤔"], ilustrasi: '' },

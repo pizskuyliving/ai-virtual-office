@@ -145,7 +145,7 @@ export const Tipografi = ({ naskah, audio, kata, durasi, gambar, channel }: Prop
       <Narator naskah={naskah} rencana={rencana} kata={kata} p={p} />
       <CaptionMini kata={kata} p={p} />
       <Watermark total={total} />
-      <Penutup total={total} handle={channel?.handle ?? '@brainbites60s'} w={p} />
+      <Penutup total={total} pertanyaan={naskah.pertanyaan} handle={channel?.handle ?? '@brainbites60s'} w={p} />
       <div style={{ position: 'absolute', left: 0, top: 0, height: 12, width: `${(frame / Math.max(1, total)) * 100}%`, background: p.aksen }} />
       {audio ? <Audio src={staticFile(audio)} /> : null}
       {/* Musik pelan di bawah narasi, sedikit naik di jeda: suasana tetap dibangun terutama oleh efek suara. */}
@@ -189,7 +189,8 @@ const Layar = ({ r, p, terakhir }: { r: Rencana; p: Palet; terakhir: boolean }) 
       {/* kata raksasa samar di latar, bergeser pelan */}
       <div style={{ position: 'absolute', left: 40 - frame * 0.6, top: 820, fontFamily: 'Anton', fontSize: 430, lineHeight: 1, color: p.tinta, opacity: 0.07 * (1 - keluar), whiteSpace: 'nowrap', letterSpacing: 6 }}>{raksasa}</div>
 
-      <AbsoluteFill style={{ transform: `translateY(${-70 * keluar}px)`, opacity: 1 - keluar }}>
+      {/* Kamera tidak pernah diam: zoom pelan ke arah yang bergantian tiap adegan. */}
+      <AbsoluteFill style={{ transform: `translateY(${-70 * keluar}px) scale(${1 + 0.045 * Math.min(1, frame / Math.max(1, r.lama))})`, transformOrigin: r.n % 2 ? '30% 40%' : '70% 45%', opacity: 1 - keluar }}>
         {r.baris.map((b, i) => (
           <BarisTeks key={i} b={b} atas={posisi[i]} mulai={r.mulaiBaris[i]} p={p} r={r} fps={fps} />
         ))}
@@ -360,7 +361,8 @@ const Narator = ({ naskah, rencana, kata, p }: { naskah: PropsShort['naskah']; r
   )
 }
 
-/** Caption mini: 5-6 kata sekaligus, kata yang sedang diucapkan disorot. */
+/** Subtitle: 3 kata sekaligus, huruf tebal besar, kata yang sedang diucapkan disorot. Potongan baru memantul masuk. */
+const PER_POTONG = 3
 const CaptionMini = ({ kata, p }: { kata: Kata[]; p: Palet }) => {
   const frame = useCurrentFrame()
   const { fps } = useVideoConfig()
@@ -368,15 +370,19 @@ const CaptionMini = ({ kata, p }: { kata: Kata[]; p: Palet }) => {
   const aktif = kata.findIndex((k) => t >= k.mulai && t < k.selesai + 0.05)
   const terakhir = aktif >= 0 ? aktif : kata.findLastIndex((k) => k.mulai <= t)
   if (terakhir < 0) return null
-  const awal = Math.floor(terakhir / 6) * 6
+  const awal = Math.floor(terakhir / PER_POTONG) * PER_POTONG
+  const masuk = spring({ frame: frame - Math.round(kata[awal].mulai * fps), fps, config: { damping: 12, stiffness: 220 } })
   const gelap = p.nama === 'krem'
   return (
-    <div style={{ position: 'absolute', left: 310, width: 610, top: AVATAR_ATAS + 40, padding: '14px 20px', borderRadius: 14, background: gelap ? 'rgba(0,0,0,0.08)' : 'rgba(0,0,0,0.28)', fontFamily: 'JetBrains Mono', fontWeight: 700, fontSize: 36, lineHeight: 1.35, color: p.tinta }}>
-      {kata.slice(awal, awal + 6).map((k, i) => (
-        <span key={i} style={{ padding: '0 6px', borderRadius: 6, background: awal + i === aktif ? p.aksen : 'transparent', color: awal + i === aktif ? p.tintaAksen : p.tinta, opacity: awal + i > terakhir ? 0.45 : 1 }}>
-          {k.kata}{' '}
-        </span>
-      ))}
+    <div style={{ position: 'absolute', left: 300, width: 640, top: AVATAR_ATAS + 46, display: 'flex', flexWrap: 'wrap', gap: '6px 10px', alignItems: 'center', transform: `scale(${0.85 + 0.15 * masuk})`, transformOrigin: 'left center' }}>
+      {kata.slice(awal, awal + PER_POTONG).map((k, i) => {
+        const sedang = awal + i === aktif
+        return (
+          <span key={i} style={{ padding: '4px 14px', borderRadius: 12, fontFamily: 'Poppins', fontWeight: 600, fontSize: 58, lineHeight: 1.15, background: sedang ? p.aksen : gelap ? 'rgba(0,0,0,0.08)' : 'rgba(0,0,0,0.3)', color: sedang ? p.tintaAksen : p.tinta, opacity: awal + i > terakhir ? 0.5 : 1, transform: sedang ? 'translateY(-4px)' : undefined }}>
+            {k.kata.replace(/[.,!?;:]+$/, '')}
+          </span>
+        )
+      })}
     </div>
   )
 }

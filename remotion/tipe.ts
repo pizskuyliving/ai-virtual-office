@@ -40,6 +40,7 @@ export const Naskah = z.strictObject({
   judul: z.string(),
   musik: z.enum(MUSIK).describe('Musik latar, pilih yang paling cocok dengan emosi utama cerita: ceria (penemuan, kabar baik), misteri (rahasia, kejadian aneh), santai (cerita sehari-hari, kebiasaan), epik (sejarah besar, kerajaan, angka raksasa, luar angkasa), lucu (kejadian konyol, kebetulan kocak), haru (kisah manusia, pengorbanan, inspiratif), tegang (bahaya, bencana, nyaris celaka)'),
   adegan: z.array(Adegan).min(4).max(8),
+  pertanyaan: z.string().max(60).describe('Pertanyaan pendek (maks 8 kata) di kartu penutup untuk memancing komentar, terkait cerita, mudah dijawab, mis. "Would you have kept the glue?" atau "What should we explain next?"'),
 })
 export type Naskah = z.infer<typeof Naskah>
 
@@ -47,7 +48,7 @@ export type Naskah = z.infer<typeof Naskah>
 export type Kata = { kata: string; mulai: number; selesai: number }
 
 /** Lama kartu penutup (nama channel + Subscribe) setelah narasi selesai. */
-export const PENUTUP_DETIK = 2.5
+export const PENUTUP_DETIK = 3
 
 export type PropsShort = {
   naskah: Naskah

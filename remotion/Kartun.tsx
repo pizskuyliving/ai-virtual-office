@@ -59,7 +59,7 @@ export const Kartun = ({ naskah, audio, kata, durasi, gambar, channel }: PropsSh
       <Subtitle kata={kata} aksen={gaya.aksen} />
       <Kemajuan total={total} aksen={gaya.aksen} />
       <Watermark total={total} />
-      <Penutup total={total} handle={channel?.handle ?? '@brainbites60s'} w={{ latar: '#151515', tinta: '#FFFFFF', aksen: gaya.aksen, tintaAksen: '#151515' }} />
+      <Penutup total={total} pertanyaan={naskah.pertanyaan} handle={channel?.handle ?? '@brainbites60s'} w={{ latar: '#151515', tinta: '#FFFFFF', aksen: gaya.aksen, tintaAksen: '#151515' }} />
       {audio ? <Audio src={staticFile(audio)} /> : null}
       <Audio src={staticFile(`sfx/musik-${musik}.wav`)} loop volume={volumeMusik(kata, fps, total, 0.1, 0.15)} />
     </AbsoluteFill>
