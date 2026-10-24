@@ -101,12 +101,12 @@ function Panggung({ naskah, i, t, lama, frame, kataShot }: { naskah: NaskahCerit
   const set = buatSet(shot.set, s)
   const tokoh = susunTokoh(naskah, shot, set, t, lama)
 
-  // Kamera dari jenis shot dan fokus. Tiap shot ketiga menarik mundur supaya gerak tidak monoton.
+  // Kamera dari jenis shot dan fokus. Zoom dijaga sedang supaya tokoh tidak terpotong dan masih ada ruang untuk teks. Tiap shot ketiga menarik mundur supaya gerak tidak monoton.
   const fokusTokoh = tokoh.find((x) => x.tk.id === shot.fokus) ?? tokoh[0]
   const rata = tokoh.length ? { x: tokoh.reduce((a, b) => a + b.dada.x, 0) / tokoh.length, y: tokoh.reduce((a, b) => a + b.dada.y, 0) / tokoh.length } : { x: 540, y: 960 }
-  let [s0, s1, fx, fy] = [1.06, 1.16, 540 + (rata.x - 540) * 0.3, 1000]
-  if (shot.kamera === 'sedang') [s0, s1, fx, fy] = [1.5, 1.62, rata.x, rata.y]
-  if (shot.kamera === 'dekat' && fokusTokoh) [s0, s1, fx, fy] = [2.15, 2.3, fokusTokoh.kepala.x, fokusTokoh.kepala.y + 40]
+  let [s0, s1, fx, fy] = [1.03, 1.1, 540 + (rata.x - 540) * 0.3, 1000]
+  if (shot.kamera === 'sedang') [s0, s1, fx, fy] = [1.25, 1.34, rata.x, rata.y + 40]
+  if (shot.kamera === 'dekat' && fokusTokoh) [s0, s1, fx, fy] = [1.6, 1.7, fokusTokoh.kepala.x, fokusTokoh.kepala.y + 150]
   if (shot.kamera === 'langit' || (shot.fokus === 'peristiwa' && shot.kamera !== 'lebar')) [s0, s1, fx, fy] = [1.18, 1.32, set.langit[0], set.langit[1]]
   if (i % 3 === 2) [s0, s1] = [s1, s0]
   const sk = s0 + (s1 - s0) * u
@@ -152,9 +152,9 @@ function Panggung({ naskah, i, t, lama, frame, kataShot }: { naskah: NaskahCerit
           <Boneka key={tk.id} x={pos.x} y={pos.y} skala={pos.skala} hadap={hadap} kostum={kostum} pose={poseGerak(tk.gerak, t, n * 1.7)} ekspresi={tk.ekspresi} kedip={berkedip(frame, n + (tk.id === 'kamu' ? 0 : 5))} mulut={mulutDari(tk.bicara)} belakang={tk.menghadap === 'membelakangi'} frame={frame} />
         ))}
         {shot.benda ? (
-          <g transform={`translate(${fokusTokoh ? fokusTokoh.kepala.x + (fokusTokoh.kepala.x > 640 ? -1 : fokusTokoh.kepala.x < 440 ? 1 : fokusTokoh.hadap) * 190 * fokusTokoh.pos.skala : 540} ${(fokusTokoh ? fokusTokoh.kepala.y - 60 * fokusTokoh.pos.skala : 760) + Math.sin(frame * 0.12) * 10}) scale(${pBenda * (fokusTokoh ? Math.max(0.5, fokusTokoh.pos.skala / 0.75) : 1)})`}>
-            <circle r={92} fill={KRIM} stroke={TINTA} strokeWidth={7} />
-            <text textAnchor="middle" dominantBaseline="central" fontSize={108} y={6}>{shot.benda}</text>
+          <g transform={`translate(${fokusTokoh ? fokusTokoh.kepala.x + (fokusTokoh.kepala.x > 640 ? -1 : fokusTokoh.kepala.x < 440 ? 1 : fokusTokoh.hadap) * 150 * fokusTokoh.pos.skala : 540} ${(fokusTokoh ? fokusTokoh.kepala.y - 60 * fokusTokoh.pos.skala : 760) + Math.sin(frame * 0.12) * 10}) scale(${pBenda * (fokusTokoh ? Math.max(0.5, fokusTokoh.pos.skala / 0.75) : 1)})`}>
+            <circle r={64} fill={KRIM} stroke={TINTA} strokeWidth={6} />
+            <text textAnchor="middle" dominantBaseline="central" fontSize={74} y={4}>{shot.benda}</text>
           </g>
         ) : null}
       </g>
@@ -176,7 +176,7 @@ function Hook({ teks, t, lama }: { teks: string; t: number; lama: number }) {
     <div style={{ position: 'absolute', left: 40, right: 40, top: 330, textAlign: 'center', opacity: keluar, transform: `rotate(-2.5deg) scale(${1 + 0.015 * Math.sin(t * 4)})` }}>
       {baris.map((b, i) => (
         <div key={i}>
-          <div style={{ display: 'inline-block', margin: '6px 0', padding: '4px 26px 10px', background: i === baris.length - 1 ? MERAH_MEREK : KRIM, color: i === baris.length - 1 ? '#FFFFFF' : TINTA, fontFamily: 'Anton', fontSize: Math.min(112, Math.floor(1700 / Math.max(8, b.length))), lineHeight: 1.05, boxShadow: '0 10px 0 rgba(0,0,0,0.35)', border: `6px solid ${TINTA}` }}>{b}</div>
+          <div style={{ display: 'inline-block', margin: '6px 0', padding: '2px 22px 8px', background: i === baris.length - 1 ? MERAH_MEREK : KRIM, color: i === baris.length - 1 ? '#FFFFFF' : TINTA, fontFamily: 'Anton', fontSize: Math.min(90, Math.floor(1380 / Math.max(8, b.length))), lineHeight: 1.05, boxShadow: '0 8px 0 rgba(0,0,0,0.35)', border: `5px solid ${TINTA}` }}>{b}</div>
         </div>
       ))}
     </div>
@@ -187,10 +187,10 @@ function Hook({ teks, t, lama }: { teks: string; t: number; lama: number }) {
 function Hud({ hud, t }: { hud: NonNullable<Shot['hud']>; t: number }) {
   const ketik = (teks: string, mulai: number) => teks.slice(0, Math.max(0, Math.floor((t - mulai) * 30)))
   return (
-    <div style={{ position: 'absolute', left: 56, top: 168, textShadow: '0 3px 0 rgba(0,0,0,0.55)' }}>
-      <div style={{ display: 'inline-block', fontFamily: 'JetBrains Mono', fontWeight: 700, fontSize: 24, color: '#FFFFFF', background: MERAH_MEREK, padding: '2px 10px', letterSpacing: 2, textShadow: 'none', minHeight: 30 }}>{ketik(hud.label, 0)}</div>
-      <div style={{ fontFamily: 'JetBrains Mono', fontWeight: 700, fontSize: 80, color: KRIM, lineHeight: 1.05 }}>{ketik(hud.jam, 0.12)}</div>
-      <div style={{ fontFamily: 'JetBrains Mono', fontWeight: 700, fontSize: 24, color: KRIM, opacity: 0.9, letterSpacing: 2 }}>{ketik(hud.tempat, 0.35)}</div>
+    <div style={{ position: 'absolute', left: 48, top: 160, padding: '8px 14px 10px', background: 'rgba(20,15,12,0.42)', borderRadius: 14, textShadow: '0 3px 0 rgba(0,0,0,0.55)' }}>
+      <div style={{ display: 'inline-block', fontFamily: 'JetBrains Mono', fontWeight: 700, fontSize: 20, color: '#FFFFFF', background: MERAH_MEREK, padding: '2px 8px', letterSpacing: 2, textShadow: 'none', minHeight: 26 }}>{ketik(hud.label, 0)}</div>
+      <div style={{ fontFamily: 'JetBrains Mono', fontWeight: 700, fontSize: 58, color: KRIM, lineHeight: 1.1 }}>{ketik(hud.jam, 0.12)}</div>
+      <div style={{ fontFamily: 'JetBrains Mono', fontWeight: 700, fontSize: 20, color: KRIM, opacity: 0.9, letterSpacing: 2 }}>{ketik(hud.tempat, 0.35)}</div>
     </div>
   )
 }
@@ -199,11 +199,11 @@ function Hud({ hud, t }: { hud: NonNullable<Shot['hud']>; t: number }) {
 function MeterBahaya({ nilai, frame }: { nilai: number; frame: number }) {
   const denyut = nilai >= 5 ? 0.6 + 0.4 * Math.abs(Math.sin(frame * 0.25)) : 1
   return (
-    <div style={{ position: 'absolute', right: 52, top: 172, textAlign: 'right' }}>
-      <div style={{ fontFamily: 'JetBrains Mono', fontWeight: 700, fontSize: 22, color: KRIM, letterSpacing: 3, textShadow: '0 2px 0 rgba(0,0,0,0.6)' }}>DANGER</div>
+    <div style={{ position: 'absolute', right: 48, top: 166, textAlign: 'right' }}>
+      <div style={{ fontFamily: 'JetBrains Mono', fontWeight: 700, fontSize: 18, color: KRIM, letterSpacing: 3, textShadow: '0 2px 0 rgba(0,0,0,0.6)' }}>DANGER</div>
       <div style={{ display: 'flex', gap: 6, marginTop: 6, justifyContent: 'flex-end', alignItems: 'flex-end' }}>
         {[1, 2, 3, 4, 5].map((n) => (
-          <div key={n} style={{ width: 30, height: 40 + n * 6, background: nilai >= n ? MERAH_MEREK : 'rgba(255,244,220,0.25)', border: `4px solid ${TINTA}`, opacity: nilai >= n ? denyut : 1 }} />
+          <div key={n} style={{ width: 22, height: 28 + n * 5, background: nilai >= n ? MERAH_MEREK : 'rgba(255,244,220,0.25)', border: `3px solid ${TINTA}`, opacity: nilai >= n ? denyut : 1 }} />
         ))}
       </div>
     </div>
@@ -215,13 +215,13 @@ function KartuFakta({ fakta, t }: { fakta: NonNullable<Shot['fakta']>; t: number
   const { fps } = useVideoConfig()
   const p = spring({ frame: t * fps - 8, fps, config: { damping: 13, mass: 0.7 } })
   return (
-    <div style={{ position: 'absolute', left: 60, right: 60, top: 340, display: 'flex', justifyContent: 'center', transform: `translateX(${(1 - p) * -900}px) rotate(${-1.5 * p}deg)` }}>
-      <div style={{ display: 'flex', alignItems: 'center', gap: 22, background: KRIM, border: `6px solid ${TINTA}`, borderRadius: 22, padding: '18px 28px', boxShadow: '0 10px 0 rgba(0,0,0,0.35)', maxWidth: 940 }}>
-        <img src={staticFile('merek/ikon.png')} style={{ width: 92, height: 76, imageRendering: 'pixelated', flexShrink: 0 }} />
+    <div style={{ position: 'absolute', left: 70, right: 70, top: 330, display: 'flex', justifyContent: 'center', transform: `translateX(${(1 - p) * -900}px) rotate(${-1.5 * p}deg)` }}>
+      <div style={{ display: 'flex', alignItems: 'center', gap: 18, background: KRIM, border: `5px solid ${TINTA}`, borderRadius: 18, padding: '14px 22px', boxShadow: '0 8px 0 rgba(0,0,0,0.35)', maxWidth: 860 }}>
+        <img src={staticFile('merek/ikon.png')} style={{ width: 68, height: 56, imageRendering: 'pixelated', flexShrink: 0 }} />
         <div>
-          <div style={{ fontFamily: 'JetBrains Mono', fontWeight: 700, fontSize: 24, color: MERAH_MEREK, letterSpacing: 3 }}>✓ REAL FACT</div>
-          <div style={{ fontFamily: 'Montserrat', fontWeight: 900, fontSize: 44, color: TINTA, lineHeight: 1.1 }}>{fakta.teks}</div>
-          <div style={{ fontFamily: 'JetBrains Mono', fontWeight: 700, fontSize: 20, color: TINTA, opacity: 0.65, marginTop: 4 }}>Source: {fakta.sumber}</div>
+          <div style={{ fontFamily: 'JetBrains Mono', fontWeight: 700, fontSize: 19, color: MERAH_MEREK, letterSpacing: 3 }}>✓ REAL FACT</div>
+          <div style={{ fontFamily: 'Montserrat', fontWeight: 900, fontSize: 35, color: TINTA, lineHeight: 1.12 }}>{fakta.teks}</div>
+          <div style={{ fontFamily: 'JetBrains Mono', fontWeight: 700, fontSize: 17, color: TINTA, opacity: 0.65, marginTop: 4 }}>Source: {fakta.sumber}</div>
         </div>
       </div>
     </div>
@@ -252,9 +252,9 @@ function Subtitle({ kata, detik }: { kata: KataCerita[]; detik: number }) {
   if (!aktif) return null
   const p = spring({ frame: (detik - aktif[0].mulai) * fps + 1, fps, config: { damping: 12, mass: 0.5 } })
   const huruf = aktif.reduce((n, k) => n + k.kata.length, 0) + aktif.length - 1
-  const ukuran = Math.min(92, Math.floor(1120 / Math.max(1, huruf)))
+  const ukuran = Math.min(70, Math.floor(880 / Math.max(1, huruf)))
   return (
-    <div style={{ position: 'absolute', left: 24, right: 24, top: 1170, textAlign: 'center', transform: `scale(${0.85 + 0.15 * p})` }}>
+    <div style={{ position: 'absolute', left: 40, right: 40, top: 1300, textAlign: 'center', transform: `scale(${0.85 + 0.15 * p})` }}>
       {aktif.map((k, i) => {
         const bicara = detik >= k.mulai - 0.03 && detik < k.selesai + 0.12
         return (
@@ -268,14 +268,14 @@ function Subtitle({ kata, detik }: { kata: KataCerita[]; detik: number }) {
               textTransform: 'uppercase',
               color: bicara ? '#FFFFFF' : KRIM,
               background: bicara ? MERAH_MEREK : 'transparent',
-              padding: '0 14px',
-              margin: '0 4px',
-              borderRadius: 14,
+              padding: '0 12px',
+              margin: '0 3px',
+              borderRadius: 12,
               transform: bicara ? 'rotate(-2deg)' : 'none',
-              WebkitTextStroke: bicara ? '0px' : `13px ${TINTA}`,
+              WebkitTextStroke: bicara ? '0px' : `10px ${TINTA}`,
               paintOrder: 'stroke fill',
-              textShadow: '0 7px 0 rgba(0,0,0,0.45)',
-              boxShadow: bicara ? `0 0 0 6px ${TINTA}, 0 9px 0 6px rgba(0,0,0,0.35)` : 'none',
+              textShadow: '0 5px 0 rgba(0,0,0,0.45)',
+              boxShadow: bicara ? `0 0 0 5px ${TINTA}, 0 7px 0 5px rgba(0,0,0,0.35)` : 'none',
             }}
           >
             {k.kata.replace(/[.,:?!"“”]/g, '')}
@@ -293,20 +293,20 @@ function LayarTebakan({ naskah, t }: { naskah: NaskahCerita; t: number }) {
   const sisa = Math.max(1, 3 - Math.floor((t / JEDA_KEPUTUSAN) * 3))
   const busur = ((t / JEDA_KEPUTUSAN) * 3) % 1
   const kartu = (huruf: string, teks: string, warna: string, p: number) => (
-    <div style={{ display: 'flex', alignItems: 'center', gap: 20, margin: '0 auto 22px', width: 820, padding: '16px 26px', background: KRIM, border: `6px solid ${TINTA}`, borderRadius: 20, boxShadow: '0 10px 0 rgba(0,0,0,0.35)', transform: `scale(${p})` }}>
-      <div style={{ width: 76, height: 76, flexShrink: 0, borderRadius: 999, background: warna, border: `5px solid ${TINTA}`, color: '#FFFFFF', fontFamily: 'Anton', fontSize: 50, display: 'flex', alignItems: 'center', justifyContent: 'center' }}>{huruf}</div>
-      <div style={{ fontFamily: 'Anton', fontSize: 54, color: TINTA, letterSpacing: 0.5, textAlign: 'left' }}>{teks.toUpperCase()}</div>
+    <div style={{ display: 'flex', alignItems: 'center', gap: 18, margin: '0 auto 20px', width: 740, padding: '12px 22px', background: KRIM, border: `5px solid ${TINTA}`, borderRadius: 18, boxShadow: '0 10px 0 rgba(0,0,0,0.35)', transform: `scale(${p})` }}>
+      <div style={{ width: 62, height: 62, flexShrink: 0, borderRadius: 999, background: warna, border: `4px solid ${TINTA}`, color: '#FFFFFF', fontFamily: 'Anton', fontSize: 40, display: 'flex', alignItems: 'center', justifyContent: 'center' }}>{huruf}</div>
+      <div style={{ fontFamily: 'Anton', fontSize: 44, color: TINTA, letterSpacing: 0.5, textAlign: 'left' }}>{teks.toUpperCase()}</div>
     </div>
   )
   return (
     <AbsoluteFill>
       <div style={{ position: 'absolute', inset: 0, background: 'rgba(16,12,10,0.62)', opacity: m(0) }} />
       <div style={{ position: 'absolute', left: 60, right: 60, top: 300, textAlign: 'center' }}>
-        <div style={{ display: 'inline-block', fontFamily: 'JetBrains Mono', fontWeight: 700, fontSize: 30, color: '#FFFFFF', background: MERAH_MEREK, padding: '4px 16px', letterSpacing: 4, transform: `scale(${m(0)})` }}>YOUR CALL</div>
-        <div style={{ fontFamily: 'Anton', fontSize: 100, color: KRIM, lineHeight: 1.02, margin: '22px 0 40px', transform: `scale(${m(0.05)})`, textShadow: '0 6px 0 rgba(0,0,0,0.5)' }}>{naskah.keputusan.tanya.toUpperCase()}</div>
+        <div style={{ display: 'inline-block', fontFamily: 'JetBrains Mono', fontWeight: 700, fontSize: 24, color: '#FFFFFF', background: MERAH_MEREK, padding: '3px 14px', letterSpacing: 4, transform: `scale(${m(0)})` }}>YOUR CALL</div>
+        <div style={{ fontFamily: 'Anton', fontSize: 80, color: KRIM, lineHeight: 1.04, margin: '18px 0 34px', transform: `scale(${m(0.05)})`, textShadow: '0 6px 0 rgba(0,0,0,0.5)' }}>{naskah.keputusan.tanya.toUpperCase()}</div>
         {kartu('A', naskah.keputusan.a, MERAH_MEREK, m(0.25))}
         {kartu('B', naskah.keputusan.b, TOSKA, m(0.45))}
-        <svg width={180} height={180} viewBox="0 0 180 180" style={{ marginTop: 20, transform: `scale(${m(0.6)})` }}>
+        <svg width={140} height={140} viewBox="0 0 180 180" style={{ marginTop: 20, transform: `scale(${m(0.6)})` }}>
           <circle cx={90} cy={90} r={70} fill={TINTA} stroke={KRIM} strokeWidth={8} />
           <circle cx={90} cy={90} r={70} fill="none" stroke={MERAH_MEREK} strokeWidth={12} strokeDasharray={`${440 * (1 - busur)} 440`} transform="rotate(-90 90 90)" strokeLinecap="round" />
           <text x={90} y={92} textAnchor="middle" dominantBaseline="central" fontFamily="Anton" fontSize={84} fill={KRIM}>{sisa}</text>
@@ -326,7 +326,7 @@ function StempelJawaban({ naskah, t }: { naskah: NaskahCerita; t: number }) {
   const warna = b === 'tidak_ada' ? MERAH_MEREK : TOSKA
   return (
     <div style={{ position: 'absolute', left: 0, right: 0, top: 520, textAlign: 'center', opacity: keluar }}>
-      <div style={{ display: 'inline-block', padding: '14px 34px', border: `8px solid ${warna}`, borderRadius: 18, color: warna, background: 'rgba(255,244,220,0.95)', fontFamily: 'Anton', fontSize: 70, transform: `rotate(-6deg) scale(${2 - p})`, opacity: Math.min(1, p * 1.5) }}>
+      <div style={{ display: 'inline-block', padding: '12px 28px', border: `6px solid ${warna}`, borderRadius: 16, color: warna, background: 'rgba(255,244,220,0.95)', fontFamily: 'Anton', fontSize: 56, transform: `rotate(-6deg) scale(${2 - p})`, opacity: Math.min(1, p * 1.5) }}>
         <div style={{ fontFamily: 'JetBrains Mono', fontWeight: 700, fontSize: 26, color: TINTA, letterSpacing: 4 }}>THE ANSWER</div>
         {teks}
       </div>
