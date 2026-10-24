@@ -166,6 +166,7 @@
           <button class="px-tombol" id="pustakaEl" onclick="buatEl()">Buat efek dengan ElevenLabs</button>
           <button class="px-tombol" id="pustakaIsi" onclick="isiPustaka()">Tarik efek dari Freesound</button>
         </div>
+        <div class="info" id="pustakaGalat" style="color:#B3261E;font-weight:600"></div>
         <div class="info" id="pustakaEfek"></div>
         <details style="margin-top:6px"><summary class="info" style="cursor:pointer">Dengar &amp; atur efek</summary><div class="info" id="pustakaDaftar" style="line-height:1.9"></div></details>
         <div class="ket" style="margin-top:12px">Musik dari YouTube Audio Library (pilih yang "Attribution not required"). Unggah mp3 per emosi. Nama file yang memuat nama tema (mis. angkasa-, tubuh-, laut-, alam-, sejarah-, sains-, bencana-) diutamakan untuk video bertema sama.</div>
@@ -521,6 +522,7 @@ async function muatPustaka() {
   const jumlahEl = Object.values(p.item).flat().filter((x) => x.asal === 'elevenlabs').length
   el.disabled = !p.kunciEl || p.sedangBuatEl
   el.textContent = !p.kunciEl ? 'Isi ELEVENLABS_API_KEY dulu' : p.sedangBuatEl ? `Membuat... ${jumlahEl}/${p.slotEl}` : jumlahEl >= p.slotEl ? `ElevenLabs lengkap ${jumlahEl}/${p.slotEl}` : `Buat efek dengan ElevenLabs (${jumlahEl}/${p.slotEl})`
+  document.getElementById('pustakaGalat').textContent = p.galatEl ? `ElevenLabs gagal: ${p.galatEl}` : ''
   document.getElementById('pustakaEfek').textContent = Object.entries(p.efek).map(([s, n]) => `${s} ${n}`).join(' · ')
   pustakaAudio = pustakaAudio || new Audio()
   document.getElementById('pustakaDaftar').innerHTML = Object.entries(p.item).filter(([, l]) => l.length).map(([s, l]) =>

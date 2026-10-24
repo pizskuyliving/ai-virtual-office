@@ -244,6 +244,8 @@ const VARIASI_EL = 3
 const GAYA_EL = ['', ', slightly brighter', ', slightly deeper and softer']
 
 let sedangBuatEl = false
+/** Pesan gagal terakhir, ditampilkan di kartu Pustaka suara supaya Bos tahu kenapa tidak terjadi apa-apa. */
+let galatEl = ''
 
 /** Buat efek ElevenLabs untuk slot yang belum lengkap. Pakai ELEVENLABS_API_KEY yang sama dengan narator. */
 export async function buatEfekElevenLabs() {
@@ -251,6 +253,7 @@ export async function buatEfekElevenLabs() {
   if (!kunci) throw new Error('ELEVENLABS_API_KEY belum diisi di .env')
   if (sedangBuatEl) return { pesan: 'sedang berjalan' }
   sedangBuatEl = true
+  galatEl = ''
   let tambah = 0
   let detikTotal = 0
   const gagal: string[] = []
@@ -297,8 +300,16 @@ export async function buatEfekElevenLabs() {
   } finally {
     sedangBuatEl = false
   }
+  galatEl = gagal.length ? jelaskanGalatEl(gagal[0]) : ''
   catat(null, 'Bayu', `efek ElevenLabs: +${tambah} (${detikTotal.toFixed(1)} detik audio)${gagal.length ? `, gagal: ${gagal.slice(0, 3).join('; ')}` : ''}`)
   return { tambah, gagal }
+}
+
+function jelaskanGalatEl(pesan: string) {
+  if (/missing_permissions|permission/i.test(pesan)) return `Kunci API ElevenLabs belum diberi izin Sound Effects. Buka elevenlabs.io → Developers → API Keys, edit kuncinya, nyalakan akses "Sound Effects", lalu klik lagi. (${pesan.slice(0, 120)})`
+  if (/401|invalid_api_key/i.test(pesan)) return `Kunci API ElevenLabs ditolak (401). Cek ELEVENLABS_API_KEY di .env. (${pesan.slice(0, 120)})`
+  if (/quota|credit|402/i.test(pesan)) return `Kredit ElevenLabs tidak cukup. (${pesan.slice(0, 120)})`
+  return pesan.slice(0, 240)
 }
 
 /** Hapus satu efek dari pustaka (dari tombol ✕ di dashboard). */
@@ -403,6 +414,7 @@ export function statusPustaka() {
     kunciEl: Boolean(process.env.ELEVENLABS_API_KEY),
     sedangIsi,
     sedangBuatEl,
+    galatEl,
     slotEl: Object.keys(SLOT_EL).length * VARIASI_EL,
     item: Object.fromEntries(Object.entries(daftar).map(([s, l]) => [s, l.filter((x) => existsSync(join(FOLDER, x.file))).map((x) => ({ file: x.file, nama: x.nama, asal: x.asal ?? 'freesound' }))])),
     efek: Object.fromEntries([...new Set([...Object.keys(SLOT), ...Object.keys(SLOT_EL)])].map((s) => [s, (daftar[s] ?? []).filter((x) => existsSync(join(FOLDER, x.file))).length])),
