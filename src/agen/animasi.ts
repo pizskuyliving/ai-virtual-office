@@ -9,7 +9,7 @@ import { siapkanAudio, siapkanMusik } from '../audio-sintetis.ts'
 import { temaDari } from '../../remotion/cerita/tipe.ts'
 import { catat } from '../db.ts'
 import { adalahCerita } from '../format.ts'
-import { normalkanVideo } from '../olah-suara.ts'
+import { normalkanVideo, olahNarasi } from '../olah-suara.ts'
 import type { PropsCerita } from '../../remotion/cerita/Cerita.tsx'
 
 // Bundling (webpack) berat di RAM dan waktu, jadi cukup sekali per proses.
@@ -39,6 +39,12 @@ export async function agenAnimasi(v: Video) {
   const serveUrl = await ambilBundle()
   // Bundle dibuat sekali; audio baru disalin ke folder public di dalam bundle itu.
   if (v.audio_path) {
+    // Narasi dari sebelum olah suara ada (Render ulang video lama): olah sekarang, tanpa membuat suara baru.
+    try {
+      olahNarasi(join('remotion/public', v.audio_path))
+    } catch (e) {
+      catat(v.id, 'Bayu', `olah suara dilewati: ${e instanceof Error ? e.message.slice(0, 200) : e}`)
+    }
     const tujuan = join(serveUrl, 'public', v.audio_path)
     mkdirSync(dirname(tujuan), { recursive: true })
     copyFileSync(join('remotion/public', v.audio_path), tujuan)

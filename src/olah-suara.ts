@@ -1,5 +1,5 @@
 import { execFileSync, spawnSync } from 'node:child_process'
-import { existsSync, renameSync } from 'node:fs'
+import { existsSync, renameSync, writeFileSync } from 'node:fs'
 import { createRequire } from 'node:module'
 import { dirname, join } from 'node:path'
 import { aturRms, batasLembut, biquad, kompresor } from './dsp.ts'
@@ -29,6 +29,9 @@ export function ffmpegRemotion() {
  * File mp3 ditimpa di tempat; waktu kata dari ElevenLabs tidak bergeser.
  */
 export function olahNarasi(file: string) {
+  // Tanda supaya file yang sama tidak diolah dua kali (mis. saat Render ulang video lama).
+  const tanda = `${file}.olah`
+  if (existsSync(tanda)) return
   const ff = ffmpegRemotion()
   // ffmpeg Remotion versi ramping: keluaran WAV 16-bit lewat pipa, masukan PCM mentah s16le.
   const wav = ff(['-i', file, '-f', 'wav', '-c:a', 'pcm_s16le', '-ac', '1', '-ar', String(RATE), 'pipe:1'])
@@ -50,6 +53,7 @@ export function olahNarasi(file: string) {
   for (let i = 0; i < x.length; i++) pcm.writeInt16LE(Math.round(Math.max(-1, Math.min(1, x[i])) * 32767), i * 2)
   ff(['-y', '-f', 's16le', '-ar', String(RATE), '-ac', '1', '-i', 'pipe:0', '-c:a', 'libmp3lame', '-b:a', '192k', sementara], { input: pcm })
   renameSync(sementara, file)
+  writeFileSync(tanda, '')
 }
 
 /** Peredam desis: kalau energi 5-9 kHz melonjak dibanding seluruh suara, turunkan sesaat. */
