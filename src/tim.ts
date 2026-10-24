@@ -2,6 +2,9 @@ import { z } from 'zod'
 import { db, catat, type Video } from './db.ts'
 import { tanyaClaude } from './claude.ts'
 import { Naskah } from '../remotion/tipe.ts'
+import { NaskahCerita } from '../remotion/cerita/tipe.ts'
+import { adalahCerita, narasiDari, type NaskahApaPun } from './format.ts'
+import { cekCerita } from './agen/naskah-cerita.ts'
 import { cekAngkaLayar, rapikanTahun } from './konsisten.ts'
 import { aturanBahasa, aturanTema, CHANNEL_NAMA } from './bahasa.ts'
 import { miripTeks } from './kemiripan.ts'
@@ -190,7 +193,7 @@ export function lepasVideo(id?: string) {
 export type Uji = { video_id: number | null; judul: string; sebelum: string; sesudah: string; alasan: string; waktu: string; galat?: string }
 type HasilKerja = { sebelum: string; sesudah: string; alasan: string; ubahan: Partial<Video>; ide?: string[] }
 
-const teksNaskah = (n: z.infer<typeof Naskah>) => n.adegan.map((a) => a.narasi).join('\n')
+const teksNaskah = (n: NaskahApaPun) => narasiDari(n).join('\n')
 const PISAH_KREDIT = '\n\nPhotos:\n'
 const teksPaket = (p: { judul: string; deskripsi: string; tag: string[] }) => `Judul: ${p.judul}\n\n${p.deskripsi}\n\nTag: ${p.tag.join(', ')}`
 
@@ -223,7 +226,20 @@ export async function kerjakan(r: Pekerja, v: Video | null): Promise<HasilKerja>
   if (!v) throw new Error('Belum ada video untuk dikerjakan')
   if (r.ubah === 'naskah') {
     if (!v.naskah) throw new Error('Video ini belum punya naskah')
-    const lama = Naskah.parse(JSON.parse(v.naskah))
+    const mentah = JSON.parse(v.naskah)
+    if (adalahCerita(mentah)) {
+      // Format cerita: struktur hook-keputusan-jawaban-twist dan isi visual harus tetap utuh.
+      const lama = NaskahCerita.parse(mentah)
+      const hasil = await tanyaClaude({
+        sistem: sistemRekrutan(r, 'Kamu menerima naskah format cerita (JSON). Kembalikan naskah lengkap dengan format sama persis: jumlah dan peran shot tetap, kolom visual boleh disesuaikan kalau narasinya berubah. Total narasi maksimal 85 kata.'),
+        pesan: `Topik: ${v.topik}\n\nRiset:\n${v.riset ?? '-'}\n\nNaskah:\n${v.naskah}`,
+        skema: z.strictObject({ naskah: NaskahCerita, alasan: Alasan }),
+      })
+      const masalah = cekCerita(hasil.naskah, v.riset ?? '')
+      if (masalah.length) throw new Error(`Naskah cerita belum sesuai: ${masalah.join('; ')}`)
+      return { sebelum: teksNaskah(lama), sesudah: teksNaskah(hasil.naskah), alasan: hasil.alasan, ubahan: { naskah: JSON.stringify(hasil.naskah) } }
+    }
+    const lama = Naskah.parse(mentah)
     const hasil = await tanyaClaude({
       sistem: sistemRekrutan(r, 'Kamu menerima naskah JSON. Kembalikan naskah lengkap dengan format sama persis. Kalau narasi berubah, sesuaikan juga "layar" adegan itu (kata-kata dari narasi, urutan sama). Total narasi maksimal 95 kata, jumlah adegan tetap.'),
       pesan: `Topik: ${v.topik}\n\nRiset:\n${v.riset ?? '-'}\n\nNaskah:\n${v.naskah}`,

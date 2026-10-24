@@ -1,0 +1,39 @@
+import { db } from './db.ts'
+import type { Naskah } from '../remotion/tipe.ts'
+import type { NaskahCerita } from '../remotion/cerita/tipe.ts'
+
+// Dua format video hidup berdampingan: 'cerita' (cerita pilihan, penonton jadi tokoh) dan 'tipografi'
+// (teks kinetik + foto). Format dipilih Bos di dashboard dan berlaku untuk naskah yang ditulis setelahnya.
+// Naskah lama tetap dirender dengan formatnya sendiri, dikenali dari bentuk JSON-nya.
+
+export type Format = 'cerita' | 'tipografi'
+export const FORMAT: Format[] = ['cerita', 'tipografi']
+
+db.exec('CREATE TABLE IF NOT EXISTS setelan (kunci TEXT PRIMARY KEY, nilai TEXT NOT NULL)')
+
+export function formatAktif(): Format {
+  const r = db.prepare("SELECT nilai FROM setelan WHERE kunci = 'format'").get() as { nilai: string } | undefined
+  return r?.nilai === 'tipografi' ? 'tipografi' : 'cerita'
+}
+
+export function aturFormat(f: Format) {
+  db.prepare("INSERT INTO setelan (kunci, nilai) VALUES ('format', ?) ON CONFLICT(kunci) DO UPDATE SET nilai = excluded.nilai").run(f)
+}
+
+export type NaskahApaPun = Naskah | NaskahCerita
+export const adalahCerita = (n: NaskahApaPun): n is NaskahCerita => Array.isArray((n as NaskahCerita).shot)
+
+/** Narasi per bagian (adegan atau shot), dalam urutan dibaca. */
+export const narasiDari = (n: NaskahApaPun): string[] => (adalahCerita(n) ? n.shot.map((s) => s.narasi) : n.adegan.map((a) => a.narasi))
+
+export const jumlahKata = (n: NaskahApaPun) => narasiDari(n).join(' ').split(/\s+/).filter(Boolean).length
+
+/** Kalimat pembuka (untuk cek kemiripan). Format cerita: hook layar + narasi pertama. */
+export const hookDari = (n: NaskahApaPun) => (adalahCerita(n) ? `${n.hook_layar} ${n.shot[0]?.narasi ?? ''}` : n.adegan[0]?.narasi ?? '')
+
+/** Ciri visual per bagian, untuk cek susunan visual yang berulang. */
+export const ciriVisual = (n: NaskahApaPun): string[] =>
+  adalahCerita(n) ? n.shot.map((s) => `c:${s.set}|${s.set === 'alam' || s.set === 'angkasa' ? s.varian : n.era}`) : n.adegan.map((a) => (a.layar?.length ? `p:${a.peraga}` : `k:${a.latar}|${a.pose}`))
+
+/** Latar pembuka (untuk pola beruntun). */
+export const latarPembuka = (n: NaskahApaPun) => (adalahCerita(n) ? `${n.shot[0]?.set}` : n.adegan[0]?.latar)

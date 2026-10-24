@@ -1,6 +1,9 @@
 import { mkdirSync, writeFileSync } from 'node:fs'
 import type { Video } from '../db.ts'
-import { PENUTUP_DETIK, type Kata, type Naskah } from '../../remotion/tipe.ts'
+import { PENUTUP_DETIK, type Kata } from '../../remotion/tipe.ts'
+import { durasiCerita } from '../../remotion/cerita/Cerita.tsx'
+import type { KataCerita } from '../../remotion/cerita/tipe.ts'
+import { adalahCerita, narasiDari, type NaskahApaPun } from '../format.ts'
 import { BAHASA } from '../bahasa.ts'
 
 type Alignment = {
@@ -10,8 +13,8 @@ type Alignment = {
 }
 
 export async function agenSuara(v: Video) {
-  const naskah: Naskah = JSON.parse(v.naskah!)
-  const teks = naskah.adegan.map((a) => a.narasi.trim()).join(' ')
+  const naskah: NaskahApaPun = JSON.parse(v.naskah!)
+  const teks = narasiDari(naskah).map((n) => n.trim()).join(' ')
 
   // Jalur suara: langganan ElevenLabs sendiri, atau ElevenLabs lewat fal.ai (bayar per pemakaian).
   const lewat = process.env.SUARA_LEWAT || (process.env.ELEVENLABS_API_KEY ? 'elevenlabs' : process.env.FAL_KEY ? 'fal' : 'tanpa')
@@ -51,13 +54,28 @@ export async function agenSuara(v: Video) {
 
 const BATAS_DETIK = 59
 
+/** Format cerita: tiap kata diberi nomor shot, dihitung dari jumlah kata narasi tiap shot. */
+export function kataPerShot(naskah: NaskahApaPun, kata: Kata[]): KataCerita[] {
+  const batas: number[] = []
+  let total = 0
+  for (const n of narasiDari(naskah)) batas.push((total += n.split(/\s+/).filter(Boolean).length))
+  return kata.map((k, i) => {
+    const shot = batas.findIndex((b) => i < b)
+    return { ...k, shot: shot === -1 ? batas.length - 1 : shot }
+  })
+}
+
 /** Cek durasi di sini (murah), sebelum render video yang mahal. */
-function lanjut(v: Video, audio_path: string | null, kata: Kata[]) {
-  const durasi = (kata.at(-1)?.selesai ?? 0) + 1.2 + PENUTUP_DETIK
+function lanjut(v: Video, audio_path: string | null, kataMentah: Kata[]) {
+  const naskah: NaskahApaPun = JSON.parse(v.naskah!)
+  const cerita = adalahCerita(naskah)
+  const kata = cerita ? kataPerShot(naskah, kataMentah) : kataMentah
+  const durasi = cerita ? durasiCerita(naskah, kata as KataCerita[]) : (kata.at(-1)?.selesai ?? 0) + 1.2 + PENUTUP_DETIK
   if (durasi > BATAS_DETIK) {
     return { tahap: 'naskah', revisi: v.revisi + 1, catatan: `Suara: durasi ${durasi.toFixed(0)} detik, maksimal ${BATAS_DETIK}. Pendekkan narasi.` }
   }
-  return { audio_path, kata: JSON.stringify(kata), tahap: 'ilustrasi' }
+  // Format cerita tidak memakai foto: langsung ke animasi.
+  return { audio_path, kata: JSON.stringify(kata), tahap: cerita ? 'animasi' : 'ilustrasi' }
 }
 
 /** Gabungkan waktu per huruf dari ElevenLabs menjadi waktu per kata. */

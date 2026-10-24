@@ -1,5 +1,6 @@
 import { db, catat, type Video } from './db.ts'
 import { bacaGaya, tambahGaya } from './gaya.ts'
+import { narasiDari } from './format.ts'
 
 // Alat kerja para manajer (sesi Claude Code di folder kantor/).
 // Sengaja TIDAK ada perintah setujui, hapus, atau upload: itu hak Bos lewat dashboard.
@@ -43,7 +44,7 @@ switch (perintah) {
     if (!v) throw new Error(`Video #${arg[0]} tidak ada`)
     console.log(ringkas(v))
     console.log(`Topik: ${v.topik}\nSeri: ${v.seri ?? '-'}\nCatatan: ${v.catatan ?? '-'}`)
-    if (v.naskah) console.log(`\nNaskah:\n${JSON.parse(v.naskah).adegan.map((a: { narasi: string }, i: number) => `${i + 1}. ${a.narasi}`).join('\n')}`)
+    if (v.naskah) console.log(`\nNaskah:\n${narasiDari(JSON.parse(v.naskah)).map((n, i) => `${i + 1}. ${n}`).join('\n')}`)
     if (v.paket) console.log(`\nPaket: ${v.paket}`)
     const log = db.prepare('SELECT waktu, agen, pesan FROM log WHERE video_id = ? ORDER BY id').all(v.id) as { waktu: string; agen: string; pesan: string }[]
     console.log(`\nRiwayat:\n${log.map((l) => `  ${l.waktu} ${l.agen}: ${l.pesan}`).join('\n')}`)

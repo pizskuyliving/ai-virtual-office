@@ -9,6 +9,8 @@ import { PENUTUP_DETIK, type Kata, type PropsShort } from '../../remotion/tipe.t
 import { CHANNEL_HANDLE, CHANNEL_NAMA } from '../bahasa.ts'
 import { siapkanAudio } from '../audio-sintetis.ts'
 import { catat } from '../db.ts'
+import { adalahCerita } from '../format.ts'
+import type { PropsCerita } from '../../remotion/cerita/Cerita.tsx'
 
 // Bundling (webpack) berat di RAM dan waktu, jadi cukup sekali per proses.
 // Ubah file di remotion/? Restart server supaya bundle dibuat ulang.
@@ -19,14 +21,20 @@ const ambilBundle = () =>
 
 export async function agenAnimasi(v: Video) {
   const kata: Kata[] = JSON.parse(v.kata!)
-  const inputProps: PropsShort = {
-    naskah: JSON.parse(v.naskah!),
-    audio: v.audio_path,
-    kata,
-    durasi: (kata.at(-1)?.selesai ?? 30) + 1.2 + PENUTUP_DETIK,
-    gambar: v.gambar ? JSON.parse(v.gambar) : undefined,
-    channel: { nama: CHANNEL_NAMA, handle: CHANNEL_HANDLE },
-  }
+  const naskah = JSON.parse(v.naskah!)
+  // Dua komposisi: Cerita (cerita pilihan) dan Short (tipografi/kartun), dikenali dari bentuk naskahnya.
+  const cerita = adalahCerita(naskah)
+  const inputProps: PropsShort | PropsCerita = cerita
+    ? { naskah, audio: v.audio_path, kata: kata as PropsCerita['kata'], handle: CHANNEL_HANDLE }
+    : {
+        naskah,
+        audio: v.audio_path,
+        kata,
+        durasi: (kata.at(-1)?.selesai ?? 30) + 1.2 + PENUTUP_DETIK,
+        gambar: v.gambar ? JSON.parse(v.gambar) : undefined,
+        channel: { nama: CHANNEL_NAMA, handle: CHANNEL_HANDLE },
+      }
+  const gambar = cerita ? [] : ((inputProps as PropsShort).gambar ?? [])
 
   const serveUrl = await ambilBundle()
   // Bundle dibuat sekali; audio baru disalin ke folder public di dalam bundle itu.
@@ -36,17 +44,30 @@ export async function agenAnimasi(v: Video) {
     copyFileSync(join('remotion/public', v.audio_path), tujuan)
   }
   // Gambar dari Ilustrator juga disalin ke bundle, sama seperti audio.
-  for (const g of inputProps.gambar ?? []) {
+  for (const g of gambar) {
     if (!g) continue
     const tujuan = join(serveUrl, 'public', g)
     mkdirSync(dirname(tujuan), { recursive: true })
     copyFileSync(join('remotion/public', g), tujuan)
   }
+  // Mode grafis 'angle' merender gambar vektor ~20x lebih cepat daripada 'swangle' di CPU tanpa GPU.
+  // Kalau gagal di server tertentu, ulangi sekali dengan 'swangle' (atau atur RENDER_GL di .env).
+  const gl = (process.env.RENDER_GL || 'angle') as 'angle' | 'swangle'
+  try {
+    return await render(v, serveUrl, cerita ? 'Cerita' : 'Short', inputProps, gl)
+  } catch (e) {
+    if (gl === 'swangle') throw e
+    catat(v.id, 'Dewi', `render mode ${gl} gagal (${e instanceof Error ? e.message.slice(0, 200) : e}), ulangi dengan swangle`)
+    return render(v, serveUrl, cerita ? 'Cerita' : 'Short', inputProps, 'swangle')
+  }
+}
+
+async function render(v: Video, serveUrl: string, id: string, inputProps: PropsShort | PropsCerita, gl: 'angle' | 'swangle') {
   const opsiBrowser = {
     browserExecutable: process.env.REMOTION_BROWSER || null,
-    chromiumOptions: { gl: 'swangle' as const },
+    chromiumOptions: { gl },
   }
-  const composition = await selectComposition({ serveUrl, id: 'Short', inputProps, ...opsiBrowser })
+  const composition = await selectComposition({ serveUrl, id, inputProps, ...opsiBrowser })
 
   mkdirSync('out', { recursive: true })
   const video_path = `out/${v.id}.mp4`

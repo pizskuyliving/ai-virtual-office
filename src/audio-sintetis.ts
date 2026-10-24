@@ -7,7 +7,7 @@ import { MUSIK } from '../remotion/tipe.ts'
 const RATE = 32000
 const FOLDER = 'remotion/public/sfx'
 // Naikkan angka ini kalau rumus suara diubah, supaya file lama dibuat ulang.
-const VERSI = 3
+const VERSI = 4
 
 function simpanWav(nama: string, data: Float32Array) {
   let puncak = 0
@@ -339,7 +339,211 @@ function tutup() {
   return out
 }
 
-export const FILE_SFX = ['whoosh', 'pop', 'ding', 'boom', 'klik', 'kilau', 'ketik', 'dentum', 'swipe', 'tutup', ...MUSIK.map((m) => `musik-${m}` as const)] as const
+// ---------- suasana (loop 8 detik) dan efek untuk format cerita ----------
+
+/** Derau yang disaring lolos-bawah: makin kecil a, makin berat/gelap suaranya. */
+function saring(n: number, seed: number, a: number) {
+  const acak = derau(seed)
+  const out = new Float32Array(n)
+  let lp = 0
+  for (let i = 0; i < n; i++) {
+    lp += a * (acak() - lp)
+    out[i] = lp
+  }
+  return out
+}
+
+/** Sambungan loop mulus: ujung dipudar silang dengan awal. */
+function loopMulus(x: Float32Array) {
+  const sil = Math.round(RATE * 0.5)
+  const n = x.length - sil
+  const out = new Float32Array(n)
+  for (let i = 0; i < n; i++) out[i] = x[i]
+  for (let i = 0; i < sil; i++) out[i] = x[i] * (i / sil) + x[n + i] * (1 - i / sil)
+  return out
+}
+
+const PANJANG_SUASANA = RATE * 8.5
+
+/** Dengung ruangan: derau rendah + dengung 60 Hz samar. */
+function ambDalam() {
+  const b = saring(PANJANG_SUASANA, 61, 0.02)
+  for (let i = 0; i < b.length; i++) b[i] = b[i] * 2 + 0.05 * Math.sin((2 * Math.PI * 60 * i) / RATE)
+  return loopMulus(b)
+}
+
+/** Kota: gumam keramaian (derau pita tengah yang berdenyut) + langkah dan ketukan jauh. */
+function ambKota() {
+  const b = saring(PANJANG_SUASANA, 62, 0.12)
+  const r = saring(PANJANG_SUASANA, 63, 0.01)
+  const acak = derau(64)
+  for (let i = 0; i < b.length; i++) {
+    const t = i / RATE
+    b[i] = (b[i] - r[i]) * (0.6 + 0.4 * Math.sin(t * 1.3) * Math.sin(t * 0.7))
+  }
+  for (let k = 0; k < 14; k++) {
+    const a = Math.floor(((acak() + 1) / 2) * (b.length - RATE))
+    for (let i = 0; i < 1200; i++) b[a + i] += Math.sin(i * 0.25) * Math.exp(-i / 200) * 0.25
+  }
+  return loopMulus(b)
+}
+
+/** Alam: angin naik-turun + kicau burung sesekali. */
+function ambAlam() {
+  const b = saring(PANJANG_SUASANA, 65, 0.03)
+  const acak = derau(66)
+  for (let i = 0; i < b.length; i++) b[i] *= 1.5 * (0.5 + 0.5 * Math.sin((i / RATE) * 0.6))
+  for (let k = 0; k < 7; k++) {
+    const a = Math.floor(((acak() + 1) / 2) * (b.length - RATE))
+    const f0 = 2600 + ((acak() + 1) / 2) * 1500
+    for (let c = 0; c < 3; c++) {
+      const m = a + c * 2600
+      for (let i = 0; i < 2000; i++) b[m + i] += Math.sin((2 * Math.PI * (f0 + 900 * Math.sin(i / 120)) * i) / RATE) * Math.sin((Math.PI * i) / 2000) * 0.12
+    }
+  }
+  return loopMulus(b)
+}
+
+/** Laut: ombak datang dan pergi tiap ~4 detik. */
+function ambLaut() {
+  const b = saring(PANJANG_SUASANA, 67, 0.08)
+  for (let i = 0; i < b.length; i++) {
+    const t = i / RATE
+    b[i] *= 0.25 + 0.75 * Math.max(0, Math.sin((t / 4.25) * Math.PI * 2)) ** 2
+  }
+  return loopMulus(b)
+}
+
+/** Luar angkasa: dengung sangat rendah dengan nada yang bergeser pelan. */
+function ambAngkasa() {
+  const n = PANJANG_SUASANA
+  const out = new Float32Array(n)
+  const r = saring(n, 68, 0.004)
+  for (let i = 0; i < n; i++) {
+    const t = i / RATE
+    out[i] = 0.4 * Math.sin(2 * Math.PI * 55 * t + Math.sin(t * 0.5) * 2) + 0.25 * Math.sin(2 * Math.PI * 82.4 * t) * (0.5 + 0.5 * Math.sin(t * 0.37)) + r[i] * 3
+  }
+  return loopMulus(out)
+}
+
+/** Bawah air: dengung teredam + gelembung. */
+function ambAir() {
+  const b = saring(PANJANG_SUASANA, 69, 0.008)
+  const acak = derau(70)
+  for (let i = 0; i < b.length; i++) b[i] *= 3
+  for (let k = 0; k < 30; k++) {
+    const a = Math.floor(((acak() + 1) / 2) * (b.length - RATE))
+    const f = 500 + ((acak() + 1) / 2) * 900
+    for (let i = 0; i < 1600; i++) b[a + i] += Math.sin((2 * Math.PI * f * (1 + i / 3000) * i) / RATE) * Math.exp(-i / 400) * 0.15
+  }
+  return loopMulus(b)
+}
+
+/** Hujan: desis lebat dengan tetesan. */
+function ambHujan() {
+  const b = saring(PANJANG_SUASANA, 71, 0.5)
+  const r = saring(PANJANG_SUASANA, 72, 0.05)
+  for (let i = 0; i < b.length; i++) b[i] = (b[i] - r[i]) * 0.8 + r[i] * 0.6
+  return loopMulus(b)
+}
+
+/** Api: gemeretak acak di atas gemuruh rendah. */
+function ambApi() {
+  const b = saring(PANJANG_SUASANA, 73, 0.015)
+  const acak = derau(74)
+  for (let i = 0; i < b.length; i++) b[i] *= 2.2
+  for (let k = 0; k < 160; k++) {
+    const a = Math.floor(((acak() + 1) / 2) * (b.length - 400))
+    const v = 0.2 + ((acak() + 1) / 2) * 0.5
+    for (let i = 0; i < 300; i++) b[a + i] += acak() * Math.exp(-i / 40) * v
+  }
+  return loopMulus(b)
+}
+
+/** Gemuruh panjang (gempa, letusan, banjir). */
+function gemuruh() {
+  const n = Math.round(RATE * 2.6)
+  const b = saring(n, 75, 0.01)
+  for (let i = 0; i < n; i++) {
+    const t = i / RATE
+    b[i] = b[i] * 5 * Math.min(1, t / 0.3) * Math.exp(-Math.max(0, t - 0.8) * 1.6) + 0.3 * Math.sin(2 * Math.PI * 38 * t) * Math.exp(-t * 1.2)
+  }
+  return b
+}
+
+/** Guntur: retakan tajam lalu gemuruh. */
+function guntur() {
+  const n = Math.round(RATE * 2.4)
+  const tajam = saring(n, 76, 0.6)
+  const berat = saring(n, 77, 0.02)
+  const out = new Float32Array(n)
+  for (let i = 0; i < n; i++) {
+    const t = i / RATE
+    out[i] = tajam[i] * Math.exp(-t * 18) * 1.4 + berat[i] * 5 * Math.exp(-t * 1.5) * Math.min(1, t / 0.05)
+  }
+  return out
+}
+
+/** Langkah kaki (loop 1 detik, dua langkah). */
+function langkah() {
+  const n = RATE
+  const out = new Float32Array(n)
+  const acak = derau(78)
+  for (const a of [0, 0.5]) {
+    const m = Math.round(a * RATE)
+    let lp = 0
+    for (let i = 0; i < 2400; i++) {
+      lp += 0.2 * (acak() - lp)
+      out[m + i] += (lp * 1.5 + Math.sin(i * 0.03) * 0.5) * Math.exp(-i / 420)
+    }
+  }
+  return out
+}
+
+/** Riser: desis naik menjelang layar tebakan. */
+function naik() {
+  const n = Math.round(RATE * 1.2)
+  const out = new Float32Array(n)
+  const acak = derau(79)
+  let lp = 0
+  let fase = 0
+  for (let i = 0; i < n; i++) {
+    const t = i / n
+    lp += (0.02 + 0.4 * t * t) * (acak() - lp)
+    fase += (2 * Math.PI * (200 + 1200 * t * t)) / RATE
+    out[i] = (lp * 0.9 + Math.sin(fase) * 0.15) * t ** 1.5
+  }
+  return out
+}
+
+/** Hentakan rendah dramatis saat pertanyaan muncul. */
+function dun() {
+  const n = Math.round(RATE * 1.6)
+  const out = new Float32Array(n)
+  const acak = derau(80)
+  let lp = 0
+  for (let i = 0; i < n; i++) {
+    const t = i / RATE
+    lp += 0.05 * (acak() - lp)
+    out[i] = (Math.sin(2 * Math.PI * 49 * t) + 0.5 * Math.sin(2 * Math.PI * 98 * t)) * Math.exp(-t * 2.4) + lp * 2 * Math.exp(-t * 6)
+  }
+  return out
+}
+
+/** Detak jam untuk hitung mundur. */
+function tik() {
+  const n = Math.round(RATE * 0.12)
+  const out = new Float32Array(n)
+  for (let i = 0; i < n; i++) {
+    const t = i / RATE
+    out[i] = (Math.sin(2 * Math.PI * 1800 * t) * 0.6 + Math.sin(2 * Math.PI * 3100 * t) * 0.3) * Math.exp(-t * 90)
+  }
+  return out
+}
+
+const SUASANA_CERITA = { 'amb-dalam': ambDalam, 'amb-kota': ambKota, 'amb-alam': ambAlam, 'amb-laut': ambLaut, 'amb-angkasa': ambAngkasa, 'amb-air': ambAir, 'amb-hujan': ambHujan, 'amb-api': ambApi, gemuruh, guntur, langkah, naik, dun, tik } as const
+
+export const FILE_SFX = ['whoosh', 'pop', 'ding', 'boom', 'klik', 'kilau', 'ketik', 'dentum', 'swipe', 'tutup', ...(Object.keys(SUASANA_CERITA) as (keyof typeof SUASANA_CERITA)[]), ...MUSIK.map((m) => `musik-${m}` as const)] as const
 
 /** Buat semua file suara kalau belum ada. Aman dipanggil berkali-kali. */
 export function siapkanAudio() {
@@ -356,6 +560,7 @@ export function siapkanAudio() {
   simpanWav('dentum.wav', dentum())
   simpanWav('swipe.wav', swipe())
   simpanWav('tutup.wav', tutup())
+  for (const [nama, buat] of Object.entries(SUASANA_CERITA)) simpanWav(`${nama}.wav`, buat())
   for (const m of MUSIK) simpanWav(`musik-${m}.wav`, musik(m))
   writeFileSync(tanda, '')
 }

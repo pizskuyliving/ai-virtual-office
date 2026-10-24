@@ -5,12 +5,17 @@ import { bacaGaya } from '../gaya.ts'
 import { aturanBahasa, aturanTema } from '../bahasa.ts'
 import { ringkasanUntukNaskah, videoSebelumnya } from '../kemiripan.ts'
 import { cekAngkaLayar, rapikanTahun } from '../konsisten.ts'
+import { adalahCerita, formatAktif } from '../format.ts'
+import { agenNaskahCerita } from './naskah-cerita.ts'
 
 // Target 25-35 detik: data channel (Okt 2026) menunjukkan video 40 detik jauh lebih banyak ditonton
 // daripada yang 46-49 detik. Shorts pendek lebih sering ditonton sampai habis dan diulang.
 const MAKS_KATA = 80
 
 export async function agenNaskah(v: Video) {
+  // Revisi naskah lama tetap di formatnya sendiri; naskah baru mengikuti format pilihan Bos di dashboard.
+  const cerita = v.naskah ? adalahCerita(JSON.parse(v.naskah)) : formatAktif() === 'cerita'
+  if (cerita) return agenNaskahCerita(v)
   const sebelumnya = ringkasanUntukNaskah(videoSebelumnya(v.id))
   const sistem = [
       'Kamu penulis naskah YouTube Shorts yang santai, jelas, dan bikin penasaran.',

@@ -1,0 +1,99 @@
+import { tanyaClaude } from '../claude.ts'
+import { catat, type Video } from '../db.ts'
+import { MUSIK } from '../../remotion/tipe.ts'
+import { CUACA, EKSPRESI, GERAK, KAMERA, NaskahCerita, PERISTIWA, SET, VARIAN } from '../../remotion/cerita/tipe.ts'
+import { bacaGaya } from '../gaya.ts'
+import { aturanBahasa, aturanTema } from '../bahasa.ts'
+import { ringkasanUntukNaskah, videoSebelumnya } from '../kemiripan.ts'
+import { angkaDi } from '../konsisten.ts'
+import { jumlahKata } from '../format.ts'
+
+// Penulis naskah format "cerita pilihan": satu cerita utuh per video dengan penonton sebagai tokoh ("you").
+// Struktur: hook -> cerita yang memanas -> keputusan/tebakan A atau B -> jawaban dari fakta -> twist.
+// Video jadi kira-kira 30-40 detik: narasi + jeda tebakan 2,6 detik + kartu penutup 3 detik.
+const MIN_KATA = 50
+const MAKS_KATA = 85
+
+export const SISTEM_CERITA = () =>
+  [
+    'Kamu penulis cerita YouTube Shorts kelas atas: storytelling yang membuat orang berhenti scroll, menonton sampai habis, lalu berkomentar.',
+    aturanBahasa(),
+    aturanTema(),
+    'FORMAT: penonton adalah tokoh utama ("you"), kalimat masa kini, sudut orang kedua. Topik apa pun bisa: sains, tubuh manusia, luar angkasa, hewan, alam, teknologi, sejarah, benda sehari-hari. Ubah fakta menjadi situasi yang dialami penonton, mis. "You stop sleeping. Day 3...", "You\'re on the Titanic. It\'s 11:40 PM.", "You fall into a black hole.", "You swallow a piece of gum."',
+    `PANJANG: total narasi ${MIN_KATA + 10}-${MAKS_KATA - 5} kata (hitung!), 6-9 shot, tiap narasi 1-2 kalimat pendek (maks 12 kata per kalimat).`,
+    'STRUKTUR WAJIB (kolom peran):',
+    '1. hook (shot 1): langsung di tengah situasi, maksimal 9 kata, ada taruhan atau keanehan yang membuat penasaran. Jangan buka dengan "Did you know", "Imagine", tahun, atau pengantar. hook_layar = 3-6 kata KAPITAL yang tampil besar di frame pertama dan bisa dipahami TANPA suara (sering berupa versi pendek hook, mis. "YOU HAVE 18 HOURS LEFT"). Diam-diam tulis 3 hook, pilih yang paling kuat.',
+    '2. cerita (2-3 shot): naikkan ketegangan bertahap. Tiap shot menambah satu fakta nyata yang konkret (angka, waktu, rasa, akibat) dan membuka pertanyaan baru. Pakai detail indrawi dan tekanan waktu. Hindari kalimat umum yang tidak membawa fakta.',
+    '3. keputusan (tepat 1 shot): ajukan pilihan atau tebakan A atau B yang benar-benar menggoda, sebaiknya jawaban yang benar berlawanan dengan intuisi supaya penonton salah tebak dan ingin berkomentar. Narasinya diakhiri pertanyaan singkat. Setelah shot ini video berhenti 2,6 detik menampilkan layar pilihan dengan hitung mundur.',
+    '4. jawaban (shot tepat setelah keputusan): jawab langsung ("Run." / "The giant one.") lalu alasan dari fakta riset.',
+    '5. twist (shot terakhir): fakta paling mengejutkan yang belum disebut, sebaiknya menyambung kembali ke hook (loop) supaya orang ingin menonton ulang. Boleh ada 0-1 shot cerita di antara jawaban dan twist.',
+    'Jangan menutup dengan ajakan follow/subscribe; kartu penutup channel dan pertanyaan komentar sudah otomatis.',
+    'FAKTA: hanya pakai fakta dari riset. Semua angka, waktu, nama, tempat, dan jawaban keputusan harus didukung riset. Detail cerita yang dibayangkan (apa yang "you" lihat atau rasakan) boleh, asalkan tidak menambah klaim fakta baru. Jangan memakai mitos dari riset kecuali untuk membantahnya.',
+    'VISUAL (semua digambar otomatis, pilih yang paling menggambarkan isi shot):',
+    `- set: ${SET.join(', ')}. varian: ${VARIAN.join(', ')}. era menentukan gaya rumah, jalan, kapal, dan pakaian.`,
+    `- waktu, cuaca (${CUACA.join(', ')}), peristiwa (${PERISTIWA.join(', ')}): peristiwa hanya kalau benar-benar terjadi di cerita.`,
+    `- kamera: ${KAMERA.join(', ')}. Variasikan: lebar untuk tempat baru, dekat untuk emosi atau keputusan, langit untuk peristiwa di kejauhan. Jangan pakai jenis kamera yang sama di 3 shot berturut-turut.`,
+    `- tokoh: "kamu" muncul di hampir semua shot. Tokoh pendamping a/b (maks 2) hanya kalau membantu cerita (tetangga, dokter, kapten). Gerak: ${GERAK.join(', ')}. Ekspresi: ${EKSPRESI.join(', ')}. menghadap membelakangi saat tokoh menatap peristiwa di kejauhan. bicara=true hanya jika narasi mengutip ucapan tokoh itu (setelah titik dua atau dalam tanda kutip).`,
+    '- benda: 1 emoji untuk benda penting yang tidak bisa digambar set (mis. 🥤 untuk soda, 🧠 untuk otak, 💊), kosongkan kalau tidak perlu. Maksimal di 3 shot.',
+    '- hud: isi di shot 1 (label hari/tanggal singkat, jam atau hitungan, tempat) dan setiap kali waktu/tempat berganti; selain itu null. Untuk topik tanpa waktu jelas, pakai hitungan yang relevan (mis. label "DAY 3", jam "72 HRS", tempat "YOUR BODY").',
+    '- fakta: kartu REAL FACT di 2-3 shot berisi fakta terpenting (maks 7 kata) dan sumber singkat (nama lembaga/tokoh, mis. "NASA", "Pliny the Younger"). Angka di kartu harus sama dengan narasi atau riset.',
+    '- bahaya: 0-5, naik menjelang keputusan; pakai 0 di semua shot kalau cerita tidak berbahaya.',
+    `- musik (${MUSIK.join(', ')}): pilih dari emosi utama cerita. Kalau dua video sebelumnya memakai musik yang sama, pilih yang lain.`,
+    '- keputusan.tanya maks 5 kata, a dan b maks 3 kata. pertanyaan = pertanyaan komentar penutup yang mudah dijawab (mis. "Would you have survived?").',
+    'Setiap video harus punya situasi dan sudut sendiri, jangan meniru struktur kalimat video sebelumnya.',
+  ].join('\n')
+
+/** Pemeriksaan mesin untuk naskah cerita. Kosong = aman. */
+export function cekCerita(n: NaskahCerita, riset: string): string[] {
+  const masalah: string[] = []
+  const peran = n.shot.map((s) => s.peran)
+  if (peran[0] !== 'hook') masalah.push('shot 1 harus berperan hook')
+  const iK = peran.indexOf('keputusan')
+  if (iK < 0 || peran.lastIndexOf('keputusan') !== iK) masalah.push('harus ada tepat 1 shot keputusan')
+  else if (peran[iK + 1] !== 'jawaban') masalah.push('shot setelah keputusan harus berperan jawaban')
+  if (peran.at(-1) !== 'twist') masalah.push('shot terakhir harus berperan twist')
+  const kata = jumlahKata(n)
+  if (kata > MAKS_KATA) masalah.push(`narasi ${kata} kata, maksimal ${MAKS_KATA}`)
+  if (kata < MIN_KATA) masalah.push(`narasi ${kata} kata, minimal ${MIN_KATA}`)
+  const panjang = (nama: string, teks: string | undefined, maks: number) => {
+    if (teks && teks.length > maks) masalah.push(`${nama} "${teks}" ${teks.length} huruf, maksimal ${maks}`)
+  }
+  panjang('hook_layar', n.hook_layar, 40)
+  panjang('keputusan.tanya', n.keputusan.tanya, 34)
+  panjang('keputusan.a', n.keputusan.a, 20)
+  panjang('keputusan.b', n.keputusan.b, 20)
+  panjang('pertanyaan', n.pertanyaan, 60)
+  if (n.tokoh.length > 2) masalah.push('maksimal 2 tokoh pendamping')
+  const ids = new Set(n.tokoh.map((t) => t.id))
+  const dariRiset = new Set(angkaDi(riset))
+  n.shot.forEach((s, i) => {
+    panjang(`shot ${i + 1} fakta`, s.fakta?.teks, 48)
+    panjang(`shot ${i + 1} fakta.sumber`, s.fakta?.sumber, 40)
+    panjang(`shot ${i + 1} hud.tempat`, s.hud?.tempat, 22)
+    panjang(`shot ${i + 1} hud.label`, s.hud?.label, 14)
+    panjang(`shot ${i + 1} hud.jam`, s.hud?.jam, 8)
+    if (s.tokoh.length > 3) masalah.push(`shot ${i + 1}: maksimal 3 tokoh`)
+    for (const t of s.tokoh) if (t.id !== 'kamu' && !ids.has(t.id)) masalah.push(`shot ${i + 1}: tokoh "${t.id}" tidak ada di daftar tokoh`)
+    if (new Set(s.tokoh.map((t) => t.posisi)).size !== s.tokoh.length) masalah.push(`shot ${i + 1}: dua tokoh di posisi yang sama`)
+    const sah = new Set([...angkaDi(s.narasi), ...dariRiset])
+    for (const x of angkaDi(s.fakta?.teks ?? '')) if (!sah.has(x)) masalah.push(`shot ${i + 1}: angka "${x}" di kartu fakta tidak ada di narasi shot itu maupun riset`)
+  })
+  return masalah
+}
+
+export async function agenNaskahCerita(v: Video) {
+  const sebelumnya = ringkasanUntukNaskah(videoSebelumnya(v.id))
+  const sistem = [SISTEM_CERITA(), sebelumnya && `\nVideo sebelumnya. Jangan memakai situasi pembuka, struktur, atau set pembuka yang mirip:\n${sebelumnya}`, bacaGaya() && `\nAturan gaya dari Bos (wajib diikuti):\n${bacaGaya()}`].filter(Boolean).join('\n')
+  const pesan = `Topik: ${v.topik}\n\nRiset:\n${v.riset}\n\nCatatan revisi dari QC/Bos (jika ada): ${v.catatan ?? '-'}`
+  let naskah = await tanyaClaude({ sistem, pesan, skema: NaskahCerita })
+  let masalah = cekCerita(naskah, v.riset ?? '')
+  if (masalah.length) {
+    catat(v.id, 'Sekar', `perbaiki naskah cerita: ${masalah.join('; ')}`)
+    naskah = await tanyaClaude({ sistem, pesan: `${pesan}\n\nNaskah sebelumnya:\n${JSON.stringify(naskah)}\n\nPerbaiki masalah ini dan kembalikan naskah lengkap:\n- ${masalah.join('\n- ')}`, skema: NaskahCerita })
+    masalah = cekCerita(naskah, v.riset ?? '')
+    if (masalah.length) throw new Error(`Naskah cerita belum sesuai: ${masalah.join('; ')}`)
+  }
+  // Tokoh pendamping yang tidak muncul di shot mana pun dibuang supaya data rapi.
+  naskah.tokoh = naskah.tokoh.filter((t) => naskah.shot.some((s) => s.tokoh.some((x) => x.id === t.id)))
+  return { naskah: JSON.stringify(naskah), catatan: null, tahap: 'suara' }
+}

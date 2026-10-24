@@ -1,91 +1,134 @@
-import { AbsoluteFill, Audio, Img, interpolate, Sequence, spring, staticFile, useCurrentFrame, useVideoConfig } from 'remotion'
-import { Boneka, berkedip, poseGerak } from './Boneka'
-import type { Episode, Shot } from './episode'
-import { acak, BatuJatuh, LENSA_JALAN, LENSA_RUMAH, posisiTokoh, setJalan, setRumah } from './Set'
+import { useMemo } from 'react'
+import { AbsoluteFill, Audio, interpolate, Sequence, spring, staticFile, useCurrentFrame, useVideoConfig } from 'remotion'
+import { Penutup, Watermark } from '../Penutup'
+import { PENUTUP_DETIK } from '../tipe'
+import { Boneka, berkedip, MERAH_MEREK, poseGerak, type Kostum } from './Boneka'
+import { kostumKamu, kostumTokoh } from './kostum'
+import { buatSet, Cuaca, TINGGI_BONEKA, posisiTokoh, type HasilSet, type Suasana } from './Set'
+import { JEDA_KEPUTUSAN, type KataCerita, type NaskahCerita, type Shot } from './tipe'
 
-// Format "cerita pilihan": penonton jadi tokoh ("you"), penanda waktu dan tempat di pojok,
-// potongan kamera per kalimat, subtitle 1-2 kata dengan kata yang diucapkan berwarna kuning,
-// dan ditutup layar "WHAT WOULD YOU DO?" dengan dua pilihan untuk dijawab di komentar.
+// Format "cerita pilihan" bergaya Brain Bites: penonton jadi tokoh ("you", syal merah khas channel),
+// penanda waktu dan tempat, meter bahaya, kartu REAL FACT bersumber, subtitle dengan kata aktif di pita merah,
+// lalu jeda tebakan dengan hitung mundur, jawaban dari fakta, twist, dan kartu penutup channel.
 
 const jepit = { extrapolateLeft: 'clamp', extrapolateRight: 'clamp' } as const
 const halus = (t: number) => (t < 0.5 ? 4 * t ** 3 : 1 - (-2 * t + 2) ** 3 / 2)
-const KUNING = '#E9F24B'
+const KRIM = '#FFF4DC'
+const TINTA = '#2A2320'
+const TOSKA = '#2BB3C0'
 
-export type KataWaktu = { kata: string; mulai: number; selesai: number; shot: number }
-export type PropsCerita = { episode: Episode; kata: KataWaktu[]; durasi: number; audio: string | null; handle: string }
+export type PropsCerita = {
+  naskah: NaskahCerita
+  /** Waktu kata dari rekaman suara (belum digeser jeda). */
+  kata: KataCerita[]
+  audio: string | null
+  handle: string
+}
 
-/** Lama layar pilihan setelah narasi terakhir selesai. */
-export const TAHAN_PILIHAN = 3.2
+/** Garis waktu: kata setelah shot keputusan digeser sejauh jeda tebakan. */
+export function garisWaktu(naskah: NaskahCerita, kataAsli: KataCerita[]) {
+  const iKeputusan = naskah.shot.findIndex((s) => s.peran === 'keputusan')
+  const akhirKeputusan = iKeputusan >= 0 ? Math.max(0, ...kataAsli.filter((k) => k.shot === iKeputusan).map((k) => k.selesai)) : -1
+  const potong = iKeputusan >= 0 ? akhirKeputusan + 0.15 : Infinity
+  const jeda = iKeputusan >= 0 ? JEDA_KEPUTUSAN : 0
+  const kata = kataAsli.map((k) => (k.mulai >= potong ? { ...k, mulai: k.mulai + jeda, selesai: k.selesai + jeda } : k))
+  const akhirBicara = kata.at(-1)?.selesai ?? 10
+  const durasi = akhirBicara + 0.7 + PENUTUP_DETIK
+  // Batas shot: mulai di kata pertamanya, selesai saat shot berikutnya mulai. Shot keputusan ikut menampung jeda.
+  const batas = naskah.shot.map((_, i) => {
+    const pertama = kata.find((k) => k.shot === i)
+    const berikut = kata.find((k) => k.shot > i)
+    return { mulai: i === 0 ? 0 : (pertama?.mulai ?? 0) - 0.1, selesai: berikut ? berikut.mulai - 0.1 : durasi }
+  })
+  return { kata, durasi, batas, iKeputusan, potong, jeda, akhirBicara }
+}
 
-/** Perkiraan waktu kata tanpa rekaman suara (pilot). Dengan ElevenLabs, waktu datang dari alignment. */
-export function perkiraanKata(ep: Episode) {
-  const kata: KataWaktu[] = []
-  let t = 0.25
-  ep.shot.forEach((s, i) => {
-    for (const k of s.narasi.split(/\s+/)) {
+/** Perkiraan waktu kata tanpa rekaman suara (pratinjau). */
+export function perkiraanKata(n: NaskahCerita): KataCerita[] {
+  const kata: KataCerita[] = []
+  let t = 0.2
+  n.shot.forEach((s, i) => {
+    for (const k of s.narasi.split(/\s+/).filter(Boolean)) {
       const lama = 0.13 + 0.042 * k.replace(/[^a-z]/gi, '').length
       kata.push({ kata: k, mulai: t, selesai: t + lama, shot: i })
-      t += lama + (/[,:]$/.test(k) ? 0.22 : 0.03)
+      t += lama + (/[,:]$/.test(k) ? 0.22 : /[.?!]$/.test(k) ? 0.35 : 0.03)
     }
-    t += 0.45
+    t += 0.25
   })
-  return { kata, durasi: t + TAHAN_PILIHAN }
+  return kata
 }
 
-/** Batas waktu tiap shot: mulai di kata pertamanya (shot pertama di 0), selesai saat shot berikutnya mulai. */
-function batasShot(kata: KataWaktu[], n: number, durasi: number) {
-  return Array.from({ length: n }, (_, i) => {
-    const pertama = kata.find((k) => k.shot === i)!
-    const berikut = kata.find((k) => k.shot === i + 1)
-    return { mulai: i === 0 ? 0 : pertama.mulai - 0.12, selesai: berikut ? berikut.mulai - 0.12 : durasi }
+/** Durasi video (detik) dari naskah dan waktu kata asli. */
+export const durasiCerita = (n: NaskahCerita, kata: KataCerita[]) => garisWaktu(n, kata).durasi
+
+/** Kekuatan peristiwa: naik sepanjang deretan shot berurutan dengan peristiwa yang sama. */
+function kekuatan(naskah: NaskahCerita, i: number, u: number) {
+  const p = naskah.shot[i].peristiwa
+  if (p === 'tidak') return 0
+  let a = i
+  while (a > 0 && naskah.shot[a - 1].peristiwa === p) a--
+  let b = i
+  while (b < naskah.shot.length - 1 && naskah.shot[b + 1].peristiwa === p) b++
+  return 0.15 + 0.85 * ((i - a + u) / (b - a + 1))
+}
+
+const INDEKS_POSISI = { kiri: 0, tengah: 1, kanan: 2 } as const
+
+function susunTokoh(naskah: NaskahCerita, shot: Shot, set: HasilSet, t: number, lama: number) {
+  const u = Math.min(1, t / Math.max(0.1, lama))
+  return shot.tokoh.map((tk, i) => {
+    const tempat = set.tempat[INDEKS_POSISI[tk.posisi]]
+    const hadap: 1 | -1 = tk.menghadap === 'kiri' ? -1 : tk.menghadap === 'kanan' ? 1 : tk.posisi === 'kanan' ? -1 : 1
+    const bergerak = tk.gerak === 'jalan' ? 0.9 : tk.gerak === 'lari' ? 2.2 : 0
+    const X = tempat.X + hadap * bergerak * (u - 0.5)
+    const Z = tempat.Z + (tk.menghadap === 'membelakangi' ? 0.3 : 0)
+    const pos = posisiTokoh(set.lensa, X, set.lantai(X), Z)
+    let kostum: Kostum = tk.id === 'kamu' ? kostumKamu(naskah) : kostumTokoh(naskah, tk.id)
+    if (shot.set === 'angkasa' || shot.set === 'bawah_laut') kostum = { ...kostum, kaca: true }
+    return { tk, i, pos, hadap, kostum, kepala: { x: pos.x, y: pos.y - TINGGI_BONEKA * pos.skala * 0.82 }, dada: { x: pos.x, y: pos.y - TINGGI_BONEKA * pos.skala * 0.55 } }
   })
 }
 
-function Panggung({ shot, ep, t, lama, frame, kataShot, detik }: { shot: Shot; ep: Episode; t: number; lama: number; frame: number; kataShot: KataWaktu[]; detik: number }) {
+function Panggung({ naskah, i, t, lama, frame, kataShot }: { naskah: NaskahCerita; i: number; t: number; lama: number; frame: number; kataShot: KataCerita[] }) {
+  const { fps } = useVideoConfig()
+  const shot = naskah.shot[i]
   const u = halus(Math.min(1, t / lama))
-  const [s0, x0, y0] = shot.kamera.dari
-  const [s1, x1, y1] = shot.kamera.ke
-  const s = s0 + (s1 - s0) * u
-  const fx = x0 + (x1 - x0) * u
-  const fy = y0 + (y1 - y0) * u
-  const gempa = shot.gempa ?? 0
-  const guncang = gempa ? { x: (acak(frame) - 0.5) * 14 * gempa * (0.6 + 0.4 * Math.sin(frame * 0.3)), y: (acak(frame + 999) - 0.5) * 10 * gempa } : { x: 0, y: 0 }
+  const s: Suasana = { era: naskah.era, waktu: shot.waktu, cuaca: shot.cuaca, peristiwa: shot.peristiwa, kuat: kekuatan(naskah, i, Math.min(1, t / lama)), varian: shot.varian, frame }
+  const set = buatSet(shot.set, s)
+  const tokoh = susunTokoh(naskah, shot, set, t, lama)
+
+  // Kamera dari jenis shot dan fokus. Tiap shot ketiga menarik mundur supaya gerak tidak monoton.
+  const fokusTokoh = tokoh.find((x) => x.tk.id === shot.fokus) ?? tokoh[0]
+  const rata = tokoh.length ? { x: tokoh.reduce((a, b) => a + b.dada.x, 0) / tokoh.length, y: tokoh.reduce((a, b) => a + b.dada.y, 0) / tokoh.length } : { x: 540, y: 960 }
+  let [s0, s1, fx, fy] = [1.06, 1.16, 540 + (rata.x - 540) * 0.3, 1000]
+  if (shot.kamera === 'sedang') [s0, s1, fx, fy] = [1.5, 1.62, rata.x, rata.y]
+  if (shot.kamera === 'dekat' && fokusTokoh) [s0, s1, fx, fy] = [2.15, 2.3, fokusTokoh.kepala.x, fokusTokoh.kepala.y + 40]
+  if (shot.kamera === 'langit' || (shot.fokus === 'peristiwa' && shot.kamera !== 'lebar')) [s0, s1, fx, fy] = [1.18, 1.32, set.langit[0], set.langit[1]]
+  if (i % 3 === 2) [s0, s1] = [s1, s0]
+  const sk = s0 + (s1 - s0) * u
+  // Fokus dijaga supaya tepi gambar tidak terlihat.
+  const batasX = 540 * (1 - 1 / sk)
+  const batasY = 960 * (1 - 1 / sk)
+  fx = Math.max(540 - batasX, Math.min(540 + batasX, fx))
+  fy = Math.max(960 - batasY, Math.min(960 + batasY, fy))
+  const gempa = shot.peristiwa === 'gempa' || shot.peristiwa === 'ledakan' ? s.kuat : shot.peristiwa === 'letusan' && s.kuat > 0.7 ? 0.3 : 0
+  const guncang = gempa ? { x: (Math.sin(frame * 1.7) + Math.sin(frame * 2.9)) * 6 * gempa, y: Math.sin(frame * 2.3) * 5 * gempa } : { x: 0, y: 0 }
   const kamera = (d: number) => {
-    const S = 1 + (s - 1) * d
+    const S = 1 + (sk - 1) * d
     const cx = 540 + (fx - 540) * d
     const cy = 960 + (fy - 960) * d
     return `translate(${540 + guncang.x * d} ${960 + guncang.y * d}) scale(${S}) translate(${-cx} ${-cy})`
   }
-  const letusan = shot.letusan ? shot.letusan[0] + (shot.letusan[1] - shot.letusan[0]) * u : 0
-  const set = shot.set === 'rumah' ? setRumah({ getar: gempa, frame }) : setJalan({ letusan, abu: Math.min(1, letusan * 1.05), frame, pinus: shot.pinus ? interpolate(t, [0.3, 0.9], [0, 1], jepit) : 0 })
-  const lensa = shot.set === 'rumah' ? LENSA_RUMAH : LENSA_JALAN
 
-  // Tokoh diurutkan dari yang jauh ke dekat.
-  const tokoh = [...shot.tokoh].sort((a, b) => b.Z - a.Z).map((tk, i) => {
-    const lantai = shot.set === 'rumah' ? 1.7 : Math.abs(tk.X) > 2.6 ? 1.25 : 1.6
-    const pos = posisiTokoh(lensa, tk.X, lantai, tk.Z)
-    let mulut = 0
-    if (tk.bicara) {
-      const k = kataShot.slice(tk.bicara[0], tk.bicara[1] + 1)
-      const sedang = k.find((w) => detik >= w.mulai && detik <= w.selesai)
-      if (sedang) mulut = Math.abs(Math.sin((detik - sedang.mulai) * 19)) * 0.9 + 0.1
-    }
-    return (
-      <Boneka
-        key={tk.id}
-        x={pos.x}
-        y={pos.y}
-        skala={pos.skala}
-        hadap={tk.hadap}
-        kostum={ep.kostum[tk.id]}
-        pose={poseGerak(tk.gerak, t, i * 1.7)}
-        ekspresi={tk.ekspresi}
-        kedip={berkedip(frame, i + (tk.id === 'kamu' ? 0 : 5))}
-        mulut={mulut}
-        belakang={tk.belakang}
-      />
-    )
-  })
+  // Mulut bergerak hanya pada kata yang dikutip (setelah titik dua atau di dalam tanda kutip).
+  const awalKutip = Math.max(0, shot.narasi.split(/\s+/).filter(Boolean).findIndex((w) => /[:"“]/.test(w)) + 1)
+  const mulutDari = (bicara: boolean) => {
+    if (!bicara) return 0
+    const sedang = kataShot.slice(awalKutip).find((w) => t >= w.mulai && t <= w.selesai)
+    return sedang ? Math.abs(Math.sin((t - sedang.mulai) * 19)) * 0.9 + 0.1 : 0
+  }
+  const pBenda = spring({ frame: t * fps - 6, fps, config: { damping: 11, mass: 0.6 } })
+  const urut = [...tokoh].sort((a, b) => a.pos.skala - b.pos.skala)
 
   return (
     <svg viewBox="0 0 1080 1920" width={1080} height={1920} style={{ position: 'absolute', inset: 0 }}>
@@ -96,98 +139,142 @@ function Panggung({ shot, ep, t, lama, frame, kataShot, detik }: { shot: Shot; e
         </radialGradient>
         <radialGradient id="vignette" cx="0.5" cy="0.48" r="0.75">
           <stop offset="0.55" stopColor="#000" stopOpacity={0} />
-          <stop offset="1" stopColor="#000" stopOpacity={0.62} />
+          <stop offset="1" stopColor="#000" stopOpacity={0.6} />
         </radialGradient>
-        <linearGradient id="hangat" x1="0" y1="0" x2="1" y2="1">
-          <stop offset="0" stopColor="#FFB45A" stopOpacity={0.14} />
-          <stop offset="1" stopColor="#3A1E10" stopOpacity={0.22} />
-        </linearGradient>
       </defs>
       <g transform={kamera(0.88)}>{set.belakang}</g>
       <g transform={kamera(1)}>
-        {set.tengahBawah}
-        {tokoh}
+        {urut.map(({ tk, i: n, pos, hadap, kostum }) => (
+          <Boneka key={tk.id} x={pos.x} y={pos.y} skala={pos.skala} hadap={hadap} kostum={kostum} pose={poseGerak(tk.gerak, t, n * 1.7)} ekspresi={tk.ekspresi} kedip={berkedip(frame, n + (tk.id === 'kamu' ? 0 : 5))} mulut={mulutDari(tk.bicara)} belakang={tk.menghadap === 'membelakangi'} frame={frame} />
+        ))}
+        {shot.benda ? (
+          <g transform={`translate(${fokusTokoh ? fokusTokoh.kepala.x + (fokusTokoh.kepala.x > 640 ? -1 : fokusTokoh.kepala.x < 440 ? 1 : fokusTokoh.hadap) * 190 * fokusTokoh.pos.skala : 540} ${(fokusTokoh ? fokusTokoh.kepala.y - 60 * fokusTokoh.pos.skala : 760) + Math.sin(frame * 0.12) * 10}) scale(${pBenda * (fokusTokoh ? Math.max(0.5, fokusTokoh.pos.skala / 0.75) : 1)})`}>
+            <circle r={92} fill={KRIM} stroke={TINTA} strokeWidth={7} />
+            <text textAnchor="middle" dominantBaseline="central" fontSize={108} y={6}>{shot.benda}</text>
+          </g>
+        ) : null}
       </g>
       <g transform={kamera(1.12)}>{set.depan}</g>
-      <BatuJatuh frame={frame} kekuatan={shot.batu ?? 0} />
-      <rect width={1080} height={1920} fill="url(#hangat)" />
+      <Cuaca s={s} />
+      {shot.waktu === 'malam' ? <rect width={1080} height={1920} fill="#0A1430" opacity={0.28} /> : shot.waktu === 'sore' ? <rect width={1080} height={1920} fill="#FF8A3A" opacity={0.08} /> : null}
       <rect width={1080} height={1920} fill="url(#vignette)" />
     </svg>
   )
 }
 
-/** Penanda waktu dan tempat, diketik saat muncul. */
+/** Hook di frame pertama: pita krem dan merah miring berisi 2-6 kata, terbaca tanpa suara. */
+function Hook({ teks, t, lama }: { teks: string; t: number; lama: number }) {
+  const keluar = interpolate(t, [lama - 0.3, lama], [1, 0], jepit)
+  const kata = teks.toUpperCase().split(/\s+/).filter(Boolean)
+  const tengah = Math.ceil(kata.length / 2)
+  const baris = kata.length > 3 ? [kata.slice(0, tengah).join(' '), kata.slice(tengah).join(' ')] : [kata.join(' ')]
+  return (
+    <div style={{ position: 'absolute', left: 40, right: 40, top: 330, textAlign: 'center', opacity: keluar, transform: `rotate(-2.5deg) scale(${1 + 0.015 * Math.sin(t * 4)})` }}>
+      {baris.map((b, i) => (
+        <div key={i}>
+          <div style={{ display: 'inline-block', margin: '6px 0', padding: '4px 26px 10px', background: i === baris.length - 1 ? MERAH_MEREK : KRIM, color: i === baris.length - 1 ? '#FFFFFF' : TINTA, fontFamily: 'Anton', fontSize: Math.min(112, Math.floor(1700 / Math.max(8, b.length))), lineHeight: 1.05, boxShadow: '0 10px 0 rgba(0,0,0,0.35)', border: `6px solid ${TINTA}` }}>{b}</div>
+        </div>
+      ))}
+    </div>
+  )
+}
+
+/** Penanda waktu dan tempat, diketik saat muncul. Gaya Brain Bites: krem dengan aksen merah. */
 function Hud({ hud, t }: { hud: NonNullable<Shot['hud']>; t: number }) {
-  const ketik = (teks: string, mulai: number) => teks.slice(0, Math.max(0, Math.floor((t - mulai) * 28)))
-  const kedip = Math.floor(t * 2) % 2 === 0
-  const pudar = interpolate(t, [3.2, 3.8], [1, 0.75], jepit)
+  const ketik = (teks: string, mulai: number) => teks.slice(0, Math.max(0, Math.floor((t - mulai) * 30)))
   return (
-    <div style={{ position: 'absolute', left: 60, top: 175, opacity: pudar, textShadow: '0 3px 0 rgba(0,0,0,0.5)' }}>
-      <div style={{ fontFamily: 'JetBrains Mono', fontWeight: 700, fontSize: 26, color: '#FF5A4A', letterSpacing: 2 }}>
-        <span style={{ opacity: kedip ? 1 : 0.25 }}>●</span> {ketik(hud.hari, 0)}
+    <div style={{ position: 'absolute', left: 56, top: 168, textShadow: '0 3px 0 rgba(0,0,0,0.55)' }}>
+      <div style={{ display: 'inline-block', fontFamily: 'JetBrains Mono', fontWeight: 700, fontSize: 24, color: '#FFFFFF', background: MERAH_MEREK, padding: '2px 10px', letterSpacing: 2, textShadow: 'none', minHeight: 30 }}>{ketik(hud.label, 0)}</div>
+      <div style={{ fontFamily: 'JetBrains Mono', fontWeight: 700, fontSize: 80, color: KRIM, lineHeight: 1.05 }}>{ketik(hud.jam, 0.12)}</div>
+      <div style={{ fontFamily: 'JetBrains Mono', fontWeight: 700, fontSize: 24, color: KRIM, opacity: 0.9, letterSpacing: 2 }}>{ketik(hud.tempat, 0.35)}</div>
+    </div>
+  )
+}
+
+/** Meter bahaya 5 segmen di kanan atas. */
+function MeterBahaya({ nilai, frame }: { nilai: number; frame: number }) {
+  const denyut = nilai >= 5 ? 0.6 + 0.4 * Math.abs(Math.sin(frame * 0.25)) : 1
+  return (
+    <div style={{ position: 'absolute', right: 52, top: 172, textAlign: 'right' }}>
+      <div style={{ fontFamily: 'JetBrains Mono', fontWeight: 700, fontSize: 22, color: KRIM, letterSpacing: 3, textShadow: '0 2px 0 rgba(0,0,0,0.6)' }}>DANGER</div>
+      <div style={{ display: 'flex', gap: 6, marginTop: 6, justifyContent: 'flex-end', alignItems: 'flex-end' }}>
+        {[1, 2, 3, 4, 5].map((n) => (
+          <div key={n} style={{ width: 30, height: 40 + n * 6, background: nilai >= n ? MERAH_MEREK : 'rgba(255,244,220,0.25)', border: `4px solid ${TINTA}`, opacity: nilai >= n ? denyut : 1 }} />
+        ))}
       </div>
-      <div style={{ fontFamily: 'JetBrains Mono', fontWeight: 700, fontSize: 84, color: '#FFFFFF', lineHeight: 1.05 }}>{ketik(hud.jam, 0.15)}</div>
-      <div style={{ fontFamily: 'JetBrains Mono', fontWeight: 700, fontSize: 24, color: '#FFFFFF', opacity: 0.85, letterSpacing: 2 }}>{ketik(hud.tempat, 0.4)}</div>
     </div>
   )
 }
 
-function Kabar({ kabar, t }: { kabar: NonNullable<Shot['kabar']>; t: number }) {
+/** Kartu REAL FACT bersumber: ciri khas Brain Bites. */
+function KartuFakta({ fakta, t }: { fakta: NonNullable<Shot['fakta']>; t: number }) {
   const { fps } = useVideoConfig()
-  const p = spring({ frame: t * fps - 4, fps, config: { damping: 14 } })
+  const p = spring({ frame: t * fps - 8, fps, config: { damping: 13, mass: 0.7 } })
   return (
-    <div style={{ position: 'absolute', left: 90, right: 90, top: 380, textAlign: 'center', opacity: p, transform: `translateY(${(1 - p) * -30}px)` }}>
-      <div style={{ fontFamily: 'JetBrains Mono', fontWeight: 700, fontSize: 24, color: '#FFFFFF', opacity: 0.8, letterSpacing: 3 }}>✱ {kabar.judul}</div>
-      <div style={{ fontFamily: 'Montserrat', fontWeight: 900, fontSize: 60, color: '#FFFFFF', marginTop: 10, textShadow: '0 4px 0 rgba(0,0,0,0.55)' }}>{kabar.isi}</div>
+    <div style={{ position: 'absolute', left: 60, right: 60, top: 340, display: 'flex', justifyContent: 'center', transform: `translateX(${(1 - p) * -900}px) rotate(${-1.5 * p}deg)` }}>
+      <div style={{ display: 'flex', alignItems: 'center', gap: 22, background: KRIM, border: `6px solid ${TINTA}`, borderRadius: 22, padding: '18px 28px', boxShadow: '0 10px 0 rgba(0,0,0,0.35)', maxWidth: 940 }}>
+        <img src={staticFile('merek/ikon.png')} style={{ width: 92, height: 76, imageRendering: 'pixelated', flexShrink: 0 }} />
+        <div>
+          <div style={{ fontFamily: 'JetBrains Mono', fontWeight: 700, fontSize: 24, color: MERAH_MEREK, letterSpacing: 3 }}>✓ REAL FACT</div>
+          <div style={{ fontFamily: 'Montserrat', fontWeight: 900, fontSize: 44, color: TINTA, lineHeight: 1.1 }}>{fakta.teks}</div>
+          <div style={{ fontFamily: 'JetBrains Mono', fontWeight: 700, fontSize: 20, color: TINTA, opacity: 0.65, marginTop: 4 }}>Source: {fakta.sumber}</div>
+        </div>
+      </div>
     </div>
   )
 }
 
-/** Subtitle 1-2 kata di tengah, kata yang sedang diucapkan kuning, garis tepi gelap tebal. */
-function Subtitle({ kata, detik }: { kata: KataWaktu[]; detik: number }) {
+/** Subtitle 1-2 kata; kata yang sedang diucapkan berada di pita merah. */
+function Subtitle({ kata, detik }: { kata: KataCerita[]; detik: number }) {
   const { fps } = useVideoConfig()
-  // Potong jadi kelompok maks 2 kata, putus di tanda baca.
-  const kelompok: KataWaktu[][] = []
-  let kini: KataWaktu[] = []
-  for (const k of kata) {
-    if (kini.length && (kini.length >= 2 || k.shot !== kini[0].shot)) {
-      kelompok.push(kini)
-      kini = []
+  const kelompok = useMemo(() => {
+    const hasil: KataCerita[][] = []
+    let kini: KataCerita[] = []
+    for (const k of kata) {
+      if (kini.length && (kini.length >= 2 || k.shot !== kini[0].shot)) {
+        hasil.push(kini)
+        kini = []
+      }
+      kini.push(k)
+      if (/[.,:?!]["”]?$/.test(k.kata)) {
+        hasil.push(kini)
+        kini = []
+      }
     }
-    kini.push(k)
-    if (/[.,:?!]$/.test(k.kata)) {
-      kelompok.push(kini)
-      kini = []
-    }
-  }
-  if (kini.length) kelompok.push(kini)
-  const aktif = kelompok.find((g, i) => detik >= g[0].mulai - 0.05 && detik < (kelompok[i + 1]?.[0].mulai ?? g[g.length - 1].selesai + 0.4) - 0.05)
+    if (kini.length) hasil.push(kini)
+    return hasil
+  }, [kata])
+  const aktif = kelompok.find((g, i) => detik >= g[0].mulai - 0.05 && detik < Math.min(kelompok[i + 1]?.[0].mulai ?? Infinity, g[g.length - 1].selesai + 0.5) - 0.05)
   if (!aktif) return null
   const p = spring({ frame: (detik - aktif[0].mulai) * fps + 1, fps, config: { damping: 12, mass: 0.5 } })
-  // Kata panjang dikecilkan supaya tidak terpotong di tepi layar.
   const huruf = aktif.reduce((n, k) => n + k.kata.length, 0) + aktif.length - 1
-  const ukuran = Math.min(96, Math.floor(1240 / Math.max(1, huruf)))
+  const ukuran = Math.min(92, Math.floor(1120 / Math.max(1, huruf)))
   return (
-    <div style={{ position: 'absolute', left: 40, right: 40, top: 1160, textAlign: 'center', transform: `scale(${0.85 + 0.15 * p})` }}>
+    <div style={{ position: 'absolute', left: 24, right: 24, top: 1170, textAlign: 'center', transform: `scale(${0.85 + 0.15 * p})` }}>
       {aktif.map((k, i) => {
-        const bicara = detik >= k.mulai - 0.03
+        const bicara = detik >= k.mulai - 0.03 && detik < k.selesai + 0.12
         return (
           <span
             key={i}
             style={{
+              display: 'inline-block',
               fontFamily: 'Montserrat',
               fontWeight: 900,
               fontSize: ukuran,
               textTransform: 'uppercase',
-              color: bicara && detik < k.selesai + 0.15 ? KUNING : '#FFFFFF',
-              WebkitTextStroke: '14px #1A1512',
+              color: bicara ? '#FFFFFF' : KRIM,
+              background: bicara ? MERAH_MEREK : 'transparent',
+              padding: '0 14px',
+              margin: '0 4px',
+              borderRadius: 14,
+              transform: bicara ? 'rotate(-2deg)' : 'none',
+              WebkitTextStroke: bicara ? '0px' : `13px ${TINTA}`,
               paintOrder: 'stroke fill',
               textShadow: '0 7px 0 rgba(0,0,0,0.45)',
-              margin: '0 12px',
-              letterSpacing: -1,
+              boxShadow: bicara ? `0 0 0 6px ${TINTA}, 0 9px 0 6px rgba(0,0,0,0.35)` : 'none',
             }}
           >
-            {k.kata.replace(/[.,:?!]$/, '')}
+            {k.kata.replace(/[.,:?!"“”]/g, '')}
           </span>
         )
       })}
@@ -195,74 +282,176 @@ function Subtitle({ kata, detik }: { kata: KataWaktu[]; detik: number }) {
   )
 }
 
-/** Layar akhir: pertanyaan dan dua pilihan, lalu ajakan komentar dan episode berikutnya. */
-function Pilihan({ ep, t, handle }: { ep: Episode; t: number; handle: string }) {
+/** Layar tebakan saat jeda: pertanyaan, dua pilihan, hitung mundur 3-2-1. */
+function LayarTebakan({ naskah, t }: { naskah: NaskahCerita; t: number }) {
   const { fps } = useVideoConfig()
   const m = (mulai: number) => spring({ frame: (t - mulai) * fps, fps, config: { damping: 13, mass: 0.6 } })
-  const tombol = (teks: string, warna: string, p: number) => (
-    <div style={{ margin: '0 auto 22px', padding: '16px 40px', border: `5px solid ${warna}`, borderRadius: 18, background: 'rgba(20,14,10,0.72)', color: '#FFFFFF', fontFamily: 'Anton', fontSize: 58, letterSpacing: 1, display: 'inline-block', transform: `scale(${p})`, boxShadow: `0 0 28px ${warna}66` }}>{teks}</div>
+  const sisa = Math.max(1, 3 - Math.floor((t / JEDA_KEPUTUSAN) * 3))
+  const busur = ((t / JEDA_KEPUTUSAN) * 3) % 1
+  const kartu = (huruf: string, teks: string, warna: string, p: number) => (
+    <div style={{ display: 'flex', alignItems: 'center', gap: 20, margin: '0 auto 22px', width: 820, padding: '16px 26px', background: KRIM, border: `6px solid ${TINTA}`, borderRadius: 20, boxShadow: '0 10px 0 rgba(0,0,0,0.35)', transform: `scale(${p})` }}>
+      <div style={{ width: 76, height: 76, flexShrink: 0, borderRadius: 999, background: warna, border: `5px solid ${TINTA}`, color: '#FFFFFF', fontFamily: 'Anton', fontSize: 50, display: 'flex', alignItems: 'center', justifyContent: 'center' }}>{huruf}</div>
+      <div style={{ fontFamily: 'Anton', fontSize: 54, color: TINTA, letterSpacing: 0.5, textAlign: 'left' }}>{teks.toUpperCase()}</div>
+    </div>
   )
   return (
     <AbsoluteFill>
-      <div style={{ position: 'absolute', inset: 0, background: 'linear-gradient(180deg, rgba(10,8,6,0.75) 0%, rgba(10,8,6,0.55) 45%, rgba(10,8,6,0) 70%)', opacity: m(0) }} />
-      <div style={{ position: 'absolute', left: 60, right: 60, top: 230, textAlign: 'center' }}>
-        <div style={{ fontFamily: 'Anton', fontSize: 120, color: '#FFFFFF', lineHeight: 1, transform: `scale(${m(0)})`, textShadow: '0 6px 0 rgba(0,0,0,0.5)', marginBottom: 46 }}>{ep.pilihan.tanya}</div>
-        <div>{tombol(`A · ${ep.pilihan.a}`, '#FF4D3D', m(0.35))}</div>
-        <div>{tombol(`B · ${ep.pilihan.b}`, '#3EC6D6', m(0.6))}</div>
-        <div style={{ fontFamily: 'JetBrains Mono', fontWeight: 700, fontSize: 30, color: '#FFFFFF', letterSpacing: 3, marginTop: 10, opacity: m(1.0), transform: `translateY(${Math.sin(t * 6) * 5}px)` }}>COMMENT A OR B ⌄</div>
-        <div style={{ display: 'inline-block', marginTop: 26, padding: '10px 26px', background: '#E5322B', color: '#FFFFFF', fontFamily: 'Anton', fontSize: 48, borderRadius: 10, transform: `scale(${m(1.4)}) rotate(-2deg)` }}>EPISODE {ep.nomor + 1} → FOLLOW {handle}</div>
+      <div style={{ position: 'absolute', inset: 0, background: 'rgba(16,12,10,0.62)', opacity: m(0) }} />
+      <div style={{ position: 'absolute', left: 60, right: 60, top: 300, textAlign: 'center' }}>
+        <div style={{ display: 'inline-block', fontFamily: 'JetBrains Mono', fontWeight: 700, fontSize: 30, color: '#FFFFFF', background: MERAH_MEREK, padding: '4px 16px', letterSpacing: 4, transform: `scale(${m(0)})` }}>YOUR CALL</div>
+        <div style={{ fontFamily: 'Anton', fontSize: 100, color: KRIM, lineHeight: 1.02, margin: '22px 0 40px', transform: `scale(${m(0.05)})`, textShadow: '0 6px 0 rgba(0,0,0,0.5)' }}>{naskah.keputusan.tanya.toUpperCase()}</div>
+        {kartu('A', naskah.keputusan.a, MERAH_MEREK, m(0.25))}
+        {kartu('B', naskah.keputusan.b, TOSKA, m(0.45))}
+        <svg width={180} height={180} viewBox="0 0 180 180" style={{ marginTop: 20, transform: `scale(${m(0.6)})` }}>
+          <circle cx={90} cy={90} r={70} fill={TINTA} stroke={KRIM} strokeWidth={8} />
+          <circle cx={90} cy={90} r={70} fill="none" stroke={MERAH_MEREK} strokeWidth={12} strokeDasharray={`${440 * (1 - busur)} 440`} transform="rotate(-90 90 90)" strokeLinecap="round" />
+          <text x={90} y={92} textAnchor="middle" dominantBaseline="central" fontFamily="Anton" fontSize={84} fill={KRIM}>{sisa}</text>
+        </svg>
       </div>
     </AbsoluteFill>
   )
 }
 
-export const Cerita = ({ episode: ep, kata, durasi, audio, handle }: PropsCerita) => {
-  const frame = useCurrentFrame()
+/** Stempel jawaban di awal shot jawaban. */
+function StempelJawaban({ naskah, t }: { naskah: NaskahCerita; t: number }) {
   const { fps } = useVideoConfig()
+  const p = spring({ frame: t * fps, fps, config: { damping: 9, mass: 0.8 } })
+  const keluar = interpolate(t, [1.8, 2.2], [1, 0], jepit)
+  const b = naskah.keputusan.benar
+  const teks = b === 'tidak_ada' ? 'NEITHER ✗' : `${b.toUpperCase()} · ${(b === 'a' ? naskah.keputusan.a : naskah.keputusan.b).toUpperCase()} ✓`
+  const warna = b === 'tidak_ada' ? MERAH_MEREK : TOSKA
+  return (
+    <div style={{ position: 'absolute', left: 0, right: 0, top: 520, textAlign: 'center', opacity: keluar }}>
+      <div style={{ display: 'inline-block', padding: '14px 34px', border: `8px solid ${warna}`, borderRadius: 18, color: warna, background: 'rgba(255,244,220,0.95)', fontFamily: 'Anton', fontSize: 70, transform: `rotate(-6deg) scale(${2 - p})`, opacity: Math.min(1, p * 1.5) }}>
+        <div style={{ fontFamily: 'JetBrains Mono', fontWeight: 700, fontSize: 26, color: TINTA, letterSpacing: 4 }}>THE ANSWER</div>
+        {teks}
+      </div>
+    </div>
+  )
+}
+
+/** File suasana per set dan cuaca (dibuat di src/audio-sintetis.ts). */
+function suasanaSuara(shot: Shot) {
+  if (shot.cuaca === 'hujan' || shot.cuaca === 'badai') return 'amb-hujan'
+  if (shot.peristiwa === 'kebakaran') return 'amb-api'
+  if (shot.set === 'angkasa') return 'amb-angkasa'
+  if (shot.set === 'bawah_laut') return 'amb-air'
+  if (shot.set === 'laut' || shot.set === 'kapal' || (shot.set === 'alam' && shot.varian === 'pantai')) return 'amb-laut'
+  if (shot.set === 'jalan') return 'amb-kota'
+  if (shot.set === 'alam') return 'amb-alam'
+  return 'amb-dalam'
+}
+
+/** Efek suara satu kali di awal shot, dari peristiwa yang terlihat. */
+function efekShot(shot: Shot, sebelum: Shot | undefined) {
+  if (shot.peristiwa !== 'tidak' && shot.peristiwa !== sebelum?.peristiwa) {
+    return { letusan: 'boom', kebakaran: 'gemuruh', banjir: 'gemuruh', gempa: 'gemuruh', gunung_es: 'dun', petir: 'guntur', ledakan: 'boom' }[shot.peristiwa]
+  }
+  if (shot.cuaca === 'badai' && sebelum?.cuaca !== 'badai') return 'guntur'
+  if (sebelum && shot.set !== sebelum.set) return 'whoosh'
+  return null
+}
+
+export const Cerita = ({ naskah, kata: kataAsli, audio, handle }: PropsCerita) => {
+  const frame = useCurrentFrame()
+  const { fps, durationInFrames } = useVideoConfig()
   const detik = frame / fps
-  const batas = batasShot(kata, ep.shot.length, durasi)
-  const iShot = Math.max(0, batas.findIndex((b) => detik >= b.mulai && detik < b.selesai))
-  const shot = ep.shot[iShot]
-  const t = detik - batas[iShot].mulai
-  const lama = batas[iShot].selesai - batas[iShot].mulai
-  const kataShot = kata.filter((k) => k.shot === iShot)
-  // HUD tetap tampil sejak shot yang memasangnya sampai ada HUD baru.
-  let iHud = iShot
-  while (iHud > 0 && !ep.shot[iHud].hud) iHud--
-  const hud = ep.shot[iHud].hud
-  const tHud = detik - batas[iHud].mulai
-  const terakhir = iShot === ep.shot.length - 1
-  const awalPilihan = batas[ep.shot.length - 1].mulai
+  const w = useMemo(() => garisWaktu(naskah, kataAsli), [naskah, kataAsli])
+  const cari = w.batas.findIndex((b) => detik >= b.mulai && detik < b.selesai)
+  const ditampilkan = cari === -1 ? naskah.shot.length - 1 : cari
+  const shot = naskah.shot[ditampilkan]
+  const b = w.batas[ditampilkan]
+  const t = detik - b.mulai
+  const lama = b.selesai - b.mulai
+  const kataShot = w.kata.filter((k) => k.shot === ditampilkan).map((k) => ({ ...k, mulai: k.mulai - b.mulai, selesai: k.selesai - b.mulai }))
+  let iHud = ditampilkan
+  while (iHud > 0 && !naskah.shot[iHud].hud) iHud--
+  const hud = naskah.shot[iHud].hud
+  const tHud = detik - w.batas[iHud].mulai
+  const dalamJeda = w.iKeputusan >= 0 && detik >= w.potong && detik < w.potong + w.jeda
+  const iJawaban = naskah.shot.findIndex((s, n) => n > w.iKeputusan && s.peran === 'jawaban')
+  const adaBahaya = naskah.shot.some((s) => s.bahaya > 0)
+  const awalPenutup = durationInFrames - Math.round(PENUTUP_DETIK * fps)
+
+  // Volume musik: turun saat narasi, hening saat hitung mundur, naik pelan sepanjang cerita.
+  const volume = useMemo(() => {
+    const target = new Float32Array(durationInFrames)
+    const puncak = Number.isFinite(w.potong) ? w.potong : w.akhirBicara
+    for (let f = 0; f < durationInFrames; f++) target[f] = (audio ? 0.13 : 0.2) * (0.75 + 0.45 * Math.min(1, f / Math.max(1, puncak * fps)))
+    for (const k of w.kata) for (let f = Math.max(0, Math.floor((k.mulai - 0.12) * fps)); f < Math.min(durationInFrames, Math.ceil((k.selesai + 0.25) * fps)); f++) target[f] = Math.min(target[f], audio ? 0.06 : 0.2)
+    if (w.iKeputusan >= 0) for (let f = Math.floor(w.potong * fps); f < Math.min(durationInFrames, Math.ceil((w.potong + w.jeda) * fps)); f++) target[f] = 0.015
+    for (let f = Math.max(0, awalPenutup); f < durationInFrames; f++) target[f] = 0.16
+    const hasil = new Float32Array(durationInFrames)
+    let v = 0
+    for (let f = 0; f < durationInFrames; f++) {
+      v += (target[f] - v) * (target[f] < v ? 0.35 : 0.08)
+      hasil[f] = v * Math.min(1, f / 10) * Math.min(1, (durationInFrames - f) / 20)
+    }
+    return hasil
+  }, [w, durationInFrames, fps, audio, awalPenutup])
 
   return (
     <AbsoluteFill style={{ backgroundColor: '#1A1512' }}>
-      <Panggung shot={shot} ep={ep} t={t} lama={lama} frame={frame} kataShot={kataShot.map((k) => ({ ...k, mulai: k.mulai - batas[iShot].mulai, selesai: k.selesai - batas[iShot].mulai }))} detik={t} />
-      {hud && !terakhir ? <Hud hud={hud} t={tHud} /> : null}
-      {shot.kabar ? <Kabar kabar={shot.kabar} t={t} /> : null}
-      {terakhir ? <Pilihan ep={ep} t={detik - awalPilihan} handle={handle} /> : null}
-      <Subtitle kata={kata} detik={detik} />
-      <Img src={staticFile('merek/ikon.png')} style={{ position: 'absolute', left: 44, top: 44, width: 104, height: Math.round((104 * 214) / 260), imageRendering: 'pixelated', opacity: 0.9 }} />
-      {/* Suara: narasi (kalau ada), musik tegang pelan, efek per shot. */}
-      {audio ? <Audio src={staticFile(audio)} /> : null}
-      <Audio src={staticFile('sfx/musik-tegang.wav')} volume={(f) => interpolate(f, [0, 20, durasi * fps - 30, durasi * fps], [0, audio ? 0.08 : 0.2, audio ? 0.08 : 0.2, 0], jepit)} loop />
-      {batas.map((b, i) => {
-        const s = ep.shot[i]
-        const file = s.sfx === 'dentum' ? 'dentum' : s.sfx === 'boom' ? 'boom' : i > 0 && s.set !== ep.shot[i - 1].set ? 'whoosh' : null
-        return file ? (
-          <Sequence key={i} from={Math.round(b.mulai * fps)} layout="none">
-            <Audio src={staticFile(`sfx/${file}.wav`)} volume={0.5} />
+      <Panggung naskah={naskah} i={ditampilkan} t={t} lama={lama} frame={frame} kataShot={kataShot} />
+      {ditampilkan === 0 && naskah.hook_layar ? <Hook teks={naskah.hook_layar} t={t} lama={lama} /> : null}
+      {hud && !dalamJeda && ditampilkan !== 0 ? <Hud hud={hud} t={tHud} /> : null}
+      {hud && ditampilkan === 0 && t > lama * 0.4 ? <Hud hud={hud} t={t - lama * 0.4} /> : null}
+      {adaBahaya && !dalamJeda ? <MeterBahaya nilai={shot.bahaya} frame={frame} /> : null}
+      {shot.fakta && ditampilkan !== 0 && !dalamJeda && !(ditampilkan === iJawaban && t < 2.2) ? <KartuFakta fakta={shot.fakta} t={ditampilkan === iJawaban ? t - 2.0 : t} /> : null}
+      {ditampilkan === iJawaban && iJawaban >= 0 ? <StempelJawaban naskah={naskah} t={t} /> : null}
+      {dalamJeda ? <LayarTebakan naskah={naskah} t={detik - w.potong} /> : <Subtitle kata={w.kata} detik={detik} />}
+      <Watermark total={durationInFrames} />
+      <Penutup total={durationInFrames} handle={handle} w={{ latar: '#F3E7CF', tinta: TINTA, aksen: MERAH_MEREK, tintaAksen: '#FFFFFF' }} pertanyaan={naskah.pertanyaan} />
+
+      {/* Narasi: dipotong di akhir shot keputusan, dilanjutkan setelah jeda tebakan. */}
+      {audio ? (
+        w.iKeputusan >= 0 ? (
+          <>
+            <Sequence from={0} durationInFrames={Math.ceil(w.potong * fps)} layout="none">
+              <Audio src={staticFile(audio)} />
+            </Sequence>
+            <Sequence from={Math.round((w.potong + w.jeda) * fps)} layout="none">
+              <Audio src={staticFile(audio)} trimBefore={Math.round(w.potong * fps)} />
+            </Sequence>
+          </>
+        ) : (
+          <Audio src={staticFile(audio)} />
+        )
+      ) : null}
+      <Audio src={staticFile(`sfx/musik-${naskah.musik}.wav`)} volume={(f) => volume[Math.max(0, Math.min(durationInFrames - 1, Math.round(f)))]} loop />
+      {/* Suasana per shot dan efek di awal shot. */}
+      {w.batas.map((bt, n) => {
+        const s = naskah.shot[n]
+        const efek = efekShot(s, naskah.shot[n - 1])
+        const dari = Math.round(bt.mulai * fps)
+        const sampai = Math.min(awalPenutup, Math.round(bt.selesai * fps))
+        if (sampai - dari < 2) return null
+        return (
+          <Sequence key={n} from={dari} durationInFrames={sampai - dari} layout="none">
+            <Audio src={staticFile(`sfx/${suasanaSuara(s)}.wav`)} volume={(f) => 0.3 * Math.min(1, f / 8) * Math.min(1, (sampai - dari - f) / 8)} loop />
+            {efek ? <Audio src={staticFile(`sfx/${efek}.wav`)} volume={0.55} /> : null}
+            {s.hud ? <Audio src={staticFile('sfx/ketik.wav')} volume={0.25} /> : null}
+            {s.fakta && n !== 0 ? <Sequence from={8} layout="none"><Audio src={staticFile('sfx/swipe.wav')} volume={0.4} /></Sequence> : null}
+            {s.tokoh.some((x) => x.gerak === 'lari' || x.gerak === 'jalan') ? <Audio src={staticFile('sfx/langkah.wav')} volume={0.35} loop /> : null}
           </Sequence>
-        ) : null
+        )
       })}
-      <Sequence from={Math.round((awalPilihan + 0.35) * fps)} layout="none">
-        <Audio src={staticFile('sfx/pop.wav')} volume={0.4} />
-      </Sequence>
-      <Sequence from={Math.round((awalPilihan + 0.6) * fps)} layout="none">
-        <Audio src={staticFile('sfx/pop.wav')} volume={0.4} />
-      </Sequence>
-      <Sequence from={Math.round((awalPilihan + 1.4) * fps)} layout="none">
-        <Audio src={staticFile('sfx/ding.wav')} volume={0.35} />
-      </Sequence>
+      {/* Hitung mundur: naik sebelum jeda, dentum, detak tiap detik, lalu jawaban. */}
+      {w.iKeputusan >= 0 ? (
+        <>
+          <Sequence from={Math.max(0, Math.round((w.potong - 1.2) * fps))} layout="none"><Audio src={staticFile('sfx/naik.wav')} volume={0.4} /></Sequence>
+          <Sequence from={Math.round(w.potong * fps)} layout="none"><Audio src={staticFile('sfx/dun.wav')} volume={0.6} /></Sequence>
+          {[0, 1, 2].map((n) => (
+            <Sequence key={n} from={Math.round((w.potong + (n * w.jeda) / 3 + 0.05) * fps)} layout="none"><Audio src={staticFile('sfx/tik.wav')} volume={0.55} /></Sequence>
+          ))}
+          {iJawaban >= 0 ? (
+            <Sequence from={Math.round(w.batas[iJawaban].mulai * fps)} layout="none">
+              <Audio src={staticFile('sfx/dentum.wav')} volume={0.6} />
+              <Audio src={staticFile('sfx/ding.wav')} volume={0.35} />
+            </Sequence>
+          ) : null}
+        </>
+      ) : null}
     </AbsoluteFill>
   )
 }

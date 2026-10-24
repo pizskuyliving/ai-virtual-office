@@ -1,21 +1,31 @@
-// Boneka tokoh gaya "cerita pilihan": kepala bulat besar, badan tunik, lengan dan kaki batang bersendi.
-// Semua digambar dengan SVG dari angka sendi, jadi satu boneka bisa berjalan, menunjuk, mengangkat bahu,
-// menoleh, berkedip, dan bicara tanpa gambar apa pun. Titik asal = tengah telapak kaki.
+// Boneka tokoh format cerita: kepala bulat besar, badan pakaian, lengan dan kaki batang bersendi.
+// Semua digambar dengan SVG dari angka sendi, jadi satu boneka bisa berjalan, berlari, menunjuk,
+// mengangkat bahu, menoleh, berkedip, dan bicara tanpa gambar apa pun. Titik asal = tengah telapak kaki.
 
 const GARIS = '#2A2320'
 const TEBAL = 7
+/** Merah khas Brain Bites: syal tokoh "you" di setiap video. */
+export const MERAH_MEREK = '#E5322B'
 
 export type Kostum = {
   kulit: string
-  tunik: string
+  baju: string
+  pakaian: 'tunik' | 'gaun' | 'kemeja' | 'mantel' | 'kaos' | 'seragam'
+  /** Warna celana; null = kaki telanjang (tunik pendek). */
+  celana: string | null
   sabuk: string
   rambut: string
-  /** pendek = rambut gelap pendek, botak = botak atas + uban samping, kerudung = kain menutup kepala. */
-  gaya: 'pendek' | 'botak' | 'kerudung'
+  gaya: 'pendek' | 'panjang' | 'botak' | 'kerudung' | 'topi' | 'helm'
+  /** Warna topi/helm/kerudung. */
+  penutup: string
   jenggot?: string
+  sandal: boolean
+  syal?: boolean
+  /** Helm kaca bundar (luar angkasa, menyelam). */
+  kaca?: boolean
 }
 
-export type Ekspresi = 'netral' | 'cemas' | 'kaget' | 'santai' | 'tegas'
+export type Ekspresi = 'netral' | 'cemas' | 'kaget' | 'santai' | 'tegas' | 'sedih' | 'senang'
 
 /** Sudut dalam derajat. Lengan/kaki: 0 = lurus ke bawah, positif = ke depan (arah hadap). Siku/lutut: tekukan tambahan. */
 export type Pose = {
@@ -42,7 +52,7 @@ export const POSE_DIAM: Pose = {
   angkat: 0, miring: 0, kepalaMiring: 0, lihatX: 0.3, lihatY: 0,
 }
 
-export type Gerak = 'diam' | 'jalan' | 'tunjuk' | 'angkatBahu' | 'lihatAtas' | 'takut' | 'tunjukMasuk'
+export type Gerak = 'diam' | 'jalan' | 'lari' | 'tunjuk' | 'angkatBahu' | 'lihatAtas' | 'takut' | 'tunjukMasuk' | 'melambai' | 'berpikir'
 
 const rad = (d: number) => (d * Math.PI) / 180
 
@@ -54,21 +64,28 @@ export function poseGerak(gerak: Gerak, t: number, acak = 0): Pose {
   const m = 1 - (1 - masuk) ** 3
   const p: Pose = { ...POSE_DIAM, angkat: napas, bahuDepan: 8 + ayun, bahuBelakang: -6 - ayun }
   switch (gerak) {
-    case 'jalan': {
-      const f = t * 2 * Math.PI * 1.6
+    case 'jalan':
+    case 'lari': {
+      const lari = gerak === 'lari'
+      const f = t * 2 * Math.PI * (lari ? 2.6 : 1.6)
       const s = Math.sin(f)
+      const k = lari ? 1.5 : 1
       return {
         ...p,
-        pahaDepan: 26 * s, lututDepan: Math.max(0, -s) * 34 + 6,
-        pahaBelakang: -26 * s, lututBelakang: Math.max(0, s) * 34 + 6,
-        bahuDepan: -22 * s, sikuDepan: 18, bahuBelakang: 22 * s, sikuBelakang: 18,
-        angkat: -Math.abs(Math.cos(f)) * 9 + 4, miring: 3,
+        pahaDepan: 26 * k * s, lututDepan: Math.max(0, -s) * 34 * k + 6,
+        pahaBelakang: -26 * k * s, lututBelakang: Math.max(0, s) * 34 * k + 6,
+        bahuDepan: -22 * k * s, sikuDepan: lari ? 70 : 18, bahuBelakang: 22 * k * s, sikuBelakang: lari ? 70 : 18,
+        angkat: -Math.abs(Math.cos(f)) * 9 * k + 4, miring: lari ? 10 : 3,
       }
     }
     case 'tunjuk':
       return { ...p, bahuDepan: 8 + 92 * m, sikuDepan: 8 - 4 * m, kepalaMiring: -3 * m, lihatX: 1 }
     case 'tunjukMasuk':
       return { ...p, bahuDepan: 8 + 70 * m + Math.sin(t * 7) * 6 * m, sikuDepan: 8 + 30 * m, miring: -4 * m, lihatX: -0.6 }
+    case 'melambai':
+      return { ...p, bahuDepan: 8 + 150 * m, sikuDepan: 20 + Math.sin(t * 9) * 25 * m, lihatX: 0.8 }
+    case 'berpikir':
+      return { ...p, bahuDepan: 25 * m, sikuDepan: 8 + 135 * m, kepalaMiring: 6 * m, lihatX: 0.6, lihatY: -0.6 * m }
     case 'angkatBahu': {
       // Lengan bawah mendatar ke depan dan ke belakang, telapak terbuka: "ya sudahlah".
       const naik = m * (0.8 + 0.2 * Math.sin(t * 3))
@@ -97,9 +114,8 @@ const LENGAN_BAWAH = 104
 
 const ujung = (x: number, y: number, sudut: number, pjg: number) => ({ x: x + Math.sin(rad(sudut)) * pjg, y: y + Math.cos(rad(sudut)) * pjg })
 
-function Tungkai({ x, y, a1, a2, p1, p2, warna1, warna2, tebal, ujungBulat, ujungWarna, sandal }: { x: number; y: number; a1: number; a2: number; p1: number; p2: number; warna1: string; warna2: string; tebal: number; ujungBulat: number; ujungWarna: string; sandal?: boolean }) {
+function Tungkai({ x, y, a1, a2, p1, p2, warna1, warna2, tebal, ujungBulat, ujungWarna, kaki }: { x: number; y: number; a1: number; a2: number; p1: number; p2: number; warna1: string; warna2: string; tebal: number; ujungBulat: number; ujungWarna: string; kaki?: 'sandal' | 'sepatu' }) {
   const s = ujung(x, y, a1, p1)
-  // Siku/lutut menekuk: lengan ke depan (positif), lutut ke belakang (negatif) diatur pemanggil lewat tanda a2.
   const e = ujung(s.x, s.y, a1 + a2, p2)
   return (
     <g strokeLinecap="round">
@@ -107,8 +123,10 @@ function Tungkai({ x, y, a1, a2, p1, p2, warna1, warna2, tebal, ujungBulat, ujun
       <line x1={s.x} y1={s.y} x2={e.x} y2={e.y} stroke={GARIS} strokeWidth={tebal * 0.82 + TEBAL * 2} />
       <line x1={x} y1={y} x2={s.x} y2={s.y} stroke={warna1} strokeWidth={tebal} />
       <line x1={s.x} y1={s.y} x2={e.x} y2={e.y} stroke={warna2} strokeWidth={tebal * 0.82} />
-      {sandal ? (
+      {kaki === 'sandal' ? (
         <ellipse cx={e.x + 12} cy={e.y + 4} rx={30} ry={14} fill="#5A3A22" stroke={GARIS} strokeWidth={TEBAL - 1} />
+      ) : kaki === 'sepatu' ? (
+        <path d={`M ${e.x - 18} ${e.y - 8} L ${e.x + 30} ${e.y - 6} Q ${e.x + 44} ${e.y + 4} ${e.x + 34} ${e.y + 14} L ${e.x - 20} ${e.y + 14} Z`} fill="#2E2420" stroke={GARIS} strokeWidth={TEBAL - 1} strokeLinejoin="round" />
       ) : (
         <circle cx={e.x} cy={e.y} r={ujungBulat} fill={ujungWarna} stroke={GARIS} strokeWidth={TEBAL - 1} />
       )}
@@ -116,80 +134,74 @@ function Tungkai({ x, y, a1, a2, p1, p2, warna1, warna2, tebal, ujungBulat, ujun
   )
 }
 
-function Wajah({ ekspresi, lihatX, lihatY, kedip, mulut, gaya }: { ekspresi: Ekspresi; lihatX: number; lihatY: number; kedip: boolean; mulut: number; gaya: Kostum['gaya'] }) {
+function Wajah({ ekspresi, lihatX, lihatY, kedip, mulut }: { ekspresi: Ekspresi; lihatX: number; lihatY: number; kedip: boolean; mulut: number }) {
   const ex = 22 + lihatX * 8
   const ey = -2 + lihatY * 8
-  const besar = ekspresi === 'kaget' ? 1.5 : 1
-  const alis = { netral: [0, 0], cemas: [-9, 8], kaget: [-14, -4], santai: [0, -2], tegas: [9, -6] }[ekspresi]
+  const alis = { netral: [0, 0], cemas: [-9, 8], kaget: [-14, -4], santai: [0, -2], tegas: [9, -6], sedih: [-12, 6], senang: [0, -4] }[ekspresi]
   return (
     <g>
-      {/* Mata: titik hitam, kaget = lebih besar dengan putih. */}
       {[-1, 1].map((sisi) => {
         const cx = ex + sisi * 24
         return kedip ? (
           <line key={sisi} x1={cx - 8} y1={ey} x2={cx + 8} y2={ey} stroke={GARIS} strokeWidth={5} strokeLinecap="round" />
+        ) : ekspresi === 'senang' ? (
+          <path key={sisi} d={`M ${cx - 9} ${ey + 3} Q ${cx} ${ey - 9} ${cx + 9} ${ey + 3}`} fill="none" stroke={GARIS} strokeWidth={5} strokeLinecap="round" />
         ) : (
           <g key={sisi}>
             {ekspresi === 'kaget' ? <circle cx={cx} cy={ey} r={13} fill="#FFFFFF" stroke={GARIS} strokeWidth={3} /> : null}
-            <circle cx={cx} cy={ey} r={7.5 * besar * (ekspresi === 'kaget' ? 0.7 : 1)} fill={GARIS} />
+            <circle cx={cx} cy={ey} r={ekspresi === 'kaget' ? 7.5 : 7.5} fill={GARIS} />
           </g>
         )
       })}
-      {/* Alis: miring sesuai ekspresi. */}
       {[-1, 1].map((sisi) => {
         const cx = ex + sisi * 24
         const naik = alis[1]
         const kemiringan = alis[0] * sisi
         return <line key={`a${sisi}`} x1={cx - 11} y1={ey - 24 + naik + kemiringan / 2} x2={cx + 11} y2={ey - 24 + naik - kemiringan / 2} stroke={GARIS} strokeWidth={5} strokeLinecap="round" />
       })}
-      {/* Mulut: buka saat bicara, bentuk mengikuti ekspresi. */}
       {mulut > 0.08 ? (
         <ellipse cx={ex + 2} cy={ey + 36} rx={9 + 3 * mulut} ry={3 + 11 * mulut} fill="#5B2620" stroke={GARIS} strokeWidth={3.5} />
       ) : ekspresi === 'kaget' ? (
         <ellipse cx={ex + 2} cy={ey + 38} rx={9} ry={12} fill="#5B2620" stroke={GARIS} strokeWidth={3.5} />
-      ) : ekspresi === 'santai' ? (
-        <path d={`M ${ex - 12} ${ey + 32} Q ${ex + 2} ${ey + 44} ${ex + 16} ${ey + 32}`} fill="none" stroke={GARIS} strokeWidth={5} strokeLinecap="round" />
+      ) : ekspresi === 'santai' || ekspresi === 'senang' ? (
+        <path d={`M ${ex - 12} ${ey + 32} Q ${ex + 2} ${ey + 46} ${ex + 16} ${ey + 32}`} fill="none" stroke={GARIS} strokeWidth={5} strokeLinecap="round" />
+      ) : ekspresi === 'sedih' ? (
+        <path d={`M ${ex - 12} ${ey + 42} Q ${ex + 2} ${ey + 32} ${ex + 16} ${ey + 42}`} fill="none" stroke={GARIS} strokeWidth={5} strokeLinecap="round" />
       ) : ekspresi === 'cemas' ? (
         <path d={`M ${ex - 12} ${ey + 40} q 7 -6 14 0 q 7 6 14 0`} fill="none" stroke={GARIS} strokeWidth={4.5} strokeLinecap="round" />
       ) : (
         <line x1={ex - 9} y1={ey + 37} x2={ex + 12} y2={ey + 37} stroke={GARIS} strokeWidth={5} strokeLinecap="round" />
       )}
-      {gaya === 'kerudung' ? null : null}
     </g>
   )
 }
 
-function Rambut({ k }: { k: Kostum }) {
+/** Rambut/penutup kepala bagian depan (di atas kepala). */
+function Rambut({ k, belakang }: { k: Kostum; belakang?: boolean }) {
   const r = KEPALA_R
-  if (k.gaya === 'pendek') {
-    // Rambut gelap menutup atas kepala, poni ke depan, sedikit di belakang telinga.
-    return (
-      <path
-        d={`M ${-r - 4} 6 C ${-r - 10} ${-r - 10}, ${r * 0.6} ${-r - 34}, ${r + 6} ${-r * 0.35} C ${r * 0.7} ${-r * 0.6}, ${r * 0.1} ${-r * 0.55}, ${-r * 0.2} ${-r * 0.42} C ${-r * 0.5} ${-r * 0.2}, ${-r * 0.62} 0, ${-r * 0.7} 22 Z`}
-        fill={k.rambut}
-        stroke={GARIS}
-        strokeWidth={TEBAL}
-        strokeLinejoin="round"
-      />
-    )
+  const garis = { stroke: GARIS, strokeWidth: TEBAL, strokeLinejoin: 'round' as const }
+  if (belakang && (k.gaya === 'pendek' || k.gaya === 'panjang')) return <circle cx={0} cy={-6} r={r - 2} fill={k.rambut} />
+  switch (k.gaya) {
+    case 'pendek':
+    case 'panjang':
+      return <path d={`M ${-r - 4} 6 C ${-r - 10} ${-r - 10}, ${r * 0.6} ${-r - 34}, ${r + 6} ${-r * 0.35} C ${r * 0.7} ${-r * 0.6}, ${r * 0.1} ${-r * 0.55}, ${-r * 0.2} ${-r * 0.42} C ${-r * 0.5} ${-r * 0.2}, ${-r * 0.62} 0, ${-r * 0.7} 22 Z`} fill={k.rambut} {...garis} />
+    case 'botak':
+      return <path d={`M ${-r - 2} 0 C ${-r - 8} ${-r * 0.5}, ${-r * 0.6} ${-r * 0.8}, ${-r * 0.35} ${-r * 0.7} C ${-r * 0.6} ${-r * 0.4}, ${-r * 0.55} ${-r * 0.1}, ${-r * 0.55} 26 Z`} fill={k.rambut} {...garis} strokeWidth={TEBAL - 1} />
+    case 'topi':
+      // Topi bertepi (gaya 1800an-1900an).
+      return (
+        <g>
+          <path d={`M ${-r - 2} ${-r * 0.1} C ${-r - 6} ${-r * 0.5}, ${-r * 0.5} 6, ${-r * 0.7} 22 Z`} fill={k.rambut} {...garis} />
+          <rect x={-r * 0.82} y={-r * 1.32} width={r * 1.64} height={r * 0.9} rx={14} fill={k.penutup} {...garis} />
+          <rect x={-r * 0.82} y={-r * 0.62} width={r * 1.64} height={14} fill="#00000040" />
+          <ellipse cx={8} cy={-r * 0.45} rx={r * 1.35} ry={r * 0.2} fill={k.penutup} {...garis} />
+        </g>
+      )
+    case 'helm':
+      return <path d={`M ${-r - 10} ${-r * 0.15} C ${-r - 6} ${-r * 1.45}, ${r + 6} ${-r * 1.45}, ${r + 10} ${-r * 0.15} L ${r + 22} ${-r * 0.05} L ${-r - 22} ${-r * 0.05} Z`} fill={k.penutup} {...garis} />
+    default:
+      return null
   }
-  if (k.gaya === 'botak') {
-    return (
-      <g fill={k.rambut} stroke={GARIS} strokeWidth={TEBAL - 1} strokeLinejoin="round">
-        <path d={`M ${-r - 2} 0 C ${-r - 8} ${-r * 0.5}, ${-r * 0.6} ${-r * 0.8}, ${-r * 0.35} ${-r * 0.7} C ${-r * 0.6} ${-r * 0.4}, ${-r * 0.55} ${-r * 0.1}, ${-r * 0.55} 26 Z`} />
-      </g>
-    )
-  }
-  // Kerudung (palla): kain menutup kepala dan bahu, wajah terbuka.
-  return (
-    <path
-      d={`M ${-r - 14} 60 C ${-r - 26} ${-r - 30}, ${r + 20} ${-r - 40}, ${r + 14} 10 L ${r - 10} 4 C ${r - 14} ${-r * 0.55}, ${-r * 0.1} ${-r * 0.7}, ${-r * 0.4} ${-r * 0.2} C ${-r * 0.6} 20, ${-r * 0.5} 60, ${-r * 0.4} 90 Z`}
-      fill={k.rambut}
-      stroke={GARIS}
-      strokeWidth={TEBAL}
-      strokeLinejoin="round"
-    />
-  )
 }
 
 export type PropsBoneka = {
@@ -206,52 +218,68 @@ export type PropsBoneka = {
   mulut: number
   /** Tampak belakang (tanpa wajah), untuk shot dari balik bahu. */
   belakang?: boolean
+  frame?: number
 }
 
-export const Boneka = ({ x, y, skala, hadap, kostum: k, pose: p, ekspresi, kedip, mulut, belakang }: PropsBoneka) => {
+export const Boneka = ({ x, y, skala, hadap, kostum: k, pose: p, ekspresi, kedip, mulut, belakang, frame = 0 }: PropsBoneka) => {
   const kepalaY = LEHER_Y - KEPALA_R + 18
+  const panjang = k.pakaian === 'tunik' || k.pakaian === 'gaun' || k.pakaian === 'mantel'
   const lebarAtas = 64
-  const lebarBawah = 82
+  const lebarBawah = k.pakaian === 'gaun' ? 120 : k.pakaian === 'mantel' ? 90 : panjang ? 82 : 70
+  const bawahY = k.pakaian === 'gaun' ? -40 : k.pakaian === 'mantel' ? PINGGUL_Y + 110 : panjang ? PINGGUL_Y + 70 : PINGGUL_Y + 14
+  const kakiWarna = k.celana ?? k.kulit
+  const kaki = k.sandal ? ('sandal' as const) : ('sepatu' as const)
+  const lenganBawah = k.pakaian === 'mantel' || k.pakaian === 'seragam' ? k.baju : k.kulit
+  const rambutPanjang = k.gaya === 'panjang'
+  const kibar = Math.sin(frame * 0.25) * 6
   return (
     <g transform={`translate(${x} ${y}) scale(${skala * hadap} ${skala})`}>
-      {/* Bayangan di lantai. */}
       <ellipse cx={0} cy={4} rx={110} ry={20} fill="rgba(0,0,0,0.28)" />
       <g transform={`translate(0 ${p.angkat}) rotate(${p.miring} 0 ${PINGGUL_Y})`}>
-        {/* Lengan dan kaki belakang (lebih gelap). */}
+        {/* Rambut panjang di belakang badan. */}
+        {rambutPanjang ? <path d={`M ${-70} ${kepalaY} C ${-100} ${kepalaY + 120}, ${-70} ${BAHU_Y + 90}, ${-20} ${BAHU_Y + 80} L 40 ${BAHU_Y + 40} L 40 ${kepalaY} Z`} transform="translate(10 0)" fill={k.rambut} stroke={GARIS} strokeWidth={TEBAL} strokeLinejoin="round" /> : null}
         <g opacity={0.92}>
-          <Tungkai x={-PINGGUL_X} y={PINGGUL_Y - p.angkat} a1={p.pahaBelakang} a2={-p.lututBelakang} p1={PAHA} p2={BETIS} warna1={k.kulit} warna2={k.kulit} tebal={30} ujungBulat={0} ujungWarna={k.kulit} sandal />
-          <Tungkai x={-BAHU_X} y={BAHU_Y} a1={p.bahuBelakang} a2={p.sikuBelakang} p1={LENGAN_ATAS} p2={LENGAN_BAWAH} warna1={k.tunik} warna2={k.kulit} tebal={30} ujungBulat={16} ujungWarna={k.kulit} />
+          <Tungkai x={-PINGGUL_X} y={PINGGUL_Y - p.angkat} a1={p.pahaBelakang} a2={-p.lututBelakang} p1={PAHA} p2={BETIS} warna1={kakiWarna} warna2={kakiWarna} tebal={k.celana ? 34 : 30} ujungBulat={0} ujungWarna={k.kulit} kaki={kaki} />
+          <Tungkai x={-BAHU_X} y={BAHU_Y} a1={p.bahuBelakang} a2={p.sikuBelakang} p1={LENGAN_ATAS} p2={LENGAN_BAWAH} warna1={k.baju} warna2={lenganBawah} tebal={30} ujungBulat={16} ujungWarna={k.kulit} />
         </g>
-        <Tungkai x={PINGGUL_X} y={PINGGUL_Y - p.angkat} a1={p.pahaDepan} a2={-p.lututDepan} p1={PAHA} p2={BETIS} warna1={k.kulit} warna2={k.kulit} tebal={30} ujungBulat={0} ujungWarna={k.kulit} sandal />
-        {/* Badan: tunik melebar ke bawah sampai lutut, sabuk di pinggang. */}
+        <Tungkai x={PINGGUL_X} y={PINGGUL_Y - p.angkat} a1={p.pahaDepan} a2={-p.lututDepan} p1={PAHA} p2={BETIS} warna1={kakiWarna} warna2={kakiWarna} tebal={k.celana ? 34 : 30} ujungBulat={0} ujungWarna={k.kulit} kaki={kaki} />
+        {/* Badan. */}
         <path
-          d={`M ${-lebarAtas} ${BAHU_Y - 16} Q 0 ${BAHU_Y - 34} ${lebarAtas} ${BAHU_Y - 16} L ${lebarBawah} ${PINGGUL_Y + 70} Q 0 ${PINGGUL_Y + 86} ${-lebarBawah} ${PINGGUL_Y + 70} Z`}
-          fill={k.tunik}
+          d={`M ${-lebarAtas} ${BAHU_Y - 16} Q 0 ${BAHU_Y - 34} ${lebarAtas} ${BAHU_Y - 16} L ${lebarBawah} ${bawahY} Q 0 ${bawahY + 16} ${-lebarBawah} ${bawahY} Z`}
+          fill={k.baju}
           stroke={GARIS}
           strokeWidth={TEBAL}
           strokeLinejoin="round"
         />
-        <path d={`M ${-lebarAtas - 6} ${PINGGUL_Y - 24} Q 0 ${PINGGUL_Y - 12} ${lebarAtas + 6} ${PINGGUL_Y - 24}`} fill="none" stroke={k.sabuk} strokeWidth={14} />
-        {/* Lipatan kain. */}
-        <path d={`M 10 ${PINGGUL_Y - 10} L 18 ${PINGGUL_Y + 70} M -24 ${PINGGUL_Y - 10} L -34 ${PINGGUL_Y + 66}`} stroke="rgba(0,0,0,0.18)" strokeWidth={5} fill="none" />
+        {k.pakaian === 'tunik' || k.pakaian === 'seragam' ? <path d={`M ${-lebarAtas - 6} ${PINGGUL_Y - 24} Q 0 ${PINGGUL_Y - 12} ${lebarAtas + 6} ${PINGGUL_Y - 24}`} fill="none" stroke={k.sabuk} strokeWidth={14} /> : null}
+        {k.pakaian === 'kemeja' || k.pakaian === 'mantel' ? <path d={`M 0 ${BAHU_Y - 28} L 0 ${bawahY + 8}`} stroke="rgba(0,0,0,0.25)" strokeWidth={4} /> : null}
+        {k.pakaian === 'kemeja' || k.pakaian === 'mantel' ? [0, 1, 2].map((i) => <circle key={i} cx={8} cy={BAHU_Y + 20 + i * 50} r={5} fill="rgba(0,0,0,0.35)" />) : null}
+        {k.pakaian === 'seragam' ? <path d={`M -40 ${BAHU_Y - 22} L 0 ${BAHU_Y + 30} L 40 ${BAHU_Y - 22}`} fill="none" stroke="#FFFFFF" strokeWidth={8} /> : null}
+        {panjang ? <path d={`M 10 ${PINGGUL_Y - 10} L 18 ${bawahY - 4} M -24 ${PINGGUL_Y - 10} L -34 ${bawahY - 6}`} stroke="rgba(0,0,0,0.18)" strokeWidth={5} fill="none" /> : null}
+        {/* Syal merah khas tokoh "you". */}
+        {k.syal ? (
+          <g stroke={GARIS} strokeWidth={TEBAL - 1} strokeLinejoin="round">
+            <path d={`M ${-58} ${BAHU_Y - 26} Q 0 ${BAHU_Y - 2} ${58} ${BAHU_Y - 26} L ${54} ${BAHU_Y - 6} Q 0 ${BAHU_Y + 18} ${-54} ${BAHU_Y - 6} Z`} fill={MERAH_MEREK} />
+            <path d={`M ${-36} ${BAHU_Y - 8} L ${-62 + kibar} ${BAHU_Y + 70} L ${-30 + kibar * 0.6} ${BAHU_Y + 74} L ${-14} ${BAHU_Y - 2} Z`} fill={MERAH_MEREK} />
+            <path d={`M ${-58 + kibar} ${BAHU_Y + 52} L ${-32 + kibar * 0.6} ${BAHU_Y + 56}`} stroke="#FFFFFF" strokeOpacity={0.7} strokeWidth={4} />
+          </g>
+        ) : null}
         {/* Kepala. */}
         <g transform={`translate(10 ${kepalaY}) rotate(${p.kepalaMiring})`}>
-          {k.gaya === 'kerudung' ? <Rambut k={k} /> : null}
+          {k.gaya === 'kerudung' ? (
+            <path d={`M ${-KEPALA_R - 14} 60 C ${-KEPALA_R - 26} ${-KEPALA_R - 30}, ${KEPALA_R + 20} ${-KEPALA_R - 40}, ${KEPALA_R + 14} 10 L ${KEPALA_R - 10} 4 C ${KEPALA_R - 14} ${-KEPALA_R * 0.55}, ${-KEPALA_R * 0.1} ${-KEPALA_R * 0.7}, ${-KEPALA_R * 0.4} ${-KEPALA_R * 0.2} C ${-KEPALA_R * 0.6} 20, ${-KEPALA_R * 0.5} 60, ${-KEPALA_R * 0.4} 90 Z`} fill={k.penutup} stroke={GARIS} strokeWidth={TEBAL} strokeLinejoin="round" />
+          ) : null}
           <circle cx={0} cy={0} r={KEPALA_R} fill={k.kulit} stroke={GARIS} strokeWidth={TEBAL} />
-          {/* Telinga. */}
-          {!belakang && k.gaya !== 'kerudung' ? <ellipse cx={-30} cy={8} rx={11} ry={15} fill={k.kulit} stroke={GARIS} strokeWidth={TEBAL - 2} /> : null}
-          {k.gaya !== 'kerudung' ? <Rambut k={k} /> : null}
-          {belakang ? (
-            k.gaya === 'pendek' ? <circle cx={0} cy={-6} r={KEPALA_R - 4} fill={k.rambut} /> : null
-          ) : (
-            <Wajah ekspresi={ekspresi} lihatX={p.lihatX} lihatY={p.lihatY} kedip={kedip} mulut={mulut} gaya={k.gaya} />
-          )}
+          {!belakang && k.gaya !== 'kerudung' && k.gaya !== 'helm' ? <ellipse cx={-30} cy={8} rx={11} ry={15} fill={k.kulit} stroke={GARIS} strokeWidth={TEBAL - 2} /> : null}
+          <Rambut k={k} belakang={belakang} />
+          {belakang ? null : <Wajah ekspresi={ekspresi} lihatX={p.lihatX} lihatY={p.lihatY} kedip={kedip} mulut={mulut} />}
+          {k.kaca ? <circle cx={4} cy={-4} r={KEPALA_R + 26} fill="#CDEBF5" fillOpacity={0.25} stroke={GARIS} strokeWidth={TEBAL} /> : null}
+          {k.kaca ? <path d={`M ${-KEPALA_R * 0.5} ${-KEPALA_R * 0.75} Q ${-KEPALA_R * 0.1} ${-KEPALA_R * 1.05} ${KEPALA_R * 0.4} ${-KEPALA_R * 0.9}`} stroke="#FFFFFF" strokeWidth={9} strokeLinecap="round" fill="none" opacity={0.8} /> : null}
           {k.jenggot && !belakang ? (
             <path d={`M -36 30 C -30 ${KEPALA_R + 40}, 70 ${KEPALA_R + 40}, 74 26 C 60 50, 40 34, 26 50 C 14 34, -10 50, -36 30 Z`} fill={k.jenggot} stroke={GARIS} strokeWidth={TEBAL - 2} strokeLinejoin="round" />
           ) : null}
         </g>
-        {/* Lengan depan paling atas. */}
-        <Tungkai x={BAHU_X} y={BAHU_Y} a1={p.bahuDepan} a2={p.sikuDepan} p1={LENGAN_ATAS} p2={LENGAN_BAWAH} warna1={k.tunik} warna2={k.kulit} tebal={30} ujungBulat={16} ujungWarna={k.kulit} />
+        <Tungkai x={BAHU_X} y={BAHU_Y} a1={p.bahuDepan} a2={p.sikuDepan} p1={LENGAN_ATAS} p2={LENGAN_BAWAH} warna1={k.baju} warna2={lenganBawah} tebal={30} ujungBulat={16} ujungWarna={k.kulit} />
       </g>
     </g>
   )

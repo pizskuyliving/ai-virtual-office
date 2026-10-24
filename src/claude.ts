@@ -71,13 +71,13 @@ async function lewatCli(t: Tanya<z.ZodType>, skema: Record<string, unknown>) {
   return hasil.structured_output ?? ambilJson(hasil.result)
 }
 
-/** Output terstruktur API tidak menerima batas panjang; zod tetap memeriksanya setelah jawaban datang. */
+/** Output terstruktur API tidak menerima batas panjang dan batas angka; zod tetap memeriksanya setelah jawaban datang. */
 function bersihkan(s: unknown): unknown {
   if (Array.isArray(s)) return s.map(bersihkan)
   if (!s || typeof s !== 'object') return s
   const hasil: Record<string, unknown> = {}
   for (const [k, v] of Object.entries(s)) {
-    if (['maxItems', 'maxLength', 'minLength'].includes(k)) continue
+    if (['maxItems', 'maxLength', 'minLength', 'minimum', 'maximum', 'exclusiveMinimum', 'exclusiveMaximum'].includes(k)) continue
     if (k === 'minItems' && typeof v === 'number' && v > 1) continue
     hasil[k] = bersihkan(v)
   }

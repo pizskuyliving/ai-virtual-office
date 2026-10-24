@@ -1,5 +1,7 @@
 import { db, type Video } from './db.ts'
-import type { Naskah } from '../remotion/tipe.ts'
+import { ciriVisual, hookDari, latarPembuka, type NaskahApaPun } from './format.ts'
+
+type Naskah = NaskahApaPun
 
 // Cek kemiripan dengan video sebelumnya, tanpa AI. Tujuannya menghindari kesan "diproduksi massal
 // dari satu cetakan" (kebijakan inauthentic content YouTube): pembuka, topik, dan susunan visual.
@@ -24,18 +26,16 @@ export function miripTeks(a: string, b: string, bigram = true) {
   return sama / (A.size + B.size - sama)
 }
 
-/** Porsi adegan yang susunan visualnya sama di urutan yang sama: peraga (gaya tipografi) atau latar+pose (gaya kartun). */
+/** Porsi bagian yang susunan visualnya sama di urutan yang sama: peraga (tipografi), latar+pose (kartun), set (cerita). */
 export function miripVisual(a: Naskah, b: Naskah) {
-  const n = Math.max(a.adegan.length, b.adegan.length)
-  const ciri = (x: Naskah['adegan'][number]) => (x.layar?.length ? `p:${x.peraga}` : `k:${x.latar}|${x.pose}`)
+  const [ca, cb] = [ciriVisual(a), ciriVisual(b)]
+  const n = Math.max(ca.length, cb.length)
   let sama = 0
-  for (let i = 0; i < Math.min(a.adegan.length, b.adegan.length); i++) {
-    if (ciri(a.adegan[i]) === ciri(b.adegan[i])) sama++
-  }
-  return sama / n
+  for (let i = 0; i < Math.min(ca.length, cb.length); i++) if (ca[i] === cb[i]) sama++
+  return n ? sama / n : 0
 }
 
-export const hook = (n: Naskah) => n.adegan[0]?.narasi ?? ''
+export const hook = hookDari
 
 type Pembanding = { id: number; topik: string; naskah: Naskah }
 
@@ -64,14 +64,14 @@ export function cekKemiripan(topik: string, n: Naskah, lain: Pembanding[]): Temu
     temuan.push({ jenis: 'hook', id: samaAwal[0].id, skor: 1, pesan: `Pembuka "${awal(hook(n))} ..." sudah dipakai ${samaAwal.length} video (#${samaAwal.map((v) => v.id).join(', #')}). Buka dengan kalimat lain.` })
   }
   // Pola beruntun: 5 video terakhir dibuka dengan latar yang sama.
-  const terakhir = lain.slice(0, 4).map((v) => v.naskah.adegan[0]?.latar)
-  if (terakhir.length === 4 && terakhir.every((l) => l === n.adegan[0]?.latar)) {
-    temuan.push({ jenis: 'visual', id: lain[0].id, skor: 1, pesan: `5 video berturut-turut dibuka di latar "${n.adegan[0].latar}". Pilih latar pembuka lain.` })
+  const terakhir = lain.slice(0, 4).map((v) => latarPembuka(v.naskah))
+  if (terakhir.length === 4 && terakhir.every((l) => l === latarPembuka(n))) {
+    temuan.push({ jenis: 'visual', id: lain[0].id, skor: 1, pesan: `5 video berturut-turut dibuka di latar "${latarPembuka(n)}". Pilih latar pembuka lain.` })
   }
   return temuan
 }
 
 /** Ringkasan untuk prompt penulis naskah: hindari pola ini. */
 export function ringkasanUntukNaskah(lain: Pembanding[], jumlah = 8) {
-  return lain.slice(0, jumlah).map((v) => `- #${v.id} "${v.naskah.judul}" | pembuka: "${hook(v.naskah)}" | latar: ${v.naskah.adegan.map((a) => a.latar).join('>')} | musik: ${v.naskah.musik ?? '-'}`).join('\n')
+  return lain.slice(0, jumlah).map((v) => `- #${v.id} "${v.naskah.judul}" | pembuka: "${hook(v.naskah)}" | latar: ${ciriVisual(v.naskah).join('>')} | musik: ${v.naskah.musik ?? '-'}`).join('\n')
 }

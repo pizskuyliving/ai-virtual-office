@@ -2,6 +2,7 @@ import { mkdirSync, writeFileSync } from 'node:fs'
 import { db, catat, type Video } from '../db.ts'
 import type { Naskah } from '../../remotion/tipe.ts'
 import { miripTeks } from '../kemiripan.ts'
+import { adalahCerita } from '../format.ts'
 import { cariFoto, cloudflareAktif, gambarCloudflare, unduh } from '../foto.ts'
 
 // Agen Ilustrator: satu gambar per adegan.
@@ -54,6 +55,8 @@ async function buatGambar(prompt: string): Promise<Buffer> {
 
 export async function agenIlustrator(v: Video) {
   const naskah: Naskah = JSON.parse(v.naskah!)
+  // Format cerita digambar seluruhnya oleh kode (set + boneka), tidak butuh foto.
+  if (adalahCerita(naskah)) return { gambar: null, tahap: 'animasi' }
   const pakaiFal = Boolean(process.env.FAL_KEY)
   mkdirSync('remotion/public/gambar', { recursive: true })
   const dipakai = new Set<number>()

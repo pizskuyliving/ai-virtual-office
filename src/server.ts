@@ -7,6 +7,7 @@ import { cekTandaMedia } from './repliz.ts'
 import { obrolan, ringkasanKantor } from './kantor.ts'
 import { pasangLogin } from './masuk.ts'
 import { daftarJadwal, ubahJadwal, UbahJadwal, jalankanJadwal, mulaiJadwal } from './jadwal.ts'
+import { aturFormat, FORMAT, formatAktif, type Format } from './format.ts'
 import { klienAda, youtubeSiap, urlSambung, terimaKode, putuskan, infoChannel, alamatKembali } from './youtube.ts'
 import { daftarTim, ubahProfil, UbahProfil, rekrut, Rekrut, ubahTugas, aturStatus, pecat, mulaiUji, sedangUji, MAKS_REKRUTAN, UBAH } from './tim.ts'
 
@@ -108,6 +109,16 @@ app.post('/api/tim/:id/pecat', (req, res) => coba(res, () => pecat(req.params.id
 app.get('/api/jadwal', (_req, res) => res.json(daftarJadwal()))
 app.post('/api/jadwal/:nama', (req, res) => coba(res, () => ubahJadwal(req.params.nama, UbahJadwal.parse(req.body))))
 app.post('/api/jadwal/:nama/jalan', (req, res) => coba(res, () => (jalankanJadwal(req.params.nama, 'manual'), daftarJadwal())))
+app.get('/api/format', (_req, res) => res.json({ format: formatAktif() }))
+app.post('/api/format', (req, res) =>
+  coba(res, () => {
+    const f = String(req.body.format) as Format
+    if (!FORMAT.includes(f)) throw new Error('format tidak dikenal')
+    aturFormat(f)
+    catat(null, 'Bos', `format video baru: ${f === 'cerita' ? 'cerita pilihan' : 'tipografi'}`)
+    return { format: formatAktif() }
+  }),
+)
 app.get(['/tim', '/tim/'], (_req, res) => res.sendFile('tim.html', { root: 'dashboard' }))
 
 app.get('/api/log', (_req, res) => {

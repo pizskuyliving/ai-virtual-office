@@ -151,6 +151,14 @@
         <div class="kepala" style="margin-bottom:10px"><h2 class="px-judul">YouTube</h2><span class="chip px-angka" id="ytStatus">...</span></div>
         <div id="ytIsi"></div>
       </section>
+      <section class="blok px-kotak jadwal" id="format">
+        <div class="kepala" style="margin-bottom:10px"><h2 class="px-judul">Format video</h2><span class="chip px-angka" id="formatStatus">...</span></div>
+        <div class="ket">Berlaku untuk naskah yang ditulis setelah ini. Video lama tetap dengan formatnya.</div>
+        <div class="atur" style="margin-top:8px">
+          <button class="px-tombol saklar" id="format-cerita" onclick="aturFormat('cerita')" title="Penonton jadi tokoh, tebakan A/B, jawaban dari fakta">Cerita pilihan</button>
+          <button class="px-tombol saklar" id="format-tipografi" onclick="aturFormat('tipografi')" title="Teks kinetik + foto asli">Tipografi</button>
+        </div>
+      </section>
       <section class="blok px-kotak jadwal" id="jadwal">
         <div class="kepala" style="margin-bottom:10px"><h2 class="px-judul">Jadwal otomatis</h2><span class="chip px-angka" id="jadwalStatus">...</span></div>
         <div id="jadwalIsi"></div>
@@ -471,6 +479,17 @@ async function jalankanJadwal(nama) {
   await api(`/api/jadwal/${nama}/jalan`, {})
   muatJadwal(true)
 }
+async function muatFormat() {
+  const { format } = await api('/api/format')
+  if (!format) return
+  document.getElementById('formatStatus').textContent = format === 'cerita' ? 'Cerita' : 'Tipografi'
+  for (const f of ['cerita', 'tipografi']) document.getElementById('format-' + f).classList.toggle('nyala', f === format)
+}
+async function aturFormat(format) {
+  await api('/api/format', { format })
+  muatFormat()
+}
+muatFormat()
 muatJadwal()
 setInterval(muatJadwal, 15000)
 document.getElementById('avaBos').src = potret('Bos')
