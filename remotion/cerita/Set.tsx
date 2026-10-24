@@ -692,7 +692,24 @@ export function setAngkasa(s: Suasana): HasilSet {
   )
   // Tanpa pijakan: tokoh melayang naik-turun pelan (lantai ikut bergeser).
   const apung = berpijak ? 0 : Math.sin(s.frame * 0.05) * 0.08
-  return { lensa: l, belakang, depan: null, lantai: () => F + apung - (berpijak ? 0 : 0.3), tempat: [{ X: -0.9, Z: 3.4 }, { X: 0.1, Z: 3.2 }, { X: 1.0, Z: 3.5 }], langit: [560, 560] }
+  // Melayang: lengkung planet di bawah sebagai latar depan, supaya bagian bawah layar tidak kosong.
+  const warnaPlanet = s.varian === 'bumi' ? ['#2F7FB8', '#5FB36A'] : s.varian === 'matahari' ? ['#6B3A2A', '#8A4A30'] : ['#4A4560', '#5E5878']
+  const depan = berpijak ? null : (
+    <g>
+      <defs>
+        <radialGradient id="atmosfer" cx="0.5" cy="0.5" r="0.5">
+          <stop offset="0.93" stopColor={s.varian === 'bumi' ? '#8FD3FF' : '#B9A8FF'} stopOpacity={0.5} />
+          <stop offset="1" stopColor={s.varian === 'bumi' ? '#8FD3FF' : '#B9A8FF'} stopOpacity={0} />
+        </radialGradient>
+      </defs>
+      <circle cx={540} cy={1430 + 1500} r={1560} fill="url(#atmosfer)" />
+      <circle cx={540} cy={1430 + 1500} r={1500} fill={warnaPlanet[0]} stroke={GARIS_SET} strokeWidth={6} />
+      {s.varian === 'bumi'
+        ? [[-260, 1510, 220, 50], [180, 1490, 160, 40], [420, 1570, 260, 60], [-60, 1640, 300, 70], [250, 1760, 280, 80]].map(([x, y, rx, ry], i) => <ellipse key={i} cx={540 + x} cy={y} rx={rx} ry={ry} fill={warnaPlanet[1]} stroke={GARIS_SET} strokeWidth={4} />)
+        : [[-330, 1520, 70], [120, 1490, 46], [380, 1580, 90], [-80, 1640, 60], [-460, 1660, 50], [200, 1760, 110], [-250, 1820, 80]].map(([x, y, r], i) => <ellipse key={i} cx={540 + x} cy={y} rx={r} ry={r * 0.32} fill={warnaPlanet[1]} stroke={GARIS_SET} strokeWidth={4} />)}
+    </g>
+  )
+  return { lensa: l, belakang, depan, lantai: () => F + apung - (berpijak ? 0 : 0.3), tempat: [{ X: -0.9, Z: 3.4 }, { X: 0.1, Z: 3.2 }, { X: 1.0, Z: 3.5 }], langit: [560, 560] }
 }
 
 export function setBawahLaut(s: Suasana): HasilSet {

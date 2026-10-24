@@ -104,9 +104,13 @@ function Panggung({ naskah, i, t, lama, frame, kataShot }: { naskah: NaskahCerit
   // Kamera dari jenis shot dan fokus. Zoom dijaga sedang supaya tokoh tidak terpotong dan masih ada ruang untuk teks. Tiap shot ketiga menarik mundur supaya gerak tidak monoton.
   const fokusTokoh = tokoh.find((x) => x.tk.id === shot.fokus) ?? tokoh[0]
   const rata = tokoh.length ? { x: tokoh.reduce((a, b) => a + b.dada.x, 0) / tokoh.length, y: tokoh.reduce((a, b) => a + b.dada.y, 0) / tokoh.length } : { x: 540, y: 960 }
-  let [s0, s1, fx, fy] = [1.03, 1.1, 540 + (rata.x - 540) * 0.3, 1000]
-  if (shot.kamera === 'sedang') [s0, s1, fx, fy] = [1.25, 1.34, rata.x, rata.y + 40]
-  if (shot.kamera === 'dekat' && fokusTokoh) [s0, s1, fx, fy] = [1.6, 1.7, fokusTokoh.kepala.x, fokusTokoh.kepala.y + 150]
+  // Komposisi: kaki tokoh diletakkan di sepertiga bawah layar supaya bagian bawah tidak kosong.
+  // fy dipilih agar titik "kaki" jatuh di layar pada y = target, untuk skala tengah shot.
+  const kaki = tokoh.length ? tokoh.reduce((a, b) => a + b.pos.y, 0) / tokoh.length : 1430
+  const fokusKaki = (skala: number, target: number) => kaki - (target - 960) / skala
+  let [s0, s1, fx, fy] = [1.16, 1.24, 540 + (rata.x - 540) * 0.3, fokusKaki(1.2, 1610)]
+  if (shot.kamera === 'sedang') [s0, s1, fx, fy] = [1.36, 1.46, rata.x, fokusKaki(1.41, 1760)]
+  if (shot.kamera === 'dekat' && fokusTokoh) [s0, s1, fx, fy] = [1.62, 1.72, fokusTokoh.kepala.x, fokusTokoh.kepala.y + (960 - 760) / 1.67]
   if (shot.kamera === 'langit' || (shot.fokus === 'peristiwa' && shot.kamera !== 'lebar')) [s0, s1, fx, fy] = [1.18, 1.32, set.langit[0], set.langit[1]]
   if (i % 3 === 2) [s0, s1] = [s1, s0]
   const sk = s0 + (s1 - s0) * u
@@ -254,7 +258,7 @@ function Subtitle({ kata, detik }: { kata: KataCerita[]; detik: number }) {
   const huruf = aktif.reduce((n, k) => n + k.kata.length, 0) + aktif.length - 1
   const ukuran = Math.min(70, Math.floor(880 / Math.max(1, huruf)))
   return (
-    <div style={{ position: 'absolute', left: 40, right: 40, top: 1300, textAlign: 'center', transform: `scale(${0.85 + 0.15 * p})` }}>
+    <div style={{ position: 'absolute', left: 40, right: 40, top: 1460, textAlign: 'center', transform: `scale(${0.85 + 0.15 * p})` }}>
       {aktif.map((k, i) => {
         const bicara = detik >= k.mulai - 0.03 && detik < k.selesai + 0.12
         return (
