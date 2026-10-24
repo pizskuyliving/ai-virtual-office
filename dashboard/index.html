@@ -169,7 +169,9 @@
         <div class="info" id="pustakaGalat" style="color:#B3261E;font-weight:600"></div>
         <div class="info" id="pustakaEfek"></div>
         <details style="margin-top:6px"><summary class="info" style="cursor:pointer">Dengar &amp; atur efek</summary><div class="info" id="pustakaDaftar" style="line-height:1.9"></div></details>
-        <div class="ket" style="margin-top:12px">Musik dari YouTube Audio Library (pilih yang "Attribution not required"). Unggah mp3 per emosi. Nama file yang memuat nama tema (mis. angkasa-, tubuh-, laut-, alam-, sejarah-, sains-, bencana-) diutamakan untuk video bertema sama.</div>
+        <div class="ket" style="margin-top:12px">Musik latar dibuat ElevenLabs sekali (2 lagu per emosi, 45 detik, diputar berulang).</div>
+        <div class="atur"><button class="px-tombol" id="pustakaMusikEl" onclick="buatMusikEl()">Buat musik dengan ElevenLabs</button></div>
+        <div class="ket" style="margin-top:12px">Bisa juga ditambah musik dari YouTube Audio Library (pilih yang "Attribution not required"). Unggah mp3 per emosi. Nama file yang memuat nama tema (mis. angkasa-, tubuh-, laut-, alam-, sejarah-, sains-, bencana-) diutamakan untuk video bertema sama.</div>
         <div class="atur">
           <select class="px-input" id="musikEmosi"><option>tegang</option><option>misteri</option><option>epik</option><option>ceria</option><option>santai</option><option>lucu</option><option>haru</option></select>
           <input class="px-input" type="file" id="musikFile" accept="audio/*" multiple style="max-width:190px">
@@ -528,8 +530,12 @@ async function muatPustaka() {
   document.getElementById('pustakaDaftar').innerHTML = Object.entries(p.item).filter(([, l]) => l.length).map(([s, l]) =>
     `<b>${esc(s)}</b>: ${l.map((x, i) => `<span title="${esc(x.nama)}">${x.asal === 'elevenlabs' ? 'EL' : 'FS'}${i + 1} <a href="#" onclick="dengarEfek('${esc(s)}','${esc(x.file)}');return false">▶</a> <a href="#" onclick="hapusEfek('${esc(s)}','${esc(x.file)}');return false" title="Hapus">✕</a></span>`).join(' · ')}`).join('<br>')
   document.getElementById('pustakaMusik').innerHTML = Object.entries(p.musik).map(([e, l]) =>
-    `<b>${esc(e)}</b>: ${l.length ? l.map((n) => `${esc(n)} <a href="#" onclick="hapusMusik('${esc(e)}','${esc(n)}');return false" title="Hapus">✕</a>`).join(', ') : '<i>sintetis</i>'}`).join('<br>')
-  if (p.sedangIsi || p.sedangBuatEl) setTimeout(muatPustaka, 5000)
+    `<b>${esc(e)}</b>: ${l.length ? l.map((n) => `${esc(n)} <a href="#" onclick="dengarMusik('${esc(e)}','${esc(n)}');return false" title="Dengar">▶</a> <a href="#" onclick="hapusMusik('${esc(e)}','${esc(n)}');return false" title="Hapus">✕</a>`).join(', ') : '<i>sintetis</i>'}`).join('<br>')
+  const tm = document.getElementById('pustakaMusikEl')
+  const laguEl = Object.values(p.musik).flat().filter((n) => /^el-\d+$/.test(n)).length
+  tm.disabled = !p.kunciEl || p.sedangMusikEl
+  tm.textContent = !p.kunciEl ? 'Isi ELEVENLABS_API_KEY dulu' : p.sedangMusikEl ? `Membuat musik... ${laguEl}/${p.laguElTotal}` : laguEl >= p.laguElTotal ? `Musik ElevenLabs lengkap ${laguEl}/${p.laguElTotal}` : `Buat musik dengan ElevenLabs (${laguEl}/${p.laguElTotal})`
+  if (p.sedangIsi || p.sedangBuatEl || p.sedangMusikEl) setTimeout(muatPustaka, 5000)
 }
 let pustakaAudio = null
 function dengarEfek(slot, file) {
@@ -539,6 +545,16 @@ function dengarEfek(slot, file) {
 async function hapusEfek(slot, file) {
   if (!confirm(`Hapus efek ini dari ${slot}?`)) return
   await api('/api/pustaka/efek/hapus', { slot, file })
+  muatPustaka()
+}
+function dengarMusik(emosi, nama) {
+  pustakaAudio = pustakaAudio || new Audio()
+  pustakaAudio.src = `/api/pustaka/musik-dengar?emosi=${encodeURIComponent(emosi)}&nama=${encodeURIComponent(nama)}`
+  pustakaAudio.play()
+}
+async function buatMusikEl() {
+  if (!confirm('Buat 14 lagu latar dengan ElevenLabs (45 detik per lagu)? Ini memakai kredit ElevenLabs sekali saja; lagu yang sudah ada dilewati.')) return
+  await api('/api/pustaka/elevenlabs-musik', {})
   muatPustaka()
 }
 async function buatEl() {

@@ -312,6 +312,91 @@ function jelaskanGalatEl(pesan: string) {
   return pesan.slice(0, 240)
 }
 
+// ---------- musik ElevenLabs ----------
+
+/** Dua lagu per emosi, warna berbeda, supaya video berurutan tidak selalu memakai lagu yang sama. */
+const MUSIK_EL: Record<string, [string, string]> = {
+  tegang: ['tense cinematic underscore, pulsing low strings, ticking percussion, suspenseful', 'tense electronic underscore, dark synth pulse, deep hits, suspenseful'],
+  misteri: ['mysterious ambient underscore, soft plucked harp, airy pads, curious', 'mysterious cinematic underscore, celesta, low strings, curious and wondering'],
+  epik: ['epic cinematic orchestral underscore, big drums, heroic brass, building', 'epic hybrid trailer underscore, taiko drums, soaring strings, powerful'],
+  ceria: ['upbeat playful underscore, marimba, claps, ukulele, cheerful', 'bright happy pop underscore, plucky synths, light drums, optimistic'],
+  santai: ['calm lofi chill underscore, soft electric piano, warm vinyl-free beat', 'relaxed acoustic underscore, soft guitar, light percussion, warm'],
+  lucu: ['quirky comedic underscore, pizzicato strings, bassoon, bouncy', 'funny cartoon underscore, xylophone, tuba, playful and silly'],
+  haru: ['emotional gentle piano and strings underscore, warm, hopeful', 'touching cinematic underscore, soft piano, cello, heartfelt and uplifting'],
+}
+const AKHIRAN_MUSIK = ', instrumental only, no vocals, steady energy throughout, background music for a short educational video, mixes well under narration'
+const DETIK_MUSIK = 45
+
+let sedangMusikEl = false
+
+/** Buat pustaka musik ElevenLabs (lagu yang sudah ada dilewati). Lagu disimpan sebagai el-1/el-2 per emosi dan diputar berulang. */
+export async function buatMusikElevenLabs() {
+  const kunci = process.env.ELEVENLABS_API_KEY
+  if (!kunci) throw new Error('ELEVENLABS_API_KEY belum diisi di .env')
+  if (sedangMusikEl) return { pesan: 'sedang berjalan' }
+  sedangMusikEl = true
+  galatEl = ''
+  let tambah = 0
+  const gagal: string[] = []
+  try {
+    for (const [emosi, gaya] of Object.entries(MUSIK_EL)) {
+      for (let n = 0; n < gaya.length; n++) {
+        const tujuan = join(FOLDER, 'musik', emosi, `el-${n + 1}.wav`)
+        if (existsSync(tujuan)) continue
+        try {
+          const kirim = (instrumental: boolean) =>
+            fetch(`${process.env.ELEVENLABS_BASE_URL || 'https://api.elevenlabs.io'}/v1/music?output_format=mp3_44100_128`, {
+              method: 'POST',
+              headers: { 'xi-api-key': kunci, 'Content-Type': 'application/json' },
+              body: JSON.stringify({ prompt: gaya[n] + AKHIRAN_MUSIK, music_length_ms: DETIK_MUSIK * 1000, ...(instrumental ? { force_instrumental: true } : {}) }),
+            })
+          let r = await kirim(true)
+          // Kalau parameter instrumental tidak dikenal, coba lagi tanpa (prompt sudah meminta tanpa vokal).
+          if (r.status === 422) r = await kirim(false)
+          if (!r.ok) throw new Error(`ElevenLabs ${r.status}: ${(await r.text()).slice(0, 160)}`)
+          mkdirSync(join(tujuan, '..'), { recursive: true })
+          const sementara = `${tujuan}.mp3`
+          writeFileSync(sementara, Buffer.from(await r.arrayBuffer()))
+          try {
+            tulisWav(tujuan, loopMulus(bacaStereo(sementara)))
+          } finally {
+            unlinkSync(sementara)
+          }
+          tambah++
+        } catch (e) {
+          gagal.push(`${emosi}: ${e instanceof Error ? e.message : e}`)
+          if (/40[12]|quota|credit|permission/i.test(String(e))) throw e
+        }
+      }
+    }
+  } catch (e) {
+    if (!gagal.length) gagal.push(e instanceof Error ? e.message : String(e))
+  } finally {
+    sedangMusikEl = false
+  }
+  galatEl = gagal.length ? jelaskanGalatEl(gagal[0]).replace('Sound Effects', 'Music Generation') : ''
+  catat(null, 'Bayu', `musik ElevenLabs: +${tambah} lagu${gagal.length ? `, gagal: ${gagal.slice(0, 3).join('; ')}` : ''}`)
+  return { tambah, gagal }
+}
+
+/** Ujung lagu dipudar silang ke awalnya (2 detik) supaya saat diputar berulang tidak terdengar sambungan. */
+function loopMulus(st: Stereo): Stereo {
+  const sil = Math.min(Math.round(2 * RATE), Math.floor(st[0].length / 4))
+  const n = st[0].length - sil
+  const keluar: Stereo = [new Float32Array(n), new Float32Array(n)]
+  for (const c of [0, 1] as const) {
+    const x = st[c], o = keluar[c]
+    o.set(x.subarray(0, n))
+    for (let i = 0; i < sil; i++) {
+      const t = i / sil
+      o[i] = x[i] * Math.sqrt(t) + x[n + i] * Math.sqrt(1 - t)
+    }
+  }
+  aturRms(keluar, -18)
+  for (const c of keluar) batasLembut(c, 0.9)
+  return keluar
+}
+
 /** Hapus satu efek dari pustaka (dari tombol ✕ di dashboard). */
 export function hapusEfek(slot: string, file: string) {
   const d = bacaDaftar()
@@ -358,6 +443,11 @@ export function simpanMusik(emosi: string, namaFile: string, isi: Buffer) {
   return statusPustaka()
 }
 
+export function fileMusik(emosi: string, nama: string) {
+  const f = join(FOLDER, 'musik', emosi, `${amanNama(nama)}.wav`)
+  return (MUSIK as readonly string[]).includes(emosi) && existsSync(f) ? f : null
+}
+
 export function hapusMusik(emosi: string, nama: string) {
   const n = amanNama(nama)
   rmSync(join(FOLDER, 'musik', emosi, `${n}.wav`), { force: true })
@@ -400,7 +490,7 @@ export function pilihSuara(videoId: number, emosi: string, tema: Tema): PilihanS
 export function keteranganSuara(videoId: number, naskah: { musik?: string; tema?: Tema; shot?: { set: string }[] }): string {
   if (!Array.isArray(naskah.shot) || !naskah.musik) return 'Music & sound effects: original, composed in-house.'
   const p = pilihSuara(videoId, naskah.musik, temaDari(naskah as Parameters<typeof temaDari>[0]))
-  const musik = p.musik ? `Music: "${p.musik.split('/').pop()!.replace(/\.wav$/, '').replace(/-/g, ' ')}" (YouTube Audio Library)` : 'Music: original, composed in-house.'
+  const musik = p.musik && /\/el-\d+\.wav$/.test(p.musik) ? 'Music: original, composed for this channel.' : p.musik ? `Music: "${p.musik.split('/').pop()!.replace(/\.wav$/, '').replace(/-/g, ' ')}" (YouTube Audio Library)` : 'Music: original, composed in-house.'
   const daftar = bacaDaftar()
   const pakaiFreesound = Object.values(p.suara).some((f) => Object.values(daftar).flat().some((x) => `pustaka/${x.file}` === f && x.asal !== 'elevenlabs'))
   const efek = pakaiFreesound ? 'Sound effects: original + Freesound.org (CC0).' : 'Sound effects: original.'
@@ -414,7 +504,9 @@ export function statusPustaka() {
     kunciEl: Boolean(process.env.ELEVENLABS_API_KEY),
     sedangIsi,
     sedangBuatEl,
+    sedangMusikEl,
     galatEl,
+    laguElTotal: Object.values(MUSIK_EL).flat().length,
     slotEl: Object.keys(SLOT_EL).length * VARIASI_EL,
     item: Object.fromEntries(Object.entries(daftar).map(([s, l]) => [s, l.filter((x) => existsSync(join(FOLDER, x.file))).map((x) => ({ file: x.file, nama: x.nama, asal: x.asal ?? 'freesound' }))])),
     efek: Object.fromEntries([...new Set([...Object.keys(SLOT), ...Object.keys(SLOT_EL)])].map((s) => [s, (daftar[s] ?? []).filter((x) => existsSync(join(FOLDER, x.file))).length])),

@@ -8,7 +8,7 @@ import { obrolan, ringkasanKantor } from './kantor.ts'
 import { pasangLogin } from './masuk.ts'
 import { daftarJadwal, ubahJadwal, UbahJadwal, jalankanJadwal, mulaiJadwal } from './jadwal.ts'
 import { aturFormat, FORMAT, formatAktif, type Format } from './format.ts'
-import { buatEfekElevenLabs, fileEfek, hapusEfek, hapusMusik, isiPustaka, simpanMusik, statusPustaka } from './pustaka-suara.ts'
+import { buatEfekElevenLabs, buatMusikElevenLabs, fileEfek, fileMusik, hapusEfek, hapusMusik, isiPustaka, simpanMusik, statusPustaka } from './pustaka-suara.ts'
 import { klienAda, youtubeSiap, urlSambung, terimaKode, putuskan, infoChannel, alamatKembali } from './youtube.ts'
 import { daftarTim, ubahProfil, UbahProfil, rekrut, Rekrut, ubahTugas, aturStatus, pecat, mulaiUji, sedangUji, MAKS_REKRUTAN, UBAH } from './tim.ts'
 
@@ -135,6 +135,18 @@ app.post('/api/pustaka/elevenlabs', (_req, res) =>
     return { ...statusPustaka(), sedangBuatEl: true }
   }),
 )
+app.post('/api/pustaka/elevenlabs-musik', (_req, res) =>
+  coba(res, () => {
+    if (!process.env.ELEVENLABS_API_KEY) throw new Error('ELEVENLABS_API_KEY belum diisi di .env')
+    buatMusikElevenLabs().catch((e) => catat(null, 'Bayu', `musik ElevenLabs gagal: ${e instanceof Error ? e.message : e}`))
+    return { ...statusPustaka(), sedangMusikEl: true }
+  }),
+)
+app.get('/api/pustaka/musik-dengar', (req, res) => {
+  const f = fileMusik(String(req.query.emosi ?? ''), String(req.query.nama ?? ''))
+  if (!f) return res.status(404).end()
+  res.sendFile(f, { root: process.cwd() })
+})
 app.get('/api/pustaka/efek', (req, res) => {
   const f = fileEfek(String(req.query.slot ?? ''), String(req.query.file ?? ''))
   if (!f) return res.status(404).end()
