@@ -654,8 +654,9 @@ function BendaLangit({ v, frame }: { v: Shot['varian']; frame: number }) {
     )
   }
   if (v === 'matahari') return <g><circle cx={560} cy={520} r={420} fill="#FFB13B" opacity={0.35} /><circle cx={560} cy={520} r={330} fill="#FF8A2A" {...g} />{Array.from({ length: 6 }, (_, i) => <circle key={i} cx={560 + Math.cos(i * 1.7) * 180} cy={520 + Math.sin(i * 2.3) * 160} r={30 + (i % 3) * 14} fill="#FFB13B" opacity={0.6 + 0.3 * Math.sin(frame * 0.1 + i)} />)}</g>
-  if (v === 'mars') return <g><circle cx={760} cy={380} r={90} fill="#3F86A8" {...g} /></g>
-  if (v === 'bulan') return <g><circle cx={780} cy={360} r={110} fill="#3F86A8" {...g} /><path d="M 700 330 C 740 300, 790 320, 800 360 C 770 380, 730 370, 700 330 Z M 800 420 C 830 400, 860 410, 870 430 C 840 450, 815 445, 800 420 Z" fill="#5E9152" /></g>
+  if (v === 'mars') return <g><circle cx={760} cy={560} r={90} fill="#3F86A8" {...g} /></g>
+  // Diletakkan di bawah meter bahaya supaya tidak bertumpuk.
+  if (v === 'bulan') return <g transform="translate(-20 200)"><circle cx={780} cy={360} r={110} fill="#3F86A8" {...g} /><path d="M 700 330 C 740 300, 790 320, 800 360 C 770 380, 730 370, 700 330 Z M 800 420 C 830 400, 860 410, 870 430 C 840 450, 815 445, 800 420 Z" fill="#5E9152" /></g>
   // Bumi besar di bawah layar (dilihat dari orbit).
   return (
     <g>

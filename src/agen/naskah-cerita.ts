@@ -35,6 +35,7 @@ export const SISTEM_CERITA = () =>
     'VISUAL (semua digambar otomatis, pilih yang paling menggambarkan isi shot):',
     `- set: ${SET.join(', ')}. varian: ${VARIAN.join(', ')}. era menentukan gaya rumah, jalan, kapal, dan pakaian: kuno = sebelum 500 M, abad_pertengahan = 500-1500, 1800an = 1700-1899, 1900an = 1900-1969, modern = 1970 sampai sekarang (juga topik sains/tubuh tanpa waktu jelas).`,
     `- waktu, cuaca (${CUACA.join(', ')}), peristiwa (${PERISTIWA.join(', ')}): peristiwa hanya kalau benar-benar terjadi di cerita.`,
+    '- VARIASI LATAR: video sedang/panjang wajib memakai minimal 3 kombinasi set/varian berbeda, video pendek minimal 2. Kalau cerita terjadi di satu tempat, potong ke tempat lain yang masih nyambung: penonton di rumah (rumah), ruang kendali atau lab (lab), kota saat itu (jalan), atau tampak dari angkasa (angkasa varian bumi). Jangan 8 shot di latar yang sama.',
     `- kamera: ${KAMERA.join(', ')}. Variasikan: lebar untuk tempat baru, dekat untuk emosi atau keputusan, langit untuk peristiwa di kejauhan. Jangan pakai jenis kamera yang sama di 3 shot berturut-turut.`,
     `- tokoh: "kamu" muncul di hampir semua shot. Tokoh pendamping a/b (maks 2) hanya kalau membantu cerita (tetangga, dokter, kapten). Gerak: ${GERAK.join(', ')}. Ekspresi: ${EKSPRESI.join(', ')}. menghadap membelakangi saat tokoh menatap peristiwa di kejauhan. bicara=true hanya jika narasi mengutip ucapan tokoh itu (setelah titik dua atau dalam tanda kutip).`,
     '- benda: 1 emoji untuk benda penting yang tidak bisa digambar set (mis. 🥤 untuk soda, 🧠 untuk otak, 💊), kosongkan kalau tidak perlu. Maksimal di 3 shot.',
@@ -72,6 +73,10 @@ export function cekCerita(n: NaskahCerita, riset: string): string[] {
   panjang('keputusan.b', n.keputusan.b, 20)
   panjang('pertanyaan', n.pertanyaan, 60)
   if (n.tokoh.length > 2) masalah.push('maksimal 2 tokoh pendamping')
+  // Latar yang terlalu seragam membuat video panjang terasa monoton.
+  const latar = new Set(n.shot.map((s) => (s.set === 'alam' || s.set === 'angkasa' ? `${s.set}|${s.varian}` : s.set))).size
+  const minLatar = n.panjang === 'pendek' ? 2 : 3
+  if (latar < minLatar) masalah.push(`hanya ${latar} latar berbeda, minimal ${minLatar}: selipkan shot di tempat lain yang masih nyambung`)
   const ids = new Set(n.tokoh.map((t) => t.id))
   const dariRiset = new Set(angkaDi(riset))
   n.shot.forEach((s, i) => {

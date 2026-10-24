@@ -224,7 +224,7 @@ function KartuFakta({ fakta, t }: { fakta: NonNullable<Shot['fakta']>; t: number
         <img src={staticFile('merek/ikon.png')} style={{ width: 68, height: 56, imageRendering: 'pixelated', flexShrink: 0 }} />
         <div>
           <div style={{ fontFamily: 'JetBrains Mono', fontWeight: 700, fontSize: 19, color: MERAH_MEREK, letterSpacing: 3 }}>✓ REAL FACT</div>
-          <div style={{ fontFamily: 'Montserrat', fontWeight: 900, fontSize: 35, color: TINTA, lineHeight: 1.12 }}>{fakta.teks}</div>
+          <div style={{ fontFamily: 'Montserrat', fontWeight: 900, fontSize: 39, color: TINTA, lineHeight: 1.12 }}>{fakta.teks}</div>
           <div style={{ fontFamily: 'JetBrains Mono', fontWeight: 700, fontSize: 17, color: TINTA, opacity: 0.65, marginTop: 4 }}>Source: {fakta.sumber}</div>
         </div>
       </div>
@@ -282,7 +282,8 @@ function Subtitle({ kata, detik }: { kata: KataCerita[]; detik: number }) {
               boxShadow: bicara ? `0 0 0 5px ${TINTA}, 0 7px 0 5px rgba(0,0,0,0.35)` : 'none',
             }}
           >
-            {k.kata.replace(/[.,:?!"“”]/g, '')}
+            {/* Hanya tanda baca di ujung yang dibuang: titik desimal (1.32, 1.2) harus tetap ada. */}
+            {k.kata.replace(/^["“]+|[.,:;?!"“”]+$/g, '')}
           </span>
         )
       })}
