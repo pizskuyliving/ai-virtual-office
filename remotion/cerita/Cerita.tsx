@@ -93,7 +93,7 @@ function susunTokoh(naskah: NaskahCerita, shot: Shot, set: HasilSet, t: number, 
   })
 }
 
-function Panggung({ naskah, i, t, lama, frame, kataShot }: { naskah: NaskahCerita; i: number; t: number; lama: number; frame: number; kataShot: KataCerita[] }) {
+function Panggung({ naskah, i, t, lama, frame, kataShot, tMasuk }: { naskah: NaskahCerita; i: number; t: number; lama: number; frame: number; kataShot: KataCerita[]; tMasuk: number }) {
   const { fps } = useVideoConfig()
   const shot = naskah.shot[i]
   const u = halus(Math.min(1, t / lama))
@@ -138,6 +138,11 @@ function Panggung({ naskah, i, t, lama, frame, kataShot }: { naskah: NaskahCerit
   const pBenda = spring({ frame: t * fps - 6, fps, config: { damping: 11, mass: 0.6 } })
   const urut = [...tokoh].sort((a, b) => a.pos.skala - b.pos.skala)
 
+  // Transisi masuk shot: hentakan zoom kecil + geser dari samping (arah bergantian), bukan potongan mati.
+  const masuk = i === 0 ? 1 : 1 - (1 - Math.min(1, Math.max(0, tMasuk) / 0.32)) ** 3
+  const arah = i % 2 === 0 ? 1 : -1
+  const transisi = `translate(${540 + arah * 90 * (1 - masuk)} 960) scale(${1 + 0.08 * (1 - masuk)}) translate(-540 -960)`
+
   return (
     <svg viewBox="0 0 1080 1920" width={1080} height={1920} style={{ position: 'absolute', inset: 0 }}>
       <defs>
@@ -150,6 +155,7 @@ function Panggung({ naskah, i, t, lama, frame, kataShot }: { naskah: NaskahCerit
           <stop offset="1" stopColor="#000" stopOpacity={0.6} />
         </radialGradient>
       </defs>
+      <g transform={transisi}>
       <g transform={kamera(0.88)}>{set.belakang}</g>
       <g transform={kamera(1)}>
         {urut.map(({ tk, i: n, pos, hadap, kostum }) => (
@@ -163,6 +169,7 @@ function Panggung({ naskah, i, t, lama, frame, kataShot }: { naskah: NaskahCerit
         ) : null}
       </g>
       <g transform={kamera(1.12)}>{set.depan}</g>
+      </g>
       <Cuaca s={s} />
       {shot.waktu === 'malam' ? <rect width={1080} height={1920} fill="#0A1430" opacity={0.28} /> : shot.waktu === 'sore' ? <rect width={1080} height={1920} fill="#FF8A3A" opacity={0.08} /> : null}
       <rect width={1080} height={1920} fill="url(#vignette)" />
@@ -229,6 +236,28 @@ function KartuFakta({ fakta, t }: { fakta: NonNullable<Shot['fakta']>; t: number
         </div>
       </div>
     </div>
+  )
+}
+
+/** Shot sisipan: close-up benda memenuhi layar sesaat di awal shot, seperti potongan detail di film. */
+function SisipanBenda({ benda, t, frame }: { benda: string; t: number; frame: number }) {
+  const { fps } = useVideoConfig()
+  const p = spring({ frame: t * fps, fps, config: { damping: 9, mass: 0.5 } })
+  const keluar = interpolate(t, [SISIPAN - 0.14, SISIPAN], [1, 0], { extrapolateLeft: 'clamp', extrapolateRight: 'clamp' })
+  const goyang = Math.sin(frame * 0.5) * 3 * (1 - Math.min(1, t / 0.5))
+  return (
+    <svg viewBox="0 0 1080 1920" width={1080} height={1920} style={{ position: 'absolute', inset: 0, opacity: keluar }}>
+      <rect width={1080} height={1920} fill="#F3E7CF" />
+      <g transform={`translate(540 860) rotate(${t * 18})`}>
+        {Array.from({ length: 16 }, (_, n) => (
+          <path key={n} d="M0 0 L-90 -1400 L90 -1400 Z" fill={n % 2 ? '#F7D9A8' : '#F3E7CF'} transform={`rotate(${n * 22.5})`} />
+        ))}
+      </g>
+      <g transform={`translate(540 860) scale(${0.6 + 0.4 * p + t * 0.06}) rotate(${goyang})`}>
+        <circle r={330} fill={KRIM} stroke={TINTA} strokeWidth={14} />
+        <text textAnchor="middle" dominantBaseline="central" fontSize={400} y={20}>{benda}</text>
+      </g>
+    </svg>
   )
 }
 
@@ -340,6 +369,14 @@ function StempelJawaban({ naskah, t }: { naskah: NaskahCerita; t: number }) {
 }
 
 /** File suasana per set dan cuaca (dibuat di src/audio-sintetis.ts). */
+const SISIPAN = 0.85
+
+/** Shot ini dibuka dengan close-up benda? Hanya saat bendanya baru muncul dan shotnya cukup panjang. */
+function adaSisipan(naskah: NaskahCerita, n: number, lama: number, iJawaban: number) {
+  const s = naskah.shot[n]
+  return !!s.benda && n !== 0 && n !== iJawaban && lama >= 2.4 && s.benda !== naskah.shot[n - 1]?.benda
+}
+
 function suasanaSuara(shot: Shot) {
   if (shot.cuaca === 'hujan' || shot.cuaca === 'badai') return 'amb-hujan'
   if (shot.peristiwa === 'kebakaran') return 'amb-api'
@@ -382,6 +419,12 @@ export const Cerita = ({ naskah, kata: kataAsli, audio, handle, suara, musik }: 
   const tHud = detik - w.batas[iHud].mulai
   const dalamJeda = w.iKeputusan >= 0 && detik >= w.potong && detik < w.potong + w.jeda
   const iJawaban = naskah.shot.findIndex((s, n) => n > w.iKeputusan && s.peran === 'jawaban')
+  const sisipan = adaSisipan(naskah, ditampilkan, lama, iJawaban)
+  const tutupSisipan = sisipan && t < SISIPAN
+  // Kilat krem singkat saat pindah tempat, menutupi potongan antar-latar.
+  const sebelumnya = naskah.shot[ditampilkan - 1]
+  const gantiSet = ditampilkan > 0 && !!sebelumnya && (sebelumnya.set !== shot.set || sebelumnya.varian !== shot.varian)
+  const kilat = interpolate(sisipan ? t - SISIPAN : t, [0, 0.18], [0.45, 0], { extrapolateLeft: 'clamp', extrapolateRight: 'clamp' }) * (sisipan && t < SISIPAN ? 0 : 1)
   const adaBahaya = naskah.shot.some((s) => s.bahaya > 0)
   const awalPenutup = durationInFrames - Math.round(PENUTUP_DETIK * fps)
 
@@ -434,12 +477,14 @@ export const Cerita = ({ naskah, kata: kataAsli, audio, handle, suara, musik }: 
 
   return (
     <AbsoluteFill style={{ backgroundColor: '#1A1512' }}>
-      <Panggung naskah={naskah} i={ditampilkan} t={t} lama={lama} frame={frame} kataShot={kataShot} />
+      <Panggung naskah={naskah} i={ditampilkan} t={t} lama={lama} frame={frame} kataShot={kataShot} tMasuk={sisipan ? t - SISIPAN : t} />
+      {sisipan && t < SISIPAN ? <SisipanBenda benda={shot.benda!} t={t} frame={frame} /> : null}
+      {gantiSet && kilat > 0 ? <AbsoluteFill style={{ backgroundColor: '#FFF6E0', opacity: kilat }} /> : null}
       {ditampilkan === 0 && naskah.hook_layar ? <Hook teks={naskah.hook_layar} t={t} lama={lama} /> : null}
-      {hud && !dalamJeda && ditampilkan !== 0 ? <Hud hud={hud} t={tHud} /> : null}
+      {hud && !dalamJeda && ditampilkan !== 0 && !tutupSisipan ? <Hud hud={hud} t={tHud} /> : null}
       {hud && ditampilkan === 0 && t > lama * 0.4 ? <Hud hud={hud} t={t - lama * 0.4} /> : null}
-      {adaBahaya && !dalamJeda ? <MeterBahaya nilai={shot.bahaya} frame={frame} /> : null}
-      {shot.fakta && ditampilkan !== 0 && !dalamJeda && !(ditampilkan === iJawaban && t < 2.2) ? <KartuFakta fakta={shot.fakta} t={ditampilkan === iJawaban ? t - 2.0 : t} /> : null}
+      {adaBahaya && !dalamJeda && !tutupSisipan ? <MeterBahaya nilai={shot.bahaya} frame={frame} /> : null}
+      {shot.fakta && ditampilkan !== 0 && !dalamJeda && !tutupSisipan && !(ditampilkan === iJawaban && t < 2.2) ? <KartuFakta fakta={shot.fakta} t={ditampilkan === iJawaban ? t - 2.0 : t} /> : null}
       {ditampilkan === iJawaban && iJawaban >= 0 ? <StempelJawaban naskah={naskah} t={t} /> : null}
       {dalamJeda ? <LayarTebakan naskah={naskah} t={detik - w.potong} /> : <Subtitle kata={w.kata} detik={detik} />}
       <Watermark total={durationInFrames} />
@@ -482,6 +527,12 @@ export const Cerita = ({ naskah, kata: kataAsli, audio, handle, suara, musik }: 
           <Sequence key={n} from={dari} durationInFrames={sampai - dari} layout="none">
             {efek ? <Audio src={sf(efek)} volume={efek === 'whoosh' || efek.startsWith('tr-') ? 0.3 : 0.5} /> : null}
             {s.hud ? <Audio src={sf('ketik')} volume={0.16} /> : null}
+            {adaSisipan(naskah, n, bt.selesai - bt.mulai, iJawaban) ? (
+              <>
+                <Audio src={sf('pop')} volume={0.4} />
+                <Sequence from={Math.round(SISIPAN * fps) - 3} layout="none"><Audio src={sf('swipe')} volume={0.2} /></Sequence>
+              </>
+            ) : null}
             {s.fakta && n !== 0 ? <Sequence from={8} layout="none"><Audio src={sf('swipe')} volume={0.22} /></Sequence> : null}
             {s.tokoh.some((x) => x.gerak === 'lari' || x.gerak === 'jalan') ? <Audio src={sf('langkah')} volume={0.2} loop /> : null}
           </Sequence>

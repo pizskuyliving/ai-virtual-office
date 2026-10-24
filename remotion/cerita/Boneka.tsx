@@ -1,3 +1,4 @@
+import { GERAK } from './tipe'
 // Boneka tokoh format cerita: kepala bulat besar, badan pakaian, lengan dan kaki batang bersendi.
 // Semua digambar dengan SVG dari angka sendi, jadi satu boneka bisa berjalan, berlari, menunjuk,
 // mengangkat bahu, menoleh, berkedip, dan bicara tanpa gambar apa pun. Titik asal = tengah telapak kaki.
@@ -52,7 +53,7 @@ export const POSE_DIAM: Pose = {
   angkat: 0, miring: 0, kepalaMiring: 0, lihatX: 0.3, lihatY: 0,
 }
 
-export type Gerak = 'diam' | 'jalan' | 'lari' | 'tunjuk' | 'angkatBahu' | 'lihatAtas' | 'takut' | 'tunjukMasuk' | 'melambai' | 'berpikir'
+export type Gerak = (typeof GERAK)[number]
 
 const rad = (d: number) => (d * Math.PI) / 180
 
@@ -93,10 +94,31 @@ export function poseGerak(gerak: Gerak, t: number, acak = 0): Pose {
     }
     case 'lihatAtas':
       return { ...p, kepalaMiring: -9 * m, lihatY: -1 * m, lihatX: 0.5, miring: -3 * m, bahuDepan: 8 + 10 * m }
+    case 'jelaskan':
+      // Menjelaskan sambil bicara: dua tangan terbuka bergantian, kepala sedikit mengangguk.
+      return { ...p, bahuDepan: 28 * m + Math.sin(t * 3.1 + acak) * 14 * m, sikuDepan: 8 + (70 + Math.sin(t * 4.3 + acak) * 22) * m, bahuBelakang: 18 * m + Math.sin(t * 2.6 + acak + 1) * 10 * m, sikuBelakang: 8 + 55 * m, kepalaMiring: Math.sin(t * 2.2) * 4 * m, lihatX: 0.3 }
+    case 'kagum':
+      // Dua tangan memegang kepala: "wah!".
+      return { ...p, bahuDepan: 8 + 140 * m, sikuDepan: 8 + 118 * m, bahuBelakang: 125 * m, sikuBelakang: 10 + 125 * m, angkat: napas - 4 * m, kepalaMiring: Math.sin(t * 5) * 3 * m, lihatY: -0.3 }
+    case 'lompat': {
+      // Lompat girang berulang: lutut menekuk saat mendarat, tangan ke atas di udara.
+      const f = (t * 1.4 + acak) % 1
+      const udara = Math.sin(Math.PI * Math.min(1, f / 0.6))
+      const tekuk = f > 0.6 ? Math.sin((Math.PI * (f - 0.6)) / 0.4) : 0
+      return { ...p, angkat: -70 * udara + 18 * tekuk, pahaDepan: 20 * tekuk, lututDepan: 6 + 40 * tekuk, pahaBelakang: 20 * tekuk, lututBelakang: 6 + 40 * tekuk, bahuDepan: 8 + 150 * udara, sikuDepan: 15, bahuBelakang: 140 * udara, sikuBelakang: 15, lihatY: -0.4 * udara }
+    }
+    case 'angkat':
+      // Mengangkat benda tinggi-tinggi (dipadukan dengan emoji benda).
+      return { ...p, bahuDepan: 8 + 165 * m + Math.sin(t * 3) * 4 * m, sikuDepan: 8 + 4 * m, kepalaMiring: -6 * m, lihatY: -0.9 * m, lihatX: 0.4, miring: -3 * m }
     case 'takut':
       return { ...p, bahuDepan: 40 * m, sikuDepan: 8 + 120 * m, bahuBelakang: 30 * m, sikuBelakang: 10 + 120 * m, miring: -5 * m, angkat: napas + 6 * m + Math.sin(t * 30) * 1.5 * m, lihatY: -0.5 }
-    default:
-      return p
+    default: {
+      // Diam yang hidup: berat badan berpindah pelan dan sesekali tangan bergerak kecil, supaya tidak kaku.
+      const geser = Math.sin(t * 0.8 + acak) * 2.5
+      const fase = (t + acak * 0.7) % 3.2
+      const isyarat = fase > 1.6 && fase < 2.6 ? Math.sin((Math.PI * (fase - 1.6)) / 1.0) : 0
+      return { ...p, miring: geser, bahuDepan: p.bahuDepan + 22 * isyarat, sikuDepan: p.sikuDepan + 40 * isyarat, kepalaMiring: geser * 0.8 + 3 * isyarat }
+    }
   }
 }
 
