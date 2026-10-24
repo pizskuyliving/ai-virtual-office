@@ -50,7 +50,7 @@ export const SLOT: Record<string, Slot> = {
   'tr-bencana': { cari: 'deep boom impact', jenis: 'efek', durasi: [0.5, 5], maks: 2 },
 }
 
-type Item = { id: number; nama: string; oleh: string; url: string; file: string; v?: number }
+type Item = { id: number; nama: string; oleh: string; url: string; file: string; v?: number; asal?: 'freesound' | 'elevenlabs' }
 type Daftar = Record<string, Item[]>
 
 const bacaDaftar = (): Daftar => (existsSync(DAFTAR) ? JSON.parse(readFileSync(DAFTAR, 'utf8')) : {})
@@ -74,18 +74,20 @@ export async function isiPustaka() {
   try {
     const daftar = bacaDaftar()
     for (const [nama, slot] of Object.entries(SLOT)) {
-      for (const x of daftar[nama] ?? []) if (x.v !== VERSI_OLAH) rmSync(join(FOLDER, x.file), { force: true })
-      const ada = (daftar[nama] ??= []).filter((x) => x.v === VERSI_OLAH && existsSync(join(FOLDER, x.file)))
-      daftar[nama] = ada
-      if (ada.length >= PER_SLOT) continue
+      const el = (daftar[nama] ?? []).filter((x) => x.asal === 'elevenlabs')
+      for (const x of daftar[nama] ?? []) if (x.asal !== 'elevenlabs' && x.v !== VERSI_OLAH) rmSync(join(FOLDER, x.file), { force: true })
+      const ada = (daftar[nama] ?? []).filter((x) => x.asal !== 'elevenlabs' && x.v === VERSI_OLAH && existsSync(join(FOLDER, x.file)))
+      daftar[nama] = [...el, ...ada]
+      // Slot yang sudah punya efek ElevenLabs tidak perlu Freesound (suasana tetap dari Freesound).
+      if (ada.length >= PER_SLOT || (el.length && slot.jenis === 'efek')) continue
       try {
         const hasil = await cariFreesound(slot, kunci)
         for (const h of hasil) {
-          if (daftar[nama].length >= PER_SLOT) break
+          if (daftar[nama].filter((x) => x.asal !== 'elevenlabs').length >= PER_SLOT) break
           if (daftar[nama].some((x) => x.id === h.id)) continue
           const file = `efek/${nama}/${h.id}.wav`
           await unduhDanOlah(h.previews['preview-hq-mp3'], join(FOLDER, file), slot)
-          daftar[nama].push({ id: h.id, nama: h.name, oleh: h.username, url: h.url, file, v: VERSI_OLAH })
+          daftar[nama].push({ id: h.id, nama: h.name, oleh: h.username, url: h.url, file, v: VERSI_OLAH, asal: 'freesound' })
           tambah++
           simpanDaftar(daftar)
         }
@@ -146,14 +148,14 @@ async function unduhDanOlah(url: string, tujuan: string, slot: Slot) {
  * Keduanya dibersihkan dulu: preview mp3 Freesound membawa desis dan artefak "kresek" di atas ~12 kHz,
  * dan desis rekaman ikut naik saat puncak efek disamakan, jadi bagian di bawah ambang dibungkam (gerbang derau).
  */
-export function olah([L, R]: Stereo, slot: Pick<Slot, 'jenis' | 'maks'>): Stereo {
+export function olah([L, R]: Stereo, slot: Pick<Slot, 'jenis' | 'maks'>, bersih = false): Stereo {
   const maks = Math.round(slot.maks * RATE)
-  for (const c of [L, R]) {
+  if (!bersih) for (const c of [L, R]) {
     biquad(c, RATE, 'tinggi', 45, 0.7)
     biquad(c, RATE, 'rendah', slot.jenis === 'suasana' ? 9000 : 12000, 0.7)
     biquad(c, RATE, 'rendah', slot.jenis === 'suasana' ? 9000 : 12000, 0.7)
   }
-  if (slot.jenis === 'efek') gerbang(L, R)
+  if (slot.jenis === 'efek' && !bersih) gerbang(L, R)
   if (slot.jenis === 'efek') {
     let puncak = 0
     for (let i = 0; i < L.length; i++) puncak = Math.max(puncak, Math.abs(L[i]), Math.abs(R[i]))
@@ -205,6 +207,116 @@ function gerbang(L: Float32Array, R: Float32Array) {
     L[i] *= g
     R[i] *= g
   }
+}
+
+// ---------- ElevenLabs Sound Effects ----------
+
+type SlotEl = { prompt: string; detik: number; loop?: boolean }
+
+/**
+ * Efek yang dibuat ElevenLabs dari teks, sekali saja lalu dipakai berulang (hemat kredit).
+ * Tiap slot dibuat VARIASI_EL kali dengan prompt yang sedikit berbeda supaya video berurutan tidak terdengar sama.
+ * Suasana panjang (hutan, kota, hujan) tetap dari Freesound karena kreditnya dihitung per detik.
+ */
+export const SLOT_EL: Record<string, SlotEl> = {
+  whoosh: { prompt: 'smooth soft whoosh transition, clean, cinematic', detik: 1 },
+  swipe: { prompt: 'quick light swoosh of a paper card sliding in, clean UI sound', detik: 0.6 },
+  pop: { prompt: 'playful cartoon pop, bubbly, clean', detik: 0.5 },
+  ketik: { prompt: 'short futuristic HUD data blips, soft digital beeps, clean', detik: 0.8 },
+  dentum: { prompt: 'cinematic deep impact hit, punchy, short tail', detik: 1.5 },
+  ding: { prompt: 'bright correct answer ding chime, game show, clean', detik: 1 },
+  dun: { prompt: 'dramatic suspense sting, low orchestral hit', detik: 1.5 },
+  tik: { prompt: 'single clean clock tick', detik: 0.5 },
+  naik: { prompt: 'short rising tension riser, building suspense', detik: 1.5 },
+  langkah: { prompt: 'steady footsteps walking on a hard floor, clean, no background noise', detik: 4, loop: true },
+  boom: { prompt: 'distant volcanic eruption explosion boom, deep rumble tail', detik: 3 },
+  gemuruh: { prompt: 'deep earthquake rumble, ground shaking, low frequency', detik: 3 },
+  guntur: { prompt: 'loud thunder clap with rolling rumble', detik: 3 },
+  'tr-angkasa': { prompt: 'sci-fi space whoosh transition with soft shimmer', detik: 1.2 },
+  'tr-tubuh': { prompt: 'single deep heartbeat thump, close, clean', detik: 1 },
+  'tr-laut': { prompt: 'water splash whoosh transition, short', detik: 1.2 },
+  'tr-alam': { prompt: 'gentle wind gust whoosh transition, nature', detik: 1.2 },
+  'tr-sejarah': { prompt: 'ancient taiko drum hit with a short whoosh', detik: 1.2 },
+  'tr-sains': { prompt: 'clean futuristic technology swoosh transition, smooth', detik: 1.2 },
+  'tr-bencana': { prompt: 'deep ominous boom transition, cinematic', detik: 1.8 },
+}
+const VARIASI_EL = 3
+const GAYA_EL = ['', ', slightly brighter', ', slightly deeper and softer']
+
+let sedangBuatEl = false
+
+/** Buat efek ElevenLabs untuk slot yang belum lengkap. Pakai ELEVENLABS_API_KEY yang sama dengan narator. */
+export async function buatEfekElevenLabs() {
+  const kunci = process.env.ELEVENLABS_API_KEY
+  if (!kunci) throw new Error('ELEVENLABS_API_KEY belum diisi di .env')
+  if (sedangBuatEl) return { pesan: 'sedang berjalan' }
+  sedangBuatEl = true
+  let tambah = 0
+  let detikTotal = 0
+  const gagal: string[] = []
+  try {
+    for (const [nama, el] of Object.entries(SLOT_EL)) {
+      const daftar = bacaDaftar()
+      const ada = (daftar[nama] ?? []).filter((x) => x.asal === 'elevenlabs' && existsSync(join(FOLDER, x.file)))
+      for (let n = 0; n < VARIASI_EL; n++) {
+        if (ada.some((x) => x.id === n + 1)) continue
+        try {
+          const prompt = el.prompt + GAYA_EL[n % GAYA_EL.length]
+          const r = await fetch(`${process.env.ELEVENLABS_BASE_URL || 'https://api.elevenlabs.io'}/v1/sound-generation?output_format=mp3_44100_128`, {
+            method: 'POST',
+            headers: { 'xi-api-key': kunci, 'Content-Type': 'application/json' },
+            body: JSON.stringify({ text: prompt, duration_seconds: el.detik, prompt_influence: 0.6, model_id: 'eleven_text_to_sound_v2', ...(el.loop ? { loop: true } : {}) }),
+          })
+          if (!r.ok) throw new Error(`ElevenLabs ${r.status}: ${(await r.text()).slice(0, 160)}`)
+          const file = `efek/${nama}/el-${n + 1}.wav`
+          const tujuan = join(FOLDER, file)
+          mkdirSync(join(tujuan, '..'), { recursive: true })
+          const sementara = `${tujuan}.mp3`
+          writeFileSync(sementara, Buffer.from(await r.arrayBuffer()))
+          try {
+            // Langkah dipakai berulang (loop), jadi jangan dipotong/dipudar seperti efek sekali bunyi.
+            const st = bacaStereo(sementara)
+            tulisWav(tujuan, el.loop ? (aturRms(st, -20), st) : olah(st, { jenis: 'efek', maks: el.detik + 0.5 }, true))
+          } finally {
+            unlinkSync(sementara)
+          }
+          const d = bacaDaftar()
+          d[nama] = [...(d[nama] ?? []).filter((x) => !(x.asal === 'elevenlabs' && x.id === n + 1)), { id: n + 1, nama: prompt, oleh: 'ElevenLabs', url: '', file, asal: 'elevenlabs' }]
+          simpanDaftar(d)
+          tambah++
+          detikTotal += el.detik
+        } catch (e) {
+          gagal.push(`${nama}: ${e instanceof Error ? e.message : e}`)
+          // Kredit habis atau kunci salah: berhenti, jangan ulangi untuk tiap slot.
+          if (/40[12]|quota|credit/i.test(String(e))) throw e
+        }
+      }
+    }
+  } catch (e) {
+    if (!gagal.length) gagal.push(e instanceof Error ? e.message : String(e))
+  } finally {
+    sedangBuatEl = false
+  }
+  catat(null, 'Bayu', `efek ElevenLabs: +${tambah} (${detikTotal.toFixed(1)} detik audio)${gagal.length ? `, gagal: ${gagal.slice(0, 3).join('; ')}` : ''}`)
+  return { tambah, gagal }
+}
+
+/** Hapus satu efek dari pustaka (dari tombol ✕ di dashboard). */
+export function hapusEfek(slot: string, file: string) {
+  const d = bacaDaftar()
+  const item = (d[slot] ?? []).find((x) => x.file === file)
+  if (!item) throw new Error('efek tidak ditemukan')
+  rmSync(join(FOLDER, item.file), { force: true })
+  d[slot] = d[slot].filter((x) => x !== item && x.file !== file)
+  simpanDaftar(d)
+  catat(null, 'Bos', `efek dihapus: ${slot} (${item.nama.slice(0, 40)})`)
+  return statusPustaka()
+}
+
+/** Path file efek untuk diputar di dashboard (hanya file yang tercatat di daftar). */
+export function fileEfek(slot: string, file: string) {
+  const item = (bacaDaftar()[slot] ?? []).find((x) => x.file === file)
+  return item ? join(FOLDER, item.file) : null
 }
 
 // ---------- musik dari YouTube Audio Library ----------
@@ -260,7 +372,10 @@ export function pilihSuara(videoId: number, emosi: string, tema: Tema): PilihanS
   const daftar = bacaDaftar()
   const suara: Record<string, string> = {}
   for (const [slot, isi] of Object.entries(daftar)) {
-    const ada = isi.filter((x) => existsSync(join(FOLDER, x.file)))
+    const semua = isi.filter((x) => existsSync(join(FOLDER, x.file)))
+    // Efek buatan ElevenLabs diutamakan; Freesound hanya dipakai kalau slot itu belum punya.
+    const el = semua.filter((x) => x.asal === 'elevenlabs')
+    const ada = el.length ? el : semua
     if (ada.length) suara[slot] = `pustaka/${ada[pilihIndeks(`${videoId}-${slot}`, ada.length)].file}`
   }
   const lagu = daftarMusik(emosi)
@@ -275,7 +390,9 @@ export function keteranganSuara(videoId: number, naskah: { musik?: string; tema?
   if (!Array.isArray(naskah.shot) || !naskah.musik) return 'Music & sound effects: original, composed in-house.'
   const p = pilihSuara(videoId, naskah.musik, temaDari(naskah as Parameters<typeof temaDari>[0]))
   const musik = p.musik ? `Music: "${p.musik.split('/').pop()!.replace(/\.wav$/, '').replace(/-/g, ' ')}" (YouTube Audio Library)` : 'Music: original, composed in-house.'
-  const efek = Object.keys(p.suara).length ? 'Sound effects: original + Freesound.org (CC0).' : 'Sound effects: original.'
+  const daftar = bacaDaftar()
+  const pakaiFreesound = Object.values(p.suara).some((f) => Object.values(daftar).flat().some((x) => `pustaka/${x.file}` === f && x.asal !== 'elevenlabs'))
+  const efek = pakaiFreesound ? 'Sound effects: original + Freesound.org (CC0).' : 'Sound effects: original.'
   return `${musik}\n${efek}`
 }
 
@@ -283,8 +400,12 @@ export function statusPustaka() {
   const daftar = bacaDaftar()
   return {
     kunci: Boolean(process.env.FREESOUND_API_KEY),
+    kunciEl: Boolean(process.env.ELEVENLABS_API_KEY),
     sedangIsi,
-    efek: Object.fromEntries(Object.keys(SLOT).map((s) => [s, (daftar[s] ?? []).filter((x) => existsSync(join(FOLDER, x.file))).length])),
+    sedangBuatEl,
+    slotEl: Object.keys(SLOT_EL).length * VARIASI_EL,
+    item: Object.fromEntries(Object.entries(daftar).map(([s, l]) => [s, l.filter((x) => existsSync(join(FOLDER, x.file))).map((x) => ({ file: x.file, nama: x.nama, asal: x.asal ?? 'freesound' }))])),
+    efek: Object.fromEntries([...new Set([...Object.keys(SLOT), ...Object.keys(SLOT_EL)])].map((s) => [s, (daftar[s] ?? []).filter((x) => existsSync(join(FOLDER, x.file))).length])),
     perSlot: PER_SLOT,
     musik: Object.fromEntries(MUSIK.map((m) => [m, daftarMusik(m).map((f) => f.replace(/\.wav$/, ''))])),
   }

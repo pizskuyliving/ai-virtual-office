@@ -8,7 +8,7 @@ import { obrolan, ringkasanKantor } from './kantor.ts'
 import { pasangLogin } from './masuk.ts'
 import { daftarJadwal, ubahJadwal, UbahJadwal, jalankanJadwal, mulaiJadwal } from './jadwal.ts'
 import { aturFormat, FORMAT, formatAktif, type Format } from './format.ts'
-import { hapusMusik, isiPustaka, simpanMusik, statusPustaka } from './pustaka-suara.ts'
+import { buatEfekElevenLabs, fileEfek, hapusEfek, hapusMusik, isiPustaka, simpanMusik, statusPustaka } from './pustaka-suara.ts'
 import { klienAda, youtubeSiap, urlSambung, terimaKode, putuskan, infoChannel, alamatKembali } from './youtube.ts'
 import { daftarTim, ubahProfil, UbahProfil, rekrut, Rekrut, ubahTugas, aturStatus, pecat, mulaiUji, sedangUji, MAKS_REKRUTAN, UBAH } from './tim.ts'
 
@@ -128,6 +128,19 @@ app.post('/api/pustaka/isi', (_req, res) =>
     return { ...statusPustaka(), sedangIsi: true }
   }),
 )
+app.post('/api/pustaka/elevenlabs', (_req, res) =>
+  coba(res, () => {
+    if (!process.env.ELEVENLABS_API_KEY) throw new Error('ELEVENLABS_API_KEY belum diisi di .env')
+    buatEfekElevenLabs().catch((e) => catat(null, 'Bayu', `efek ElevenLabs gagal: ${e instanceof Error ? e.message : e}`))
+    return { ...statusPustaka(), sedangBuatEl: true }
+  }),
+)
+app.get('/api/pustaka/efek', (req, res) => {
+  const f = fileEfek(String(req.query.slot ?? ''), String(req.query.file ?? ''))
+  if (!f) return res.status(404).end()
+  res.sendFile(f, { root: process.cwd() })
+})
+app.post('/api/pustaka/efek/hapus', (req, res) => coba(res, () => hapusEfek(String(req.body?.slot ?? ''), String(req.body?.file ?? ''))))
 app.post('/api/pustaka/musik/:emosi', express.raw({ type: () => true, limit: '40mb' }), (req, res) =>
   coba(res, () => simpanMusik(req.params.emosi, decodeURIComponent(String(req.headers['x-nama'] ?? 'lagu')), req.body as Buffer)),
 )

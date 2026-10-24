@@ -161,9 +161,13 @@
       </section>
       <section class="blok px-kotak jadwal" id="pustaka">
         <div class="kepala" style="margin-bottom:10px"><h2 class="px-judul">Pustaka suara</h2><span class="chip px-angka" id="pustakaStatus">...</span></div>
-        <div class="ket">Efek dan suara latar rekaman asli dari Freesound (CC0). Kalau kosong, suara sintetis yang dipakai.</div>
-        <div class="atur"><button class="px-tombol" id="pustakaIsi" onclick="isiPustaka()">Tarik efek dari Freesound</button></div>
+        <div class="ket">Efek dibuat ElevenLabs sekali lalu dipakai berulang (diutamakan). Suara latar dan cadangan dari Freesound (CC0). Kalau kosong, suara sintetis yang dipakai. Klik ▶ untuk dengar, ✕ untuk hapus efek yang kurang pas.</div>
+        <div class="atur">
+          <button class="px-tombol" id="pustakaEl" onclick="buatEl()">Buat efek dengan ElevenLabs</button>
+          <button class="px-tombol" id="pustakaIsi" onclick="isiPustaka()">Tarik efek dari Freesound</button>
+        </div>
         <div class="info" id="pustakaEfek"></div>
+        <details style="margin-top:6px"><summary class="info" style="cursor:pointer">Dengar &amp; atur efek</summary><div class="info" id="pustakaDaftar" style="line-height:1.9"></div></details>
         <div class="ket" style="margin-top:12px">Musik dari YouTube Audio Library (pilih yang "Attribution not required"). Unggah mp3 per emosi. Nama file yang memuat nama tema (mis. angkasa-, tubuh-, laut-, alam-, sejarah-, sains-, bencana-) diutamakan untuk video bertema sama.</div>
         <div class="atur">
           <select class="px-input" id="musikEmosi"><option>tegang</option><option>misteri</option><option>epik</option><option>ceria</option><option>santai</option><option>lucu</option><option>haru</option></select>
@@ -513,10 +517,32 @@ async function muatPustaka() {
   const tombol = document.getElementById('pustakaIsi')
   tombol.disabled = !p.kunci || p.sedangIsi
   tombol.textContent = !p.kunci ? 'Isi FREESOUND_API_KEY di .env dulu' : p.sedangIsi ? 'Sedang menarik...' : 'Tarik efek dari Freesound'
-  document.getElementById('pustakaEfek').textContent = Object.entries(p.efek).map(([s, n]) => `${s} ${n}/${p.perSlot}`).join(' · ')
+  const el = document.getElementById('pustakaEl')
+  const jumlahEl = Object.values(p.item).flat().filter((x) => x.asal === 'elevenlabs').length
+  el.disabled = !p.kunciEl || p.sedangBuatEl
+  el.textContent = !p.kunciEl ? 'Isi ELEVENLABS_API_KEY dulu' : p.sedangBuatEl ? `Membuat... ${jumlahEl}/${p.slotEl}` : jumlahEl >= p.slotEl ? `ElevenLabs lengkap ${jumlahEl}/${p.slotEl}` : `Buat efek dengan ElevenLabs (${jumlahEl}/${p.slotEl})`
+  document.getElementById('pustakaEfek').textContent = Object.entries(p.efek).map(([s, n]) => `${s} ${n}`).join(' · ')
+  pustakaAudio = pustakaAudio || new Audio()
+  document.getElementById('pustakaDaftar').innerHTML = Object.entries(p.item).filter(([, l]) => l.length).map(([s, l]) =>
+    `<b>${esc(s)}</b>: ${l.map((x, i) => `<span title="${esc(x.nama)}">${x.asal === 'elevenlabs' ? 'EL' : 'FS'}${i + 1} <a href="#" onclick="dengarEfek('${esc(s)}','${esc(x.file)}');return false">▶</a> <a href="#" onclick="hapusEfek('${esc(s)}','${esc(x.file)}');return false" title="Hapus">✕</a></span>`).join(' · ')}`).join('<br>')
   document.getElementById('pustakaMusik').innerHTML = Object.entries(p.musik).map(([e, l]) =>
     `<b>${esc(e)}</b>: ${l.length ? l.map((n) => `${esc(n)} <a href="#" onclick="hapusMusik('${esc(e)}','${esc(n)}');return false" title="Hapus">✕</a>`).join(', ') : '<i>sintetis</i>'}`).join('<br>')
-  if (p.sedangIsi) setTimeout(muatPustaka, 5000)
+  if (p.sedangIsi || p.sedangBuatEl) setTimeout(muatPustaka, 5000)
+}
+let pustakaAudio = null
+function dengarEfek(slot, file) {
+  pustakaAudio.src = `/api/pustaka/efek?slot=${encodeURIComponent(slot)}&file=${encodeURIComponent(file)}`
+  pustakaAudio.play()
+}
+async function hapusEfek(slot, file) {
+  if (!confirm(`Hapus efek ini dari ${slot}?`)) return
+  await api('/api/pustaka/efek/hapus', { slot, file })
+  muatPustaka()
+}
+async function buatEl() {
+  if (!confirm('Buat efek suara dengan ElevenLabs? Ini memakai kredit ElevenLabs (sekali saja, slot yang sudah ada dilewati).')) return
+  await api('/api/pustaka/elevenlabs', {})
+  muatPustaka()
 }
 async function isiPustaka() {
   await api('/api/pustaka/isi', {})

@@ -547,15 +547,15 @@ export const Cerita = ({ naskah, kata: kataAsli, audio, handle, suara, musik }: 
       {/* Hitung mundur: naik sebelum jeda, dentum, detak tiap detik, lalu jawaban. */}
       {w.iKeputusan >= 0 ? (
         <>
-          <Sequence from={Math.max(0, Math.round((w.potong - 1.2) * fps))} layout="none"><Audio src={staticFile('sfx/naik.wav')} volume={0.32} /></Sequence>
-          <Sequence from={Math.round(w.potong * fps)} layout="none"><Audio src={staticFile('sfx/dun.wav')} volume={0.55} /></Sequence>
+          <Sequence from={Math.max(0, Math.round((w.potong - 1.2) * fps))} layout="none"><Audio src={sf('naik')} volume={0.32} /></Sequence>
+          <Sequence from={Math.round(w.potong * fps)} layout="none"><Audio src={sf('dun')} volume={0.55} /></Sequence>
           {[0, 1, 2].map((n) => (
-            <Sequence key={n} from={Math.round((w.potong + (n * w.jeda) / 3 + 0.05) * fps)} layout="none"><Audio src={staticFile('sfx/tik.wav')} volume={0.4} /></Sequence>
+            <Sequence key={n} from={Math.round((w.potong + (n * w.jeda) / 3 + 0.05) * fps)} layout="none"><Audio src={sf('tik')} volume={0.4} /></Sequence>
           ))}
           {iJawaban >= 0 ? (
             <Sequence from={Math.round(w.batas[iJawaban].mulai * fps)} layout="none">
               <Audio src={sf('dentum')} volume={0.5} />
-              <Audio src={staticFile('sfx/ding.wav')} volume={0.28} />
+              <Audio src={sf('ding')} volume={0.28} />
             </Sequence>
           ) : null}
         </>
