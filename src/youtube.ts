@@ -6,7 +6,7 @@ import { db } from './db.ts'
 export const CLIENT_SECRET = 'rahasia/client_secret.json'
 export const TOKEN = 'rahasia/token.json'
 // youtube = ubah status video (private → public) setelah lolos cek; upload = unggah; readonly = baca status & views.
-export const SCOPES = ['https://www.googleapis.com/auth/youtube.upload', 'https://www.googleapis.com/auth/youtube.readonly', 'https://www.googleapis.com/auth/youtube']
+export const SCOPES = ['https://www.googleapis.com/auth/youtube.upload', 'https://www.googleapis.com/auth/youtube.readonly', 'https://www.googleapis.com/auth/youtube', 'https://www.googleapis.com/auth/yt-analytics.readonly']
 
 /** Client OAuth dari .env (YOUTUBE_CLIENT_ID + YOUTUBE_CLIENT_SECRET) atau dari rahasia/client_secret.json. */
 function kunciKlien() {
@@ -37,10 +37,14 @@ function simpanToken(t: object) {
   writeFileSync(TOKEN, JSON.stringify(t, null, 2), { mode: 0o600 })
 }
 
-export function klienYoutube() {
+export function authYoutube() {
   const o = oauth()
   o.setCredentials(JSON.parse(readFileSync(TOKEN, 'utf8')))
-  return google.youtube({ version: 'v3', auth: o })
+  return o
+}
+
+export function klienYoutube() {
+  return google.youtube({ version: 'v3', auth: authYoutube() })
 }
 
 // ---------- Sambungkan lewat dashboard (tanpa laptop) ----------
@@ -62,7 +66,7 @@ export async function terimaKode(code: string, state: string) {
 /** Putus: hapus token dan data statistik YouTube yang tersimpan (sesuai kebijakan privasi). */
 export function putuskan() {
   rmSync(TOKEN, { force: true })
-  db.prepare('UPDATE video SET views = 0').run()
+  db.prepare('UPDATE video SET views = 0, analitik = NULL').run()
 }
 
 export async function infoChannel() {

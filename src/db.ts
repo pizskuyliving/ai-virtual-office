@@ -45,7 +45,7 @@ db.exec(`
 `)
 // Database lama belum punya kolom yang ditambahkan belakangan.
 const kolomAda = (db.prepare('PRAGMA table_info(video)').all() as { name: string }[]).map((k) => k.name)
-for (const k of ['sosmed', 'gambar', 'kredit']) if (!kolomAda.includes(k)) db.exec(`ALTER TABLE video ADD COLUMN ${k} TEXT`)
+for (const k of ['sosmed', 'gambar', 'kredit', 'analitik']) if (!kolomAda.includes(k)) db.exec(`ALTER TABLE video ADD COLUMN ${k} TEXT`)
 
 // Pustaka gambar dari agen Ilustrator, supaya gambar bisa dipakai ulang (hemat biaya fal.ai).
 db.exec(`

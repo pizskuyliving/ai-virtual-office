@@ -69,6 +69,11 @@ switch (perintah) {
     console.log(rows.map(ringkas).join('\n') || 'Belum ada video tayang.')
     break
   }
+  case 'data': {
+    const { pelajaranData } = await import('./agen/retensi.ts')
+    console.log(pelajaranData() || 'Data penonton belum cukup (butuh minimal 3 video tayang dengan analitik).')
+    break
+  }
   case 'gaya':
     console.log(bacaGaya() || 'Belum ada aturan gaya.')
     break
@@ -78,6 +83,6 @@ switch (perintah) {
     console.log('Usulan aturan gaya disimpan.')
     break
   default:
-    console.log('Perintah: status | daftar [tahap] | lihat <id> | tambah "<topik>" ["<seri>"] | topik-lama | terlaris [n] | gaya | usul-gaya "<aturan>"')
+    console.log('Perintah: status | daftar [tahap] | lihat <id> | tambah "<topik>" ["<seri>"] | topik-lama | terlaris [n] | data | gaya | usul-gaya "<aturan>"')
 }
 

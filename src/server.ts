@@ -9,6 +9,7 @@ import { pasangLogin } from './masuk.ts'
 import { daftarJadwal, ubahJadwal, UbahJadwal, jalankanJadwal, mulaiJadwal } from './jadwal.ts'
 import { aturFormat, FORMAT, formatAktif, type Format } from './format.ts'
 import { buatEfekElevenLabs, buatMusikElevenLabs, fileEfek, fileMusik, hapusEfek, hapusMusik, isiPustaka, simpanMusik, statusPustaka } from './pustaka-suara.ts'
+import { galatAnalitik } from './agen/retensi.ts'
 import { klienAda, youtubeSiap, urlSambung, terimaKode, putuskan, infoChannel, alamatKembali } from './youtube.ts'
 import { daftarTim, ubahProfil, UbahProfil, rekrut, Rekrut, ubahTugas, aturStatus, pecat, mulaiUji, sedangUji, MAKS_REKRUTAN, UBAH } from './tim.ts'
 
@@ -64,6 +65,7 @@ app.get('/api/youtube', async (_req, res) => {
   const hasil: Record<string, unknown> = { klien: klienAda(), tersambung: youtubeSiap(), alamatKembali: alamatKembali() }
   if (youtubeSiap()) {
     try { hasil.channel = await infoChannel() } catch (e) { hasil.galat = e instanceof Error ? e.message.slice(0, 200) : String(e) }
+    if (galatAnalitik) hasil.galatAnalitik = galatAnalitik
   }
   res.json(hasil)
 })

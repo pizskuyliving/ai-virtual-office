@@ -9,6 +9,7 @@ import { agenPublisher, agenCekYoutube } from './agen/publisher.ts'
 import { agenIlustrator } from './agen/ilustrator.ts'
 import { agenSosmed } from './agen/sosmed.ts'
 import { agenAnalis } from './agen/analis.ts'
+import { ambilAnalitik } from './agen/retensi.ts'
 import { tahapBerikut, rekrutan, lepasVideo, kerjakan, usulTopikHarian, UBAH } from './tim.ts'
 
 export const URUTAN = ['riset', 'naskah', 'suara', 'ilustrasi', 'animasi', 'qc', 'paket', 'bos', 'youtube', 'cekyt', 'sosmed'] as const
@@ -112,6 +113,9 @@ export function mulaiOrchestrator() {
   agenAnalis()
   // Tiap 20 menit: murah (1 unit kuota per 50 video dari 10.000 sehari), angka di dashboard tetap segar.
   setInterval(agenAnalis, 20 * 60 * 1000)
+  // Retensi penonton dari YouTube Analytics (dibatasi sendiri ke tiap 6 jam).
+  setTimeout(ambilAnalitik, 90 * 1000)
+  setInterval(ambilAnalitik, 30 * 60 * 1000)
   cekRekrutan()
   setInterval(cekRekrutan, 30 * 1000)
   setTimeout(usulTopikHarian, 60 * 1000)

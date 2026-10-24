@@ -445,6 +445,7 @@ async function muatYoutube() {
     st.textContent = 'Tersambung'; st.style.color = 'var(--hijau-tua)'
     isi.innerHTML = `${kabar}<p><b>${esc(y.channel.nama)}</b> · ${y.channel.subscriber.toLocaleString('id-ID')} subscriber · ${y.channel.video} video</p>
       <p>Video yang kamu setujui diunggah <b>private</b>, dicek YouTube (hak cipta, duplikat), baru dibuka sesuai jadwal.</p>
+      ${y.galatAnalitik ? `<p style="color:#b91c1c;font-weight:600">Analitik: ${esc(y.galatAnalitik)}</p><a class="px-tombol utama" href="/api/youtube/sambung">Sambungkan ulang (izin Analytics)</a> ` : ''}
       <button class="px-tombol" onclick="putusYoutube()">Putuskan</button>`
   } else if (y.tersambung) {
     st.textContent = 'Bermasalah'; st.style.color = '#b91c1c'

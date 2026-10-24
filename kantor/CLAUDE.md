@@ -18,6 +18,7 @@ Semua lewat satu perintah: `studio <perintah>`. Jalankan sebagai **satu perintah
 | `tambah "<topik>" ["<seri>"]` | memasukkan ide baru ke antrean riset |
 | `topik-lama` | semua topik yang pernah dibuat, untuk menghindari topik dobel |
 | `terlaris [n]` | video dengan views terbanyak |
+| `data` | retensi penonton: video yang paling banyak ditonton sampai habis dan yang paling cepat ditinggalkan |
 | `gaya` | aturan gaya dari Bos |
 | `usul-gaya "<aturan>"` | mengusulkan aturan gaya baru (ditandai sebagai usulan) |
 

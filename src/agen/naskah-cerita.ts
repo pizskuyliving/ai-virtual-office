@@ -3,6 +3,7 @@ import { catat, type Video } from '../db.ts'
 import { MUSIK } from '../../remotion/tipe.ts'
 import { CUACA, EKSPRESI, GERAK, KAMERA, NaskahCerita, PERISTIWA, SET, TEMA, UKURAN, VARIAN } from '../../remotion/cerita/tipe.ts'
 import { bacaGaya } from '../gaya.ts'
+import { pelajaranData } from './retensi.ts'
 import { aturanBahasa, aturanTema } from '../bahasa.ts'
 import { ringkasanUntukNaskah, videoSebelumnya } from '../kemiripan.ts'
 import { angkaDi } from '../konsisten.ts'
@@ -96,7 +97,7 @@ export function cekCerita(n: NaskahCerita, riset: string): string[] {
 
 export async function agenNaskahCerita(v: Video) {
   const sebelumnya = ringkasanUntukNaskah(videoSebelumnya(v.id))
-  const sistem = [SISTEM_CERITA(), sebelumnya && `\nVideo sebelumnya. Jangan memakai situasi pembuka, struktur, atau set pembuka yang mirip:\n${sebelumnya}`, bacaGaya() && `\nAturan gaya dari Bos (wajib diikuti):\n${bacaGaya()}`].filter(Boolean).join('\n')
+  const sistem = [SISTEM_CERITA(), sebelumnya && `\nVideo sebelumnya. Jangan memakai situasi pembuka, struktur, atau set pembuka yang mirip:\n${sebelumnya}`, bacaGaya() && `\nAturan gaya dari Bos (wajib diikuti):\n${bacaGaya()}`, pelajaranData() && `\n${pelajaranData()}\nPakai data ini untuk hook dan panjang naskah, tapi fakta tetap harus sesuai riset.`].filter(Boolean).join('\n')
   const pesan = `Topik: ${v.topik}\n\nRiset:\n${v.riset}\n\nCatatan revisi dari QC/Bos (jika ada): ${v.catatan ?? '-'}`
   let naskah = await tanyaClaude({ sistem, pesan, skema: NaskahCerita })
   let masalah = cekCerita(naskah, v.riset ?? '')
