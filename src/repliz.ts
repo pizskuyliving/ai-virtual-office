@@ -59,6 +59,11 @@ export async function buatJadwal(isi: {
   return String(r._id ?? r.data?._id ?? r.id ?? 'ok')
 }
 
+/** Hapus satu jadwal posting (dipakai saat Bos menarik video terjadwal). */
+export async function hapusJadwal(id: string) {
+  await panggil('DELETE', `/public/schedule/${encodeURIComponent(id)}`)
+}
+
 // Repliz mengambil video dari URL, jadi server membuka tautan publik khusus per video.
 // Tautan memakai tanda tangan HMAC dari REPLIZ_SECRET_KEY, jadi tidak bisa ditebak dari nomor video.
 export function tandaMedia(id: number) {

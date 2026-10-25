@@ -279,6 +279,8 @@ function kartu(v, kabar = {}) {
       <button class="px-tombol" onclick="renderUlang(${v.id})" title="Render ulang tampilan dengan versi terbaru, tanpa naskah dan suara baru">Render ulang</button>
       <button class="px-tombol" onclick="buang(${v.id})" title="Tidak dipakai sama sekali">Buang</button>
     </div>`
+  if (v.tahap === 'tayang' && v.status !== 'jalan' && v.publish_at && Date.parse(v.publish_at) > Date.now()) aksi = `
+    <div class="aksi"><button class="px-tombol tolak" onclick="tarik(${v.id})" title="Hapus dari YouTube lalu buat ulang naskah, suara, dan animasi">Tarik & buat ulang</button></div>`
   if (v.status === 'gagal') aksi = `<div class="aksi"><button class="px-tombol utama" onclick="ulang(${v.id})">Coba lagi</button><button class="px-tombol" onclick="buang(${v.id})">Buang</button></div>`
   const link = v.youtube_id ? ` · <a href="https://youtube.com/shorts/${esc(v.youtube_id)}" target="_blank">buka</a>` : ''
   return `
@@ -489,6 +491,13 @@ document.addEventListener('keydown', (e) => { if (e.key === 'Escape') tutup() })
 async function renderUlang(id) {
   if (!confirm('Render ulang video ini dengan tampilan terbaru? Naskah dan suara tetap sama (tidak memakai kuota ElevenLabs).')) return
   await api(`/api/video/${id}/render-ulang`, {})
+  muat()
+}
+async function tarik(id) {
+  if (!confirm('Tarik video ini? Video terjadwal dihapus dari YouTube (tidak bisa dikembalikan), lalu naskah, suara, dan animasinya dibuat ulang dengan versi terbaru. Tidak memakai jatah ide.')) return
+  const catatan = prompt('Catatan untuk penulis naskah (boleh kosong):') ?? ''
+  const r = await api(`/api/video/${id}/tarik`, { catatan })
+  if (r?.gagalSosmed) alert(`${r.gagalSosmed} jadwal Repliz gagal dihapus otomatis, hapus manual di Repliz.`)
   muat()
 }
 async function ulang(id) { await api(`/api/video/${id}/ulang`, {}); muat() }

@@ -3,14 +3,14 @@ import { rmSync } from 'node:fs'
 import { db, simpan, ambil, catat } from './db.ts'
 import { mulaiOrchestrator } from './orchestrator.ts'
 import { tambahGaya } from './gaya.ts'
-import { cekTandaMedia } from './repliz.ts'
+import { cekTandaMedia, hapusJadwal } from './repliz.ts'
 import { obrolan, ringkasanKantor } from './kantor.ts'
 import { pasangLogin } from './masuk.ts'
 import { daftarJadwal, ubahJadwal, UbahJadwal, jalankanJadwal, mulaiJadwal } from './jadwal.ts'
 import { aturFormat, FORMAT, formatAktif, type Format } from './format.ts'
 import { buatEfekElevenLabs, buatMusikElevenLabs, fileEfek, fileMusik, hapusEfek, hapusMusik, isiPustaka, simpanMusik, statusPustaka } from './pustaka-suara.ts'
 import { ambilAnalitik, galatAnalitik } from './agen/retensi.ts'
-import { klienAda, youtubeSiap, urlSambung, terimaKode, putuskan, infoChannel, alamatKembali } from './youtube.ts'
+import { klienAda, klienYoutube, youtubeSiap, urlSambung, terimaKode, putuskan, infoChannel, alamatKembali } from './youtube.ts'
 import { daftarTim, ubahProfil, UbahProfil, rekrut, Rekrut, ubahTugas, aturStatus, pecat, mulaiUji, sedangUji, MAKS_REKRUTAN, UBAH } from './tim.ts'
 
 const app = express()
@@ -211,6 +211,35 @@ app.post('/api/video/:id/render-ulang', (req, res) => {
   simpan(v.id, { tahap: 'animasi', status: 'antri', percobaan: 0 })
   catat(v.id, 'Bos', 'render ulang animasi')
   res.json({ ok: true })
+})
+
+// Tarik video yang sudah terjadwal tapi belum tayang: hapus dari YouTube (dan jadwal Repliz), lalu naskah,
+// suara, dan animasi dibuat ulang dengan versi terbaru. Tidak memakai jatah ide karena videonya tetap sama.
+app.post('/api/video/:id/tarik', async (req, res) => {
+  const v = ambil(Number(req.params.id))
+  const terjadwal = v && v.tahap === 'tayang' && v.publish_at && Date.parse(v.publish_at) > Date.now()
+  if (!v || !terjadwal || v.status === 'jalan') return res.status(400).json({ error: 'hanya video yang masih terjadwal (belum tayang) yang bisa ditarik' })
+  if (v.youtube_id) {
+    if (!youtubeSiap()) return res.status(400).json({ error: 'YouTube belum tersambung, video tidak bisa dihapus dari channel' })
+    try {
+      await klienYoutube().videos.delete({ id: v.youtube_id })
+    } catch (e: any) {
+      // Sudah dihapus manual di YouTube Studio = lanjut saja.
+      if (e?.code !== 404 && e?.response?.status !== 404) return res.status(500).json({ error: `gagal menghapus dari YouTube: ${e?.message ?? e}` })
+    }
+  }
+  const gagalSosmed: string[] = []
+  for (const id of Object.values(v.sosmed ? (JSON.parse(v.sosmed) as Record<string, string>) : {})) {
+    await hapusJadwal(String(id)).catch(() => gagalSosmed.push(String(id)))
+  }
+  for (const f of [v.video_path, v.thumb_path]) if (f) rmSync(f, { force: true })
+  simpan(v.id, {
+    tahap: 'naskah', status: 'antri', youtube_id: null, publish_at: null, sosmed: null, video_path: null, thumb_path: null,
+    views: 0, percobaan: 0, revisi: 0, catatan: `Bos: video ditarik dari jadwal. Tulis ulang naskah dengan latar dan properti yang dirancang khusus untuk topik ini.${req.body.catatan ? ` ${req.body.catatan}` : ''}`,
+  })
+  db.prepare('UPDATE video SET analitik = NULL WHERE id = ?').run(v.id)
+  catat(v.id, 'Bos', `ditarik dari jadwal YouTube untuk dibuat ulang${gagalSosmed.length ? ` (hapus manual ${gagalSosmed.length} jadwal Repliz)` : ''}`)
+  res.json({ ok: true, gagalSosmed: gagalSosmed.length })
 })
 
 app.post('/api/video/:id/ulang', (req, res) => {
