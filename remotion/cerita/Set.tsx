@@ -1,5 +1,6 @@
 import type { ReactNode } from 'react'
-import type { NaskahCerita, Shot } from './tipe'
+import type { NaskahCerita, Ruang, Shot } from './tipe'
+import { setGua, setRuang } from './Ruang'
 
 // Perpustakaan set (panggung) format cerita. Digambar dengan perspektif satu titik yang benar:
 // titik dunia (X kanan, Y bawah, Z menjauh, dalam meter) diproyeksikan ke layar 1080x1920.
@@ -10,7 +11,7 @@ export const GARIS_SET = '#2A2320'
 
 export type Lensa = { f: number; hx: number; hy: number }
 export const proyeksi = (l: Lensa, X: number, Y: number, Z: number) => ({ x: l.hx + (l.f * X) / Z, y: l.hy + (l.f * Y) / Z })
-const titik = (l: Lensa, pts: [number, number, number][]) =>
+export const titik = (l: Lensa, pts: [number, number, number][]) =>
   pts.map(([X, Y, Z]) => { const p = proyeksi(l, X, Y, Z); return `${p.x.toFixed(1)},${p.y.toFixed(1)}` }).join(' ')
 
 /** Tinggi boneka (telapak sampai ubun-ubun) pada skala 1, lihat Boneka.tsx. */
@@ -42,6 +43,12 @@ export type Suasana = {
   kuat: number
   varian: Shot['varian']
   frame: number
+  /** 0..1 per video (dari judul + set): memilih palet, susunan, dan hiasan supaya latar tidak selalu sama. */
+  seed?: number
+  /** Emoji benda topik yang dipajang di rak, poster, dan meja. */
+  properti?: string[]
+  /** Rancangan ruangan dari agen naskah untuk set ruang. */
+  ruang?: Ruang
 }
 
 export type HasilSet = {
@@ -629,22 +636,29 @@ export function setLab(s: Suasana): HasilSet {
   const quad = (pts: [number, number, number][], fill: string, extra: object = {}) => <polygon points={titik(l, pts)} fill={fill} {...extra} />
   const cairan = ['#4FC3B4', '#E5322B', '#7C6CD9', '#E9B949', '#5BB04A']
   const kilat = s.peristiwa === 'ledakan' ? s.kuat : 0
+  // Palet dinding dan isi lemari berganti per video supaya lab tidak selalu identik.
+  const PALET_LAB = [['#D6DEE2', '#BFCBD2', '#C9D4DA', '#AEB9BF'], ['#E3DCCB', '#CFC6B2', '#D8D0BD', '#B5AC98'], ['#CFE3DA', '#B7D0C5', '#C2DAD0', '#9FB8AC'], ['#DCD6E8', '#C4BCD6', '#CFC8E0', '#A9A2BC']]
+  const seed = s.seed ?? 0
+  const [dinding, kiri, kanan, lantai] = PALET_LAB[Math.floor(seed * PALET_LAB.length) % PALET_LAB.length]
+  const prop = s.properti ?? []
+  const kk = l.f / D
   const belakang = (
     <g>
       <rect x={-300} y={-300} width={1680} height={2520} fill="#2E3A44" />
       {quad([[-W, C, N], [W, C, N], [W, C, D], [-W, C, D]], '#DDE3E6')}
       {[2, 3.2, 4.6].map((z) => <g key={z}>{quad([[-1.2, C + 0.02, z], [1.2, C + 0.02, z], [1.2, C + 0.02, z + 0.5], [-1.2, C + 0.02, z + 0.5]], '#FFFFFF', { stroke: '#B9C2C8', strokeWidth: 3 })}</g>)}
-      {quad([[-W, C, N], [-W, C, D], [-W, F, D], [-W, F, N]], '#BFCBD2')}
-      {quad([[W, C, N], [W, C, D], [W, F, D], [W, F, N]], '#C9D4DA')}
-      {quad([[-W, C, D], [W, C, D], [W, F, D], [-W, F, D]], '#D6DEE2')}
+      {quad([[-W, C, N], [-W, C, D], [-W, F, D], [-W, F, N]], kiri)}
+      {quad([[W, C, N], [W, C, D], [W, F, D], [W, F, N]], kanan)}
+      {quad([[-W, C, D], [W, C, D], [W, F, D], [-W, F, D]], dinding)}
       {/* Papan tulis berisi coretan rumus. */}
       {quad([[-2.4, -1.2, D], [0.2, -1.2, D], [0.2, 0.2, D], [-2.4, 0.2, D]], '#F7F8F6', { stroke: GARIS_SET, strokeWidth: 5 })}
       {[-0.95, -0.65, -0.35, -0.05].map((y, i) => { const a = proyeksi(l, -2.2, y, D); const b = proyeksi(l, -0.6 + (i % 2) * 0.5, y, D); return <path key={y} d={`M ${a.x} ${a.y} q 20 -14 40 0 t 40 0 t 40 0 L ${b.x} ${b.y}`} stroke={i === 1 ? '#C0392B' : '#2F5D8A'} strokeWidth={4} fill="none" /> })}
       {/* Lemari kaca dengan botol berwarna. */}
       {quad([[0.8, -1.2, D], [2.8, -1.2, D], [2.8, 0.9, D], [0.8, 0.9, D]], '#9FB4BF', { stroke: GARIS_SET, strokeWidth: 5 })}
       {[-0.7, 0.1].map((y) => <g key={y}>{quad([[0.8, y, D], [2.8, y, D], [2.8, y + 0.05, D], [0.8, y + 0.05, D]], GARIS_SET)}</g>)}
-      {[0.95, 1.35, 1.75, 2.15, 2.55].flatMap((x, i) => [-0.7, 0.1].map((y, j) => { const q = proyeksi(l, x, y, D); const k = l.f / D; return <rect key={`${i}${j}`} x={q.x - k * 0.1} y={q.y - k * 0.4} width={k * 0.2} height={k * 0.4} rx={4} fill={cairan[(i + j * 2) % 5]} stroke={GARIS_SET} strokeWidth={3} /> }))}
-      {quad([[-W, F, N], [W, F, N], [W, F, D], [-W, F, D]], '#AEB9BF')}
+      {prop[0] ? (() => { const q = proyeksi(l, -0.25, -0.85, D); return <text x={q.x} y={q.y} fontSize={kk * 0.45} textAnchor="middle" dominantBaseline="central">{prop[0]}</text> })() : null}
+      {[0.95, 1.35, 1.75, 2.15, 2.55].flatMap((x, i) => [-0.7, 0.1].map((y, j) => { const q = proyeksi(l, x, y, D); const k = l.f / D; const isi = (i + j) % 3 === 1 ? prop[1 + ((i + j * 5) % Math.max(1, prop.length - 1))] : undefined; if (isi) return <text key={`${i}${j}`} x={q.x} y={q.y - 2} fontSize={k * 0.36} textAnchor="middle" dominantBaseline="text-after-edge">{isi}</text>; return <rect key={`${i}${j}`} x={q.x - k * 0.1} y={q.y - k * 0.4} width={k * 0.2} height={k * 0.4} rx={4} fill={cairan[(i + j * 2) % 5]} stroke={GARIS_SET} strokeWidth={3} /> }))}
+      {quad([[-W, F, N], [W, F, N], [W, F, D], [-W, F, D]], lantai)}
       {[1.4, 1.9, 2.5, 3.2, 4.1, 5.2].map((z) => <polyline key={z} points={titik(l, [[-W, F, z], [W, F, z]])} stroke="#98A4AB" strokeWidth={3} />)}
       {[-2.4, -1.2, 0, 1.2, 2.4].map((x) => <polyline key={x} points={titik(l, [[x, F, N], [x, F, D]])} stroke="#98A4AB" strokeWidth={3} />)}
     </g>
@@ -666,6 +680,7 @@ export function setLab(s: Suasana): HasilSet {
         {[-30, 0, 30].map((x, i) => <rect key={x} x={x - 9} y={-120} width={18} height={110} rx={9} fill={cairan[i + 1]} />)}
         <rect x={-50} y={-30} width={100} height={30} fill="#8A5A34" />
       </g>
+      {prop.length > 2 ? (() => { const q = proyeksi(l, 2.55, m.atas, 2.3); return <text x={q.x} y={q.y - 4} fontSize={0.3 * (l.f / 2.3)} textAnchor="middle" dominantBaseline="text-after-edge">{prop[prop.length - 1]}</text> })() : null}
       {kilat > 0 ? <circle cx={labu.x} cy={labu.y - 80} r={160 + 500 * kilat} fill="#FFF3B0" opacity={0.7 * (1 - kilat * 0.5)} /> : null}
     </g>
   )
@@ -794,6 +809,8 @@ export function buatSet(set: Shot['set'], s: Suasana): HasilSet {
   if (set === 'lab') return setLab(s)
   if (set === 'angkasa') return setAngkasa(s)
   if (set === 'bawah_laut') return setBawahLaut(s)
+  if (set === 'gua') return setGua(s)
+  if (set === 'ruang') return setRuang(s.ruang, s)
   return setAlam(s)
 }
 

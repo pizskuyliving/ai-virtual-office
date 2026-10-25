@@ -6,7 +6,7 @@ import { MUSIK } from '../tipe'
 // Penulis naskah hanya memilih dari daftar di bawah; semua gambar dibuat kode di Set.tsx dan Boneka.tsx.
 
 export const ERA = ['kuno', 'abad_pertengahan', '1800an', '1900an', 'modern'] as const
-export const SET = ['rumah', 'jalan', 'alam', 'kapal', 'laut', 'lab', 'angkasa', 'bawah_laut'] as const
+export const SET = ['rumah', 'jalan', 'alam', 'kapal', 'laut', 'lab', 'angkasa', 'bawah_laut', 'ruang', 'gua'] as const
 export const VARIAN = ['pantai', 'hutan', 'gunung', 'gurun', 'salju', 'padang', 'bumi', 'bulan', 'mars', 'matahari', 'lubang_hitam'] as const
 export const WAKTU = ['siang', 'sore', 'malam'] as const
 export const CUACA = ['cerah', 'mendung', 'hujan', 'salju', 'badai', 'abu', 'kabut'] as const
@@ -39,8 +39,9 @@ const TokohDiShot = z.strictObject({
 export const Shot = z.strictObject({
   peran: z.enum(['hook', 'cerita', 'keputusan', 'jawaban', 'twist']),
   narasi: z.string().describe('Kalimat yang dibaca narator, 1-2 kalimat pendek'),
-  set: z.enum(SET).describe('rumah (dalam ruangan), jalan (kota/desa), alam (lihat varian), kapal (dek kapal), laut (di sekoci di tengah laut), lab (laboratorium/rumah sakit/ruang sains), angkasa (luar angkasa, tokoh memakai helm kaca), bawah_laut (menyelam, tokoh memakai helm kaca)'),
+  set: z.enum(SET).describe('rumah (dalam ruangan), jalan (kota/desa), alam (lihat varian), kapal (dek kapal), laut (di sekoci di tengah laut), lab (laboratorium kimia), ruang (ruangan dalam yang KAMU rancang sendiri di kolom ruang: dapur, kelas, rumah sakit, museum, kantor, pabrik, ruang kendali, toko, istana, dll; pilih nomornya di kolom ruang shot), gua (gua/tambang/zaman purba), angkasa (luar angkasa, tokoh memakai helm kaca), bawah_laut (menyelam, tokoh memakai helm kaca)'),
   varian: z.enum(VARIAN).describe('set alam: pantai/hutan/gunung/gurun/salju/padang. set angkasa: bumi/bulan/mars/matahari/lubang_hitam (benda besar di latar; bulan/mars = berdiri di permukaannya). Set lain: isi padang'),
+  ruang: z.number().int().min(0).max(2).default(0).describe('Hanya untuk set ruang: nomor rancangan (0, 1, 2) di kolom ruang naskah. Set lain: 0'),
   benda: z.string().describe('1 emoji benda penting yang melayang besar di adegan (mis. 🥤, 🧠, 💊, 🦠, ⏰), atau kosong. Pakai untuk topik sains/benda sehari-hari'),
   waktu: z.enum(WAKTU),
   cuaca: z.enum(CUACA),
@@ -70,13 +71,41 @@ export type Tema = (typeof TEMA)[number]
 /** Nama file musik (tanpa .wav) di public/sfx untuk emosi + tema. */
 export const fileMusik = (musik: string, tema: Tema) => (tema === 'umum' ? `musik-${musik}` : `musik-${musik}-${tema}`)
 
+/** Ruangan rancangan agen: renderer hanya menggambar potongan dasar sesuai rancangan ini. */
+export const HIASAN = ['papan', 'kapur', 'rak', 'poster', 'jendela', 'layar', 'lemari', 'peta', 'bingkai'] as const
+export const PERABOT = ['meja', 'kompor', 'ranjang', 'bangku', 'vitrin', 'konsol', 'mesin', 'meja_buku', 'kosong'] as const
+export const POLA = ['ubin', 'kayu', 'karpet', 'beton', 'catur'] as const
+export const LAMPU = ['neon', 'sorot', 'gantung', 'tidak_ada'] as const
+const Dinding = z.strictObject({
+  jenis: z.enum(HIASAN).describe('papan (papan tulis putih), kapur (papan kapur hijau), rak (rak berisi benda + buku), poster, jendela, layar (monitor dengan grafik), lemari, peta, bingkai (lukisan berbingkai emas)'),
+  isi: z.array(z.string()).max(4).describe('1-4 emoji yang dipajang di hiasan ini, sesuai topik'),
+  tulisan: z.string().describe('Maks 14 huruf, tulisan di papan/poster/layar (mis. "E=mc²", "1912", "MENU"); kosongkan kalau tidak perlu'),
+})
+export const Ruang = z.strictObject({
+  nama: z.string().describe('mis. "galley kapal 1912", "ruang operasi", "dapur Romawi"'),
+  dinding: z.string().describe('Warna dinding #RRGGBB yang cocok dengan tempat dan suasana'),
+  lantai: z.string().describe('Warna lantai #RRGGBB'),
+  aksen: z.string().describe('Warna perabot #RRGGBB'),
+  pola: z.enum(POLA),
+  lampu: z.enum(LAMPU),
+  kiri: Dinding,
+  kanan: Dinding,
+  perabot: z.enum(PERABOT).describe('Perabot depan: meja, kompor (panci beruap), ranjang (dengan monitor jantung), bangku (bangku sekolah), vitrin (kotak kaca pameran), konsol (panel tombol), mesin (roda gigi berputar), meja_buku, kosong'),
+  di_meja: z.array(z.string()).max(3).describe('Emoji benda di atas perabot'),
+  tanaman: z.boolean(),
+  jam: z.boolean(),
+})
+export type Ruang = z.infer<typeof Ruang>
+
 /** Naskah lama belum punya kolom tema: tebak dari set yang paling sering dipakai. */
 export function temaDari(n: { tema?: Tema; shot: { set: string }[] }): Tema {
   if (n.tema) return n.tema
   const set = n.shot.map((s) => s.set)
   if (set.includes('angkasa')) return 'angkasa'
   if (set.some((s) => s === 'laut' || s === 'bawah_laut' || s === 'kapal')) return 'laut'
-  if (set.includes('lab')) return 'sains'
+  if (set.some((s) => s === 'lab' || s === 'pabrik' || s === 'ruang_kontrol')) return 'sains'
+  if (set.includes('rumah_sakit')) return 'tubuh'
+  if (set.some((s) => s === 'museum' || s === 'gua')) return 'sejarah'
   return 'umum'
 }
 
@@ -103,6 +132,8 @@ export const NaskahCerita = z.strictObject({
     .describe('Maks 2 tokoh pendamping'),
   panjang: z.enum(PANJANG).describe('Panjang video menurut kekayaan fakta riset: pendek ~30-40 detik, sedang ~45-60 detik, panjang ~65-90 detik'),
   shot: z.array(Shot).min(5).max(16),
+  properti: z.array(z.string()).max(6).default([]).describe('4-6 emoji benda yang khas untuk topik ini (mis. topik Titanic: 🚢⚓🧊📜🎻💍; topik kopi: ☕🫘⚗️📈🔥🥛). Dipajang di set lab, gua, dan rumah'),
+  ruang: z.array(Ruang).max(3).default([]).describe('0-3 ruangan dalam yang kamu rancang khusus untuk video ini (warna, hiasan dinding, perabot, benda). Buat berbeda dari video lain; dipakai shot dengan set ruang'),
   keputusan: z.strictObject({ tanya: z.string().describe('maks 5 kata / 34 huruf'), a: z.string().describe('maks 3 kata / 20 huruf'), b: z.string().describe('maks 3 kata / 20 huruf'), benar: z.enum(['a', 'b', 'tidak_ada']).describe('Jawaban yang benar menurut fakta riset (pilihan yang menyelamatkan, atau tebakan yang tepat); tidak_ada kalau keduanya salah') }),
   pertanyaan: z.string().describe('Maks 60 huruf. ' + 'Pertanyaan penutup untuk komentar, mis. "Would you have survived?"'),
 })

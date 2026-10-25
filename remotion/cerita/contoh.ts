@@ -4,7 +4,7 @@ import type { NaskahCerita } from './tipe'
 // Fakta: NASA Science "Black Holes" (cahaya tidak bisa lolos, spaghettification pada lubang hitam kecil,
 // pengamat luar melihat benda melambat dan memerah di tepi horizon peristiwa).
 
-const angkasa = { set: 'angkasa', varian: 'lubang_hitam', waktu: 'malam', cuaca: 'cerah', peristiwa: 'tidak', benda: '' } as const
+const angkasa = { set: 'angkasa', varian: 'lubang_hitam', waktu: 'malam', cuaca: 'cerah', peristiwa: 'tidak', benda: '', ruang: 0 } as const
 
 export const contohCerita: NaskahCerita = {
   judul: 'What happens if you fall into a black hole?',
@@ -13,6 +13,8 @@ export const contohCerita: NaskahCerita = {
   musik: 'tegang',
   panjang: 'pendek',
   tema: 'angkasa',
+  properti: ['🚀', '🔭', '🕳️', '⭐'],
+  ruang: [],
   kostum_kamu: { pakaian: 'seragam', warna: 'putih' },
   tokoh: [{ id: 'a', peran: 'friend', kostum: { pakaian: 'seragam', warna: 'biru', rambut: 'panjang', kulit: 'sedang', uban: false, jenggot: false } }],
   shot: [

@@ -4,6 +4,7 @@ import { Penutup, Watermark } from '../Penutup'
 import { PENUTUP_DETIK } from '../tipe'
 import { Boneka, berkedip, MERAH_MEREK, poseGerak, type Kostum } from './Boneka'
 import { kostumKamu, kostumTokoh } from './kostum'
+import { PROPERTI_TEMA, seedDari } from './Ruang'
 import { buatSet, Cuaca, TINGGI_BONEKA, posisiTokoh, type HasilSet, type Suasana } from './Set'
 import { fileMusik, JEDA_KEPUTUSAN, temaDari, type KataCerita, type NaskahCerita, type Shot, type Tema } from './tipe'
 
@@ -33,16 +34,23 @@ export type PropsCerita = {
 export function garisWaktu(naskah: NaskahCerita, kataAsli: KataCerita[]) {
   const iKeputusan = naskah.shot.findIndex((s) => s.peran === 'keputusan')
   const akhirKeputusan = iKeputusan >= 0 ? Math.max(0, ...kataAsli.filter((k) => k.shot === iKeputusan).map((k) => k.selesai)) : -1
-  const potong = iKeputusan >= 0 ? akhirKeputusan + 0.15 : Infinity
+  // Potong narasi di antara kata terakhir keputusan dan kata pertama jawaban. Dulu selalu +0,15 detik:
+  // kalau narator langsung menyambung ("...for the Queen? False."), kata jawaban terpotong, tidak ikut
+  // digeser, dan shot jawaban muncul di tengah layar tebakan.
+  const pertamaJawaban = iKeputusan >= 0 ? kataAsli.find((k) => k.shot > iKeputusan) : undefined
+  const potong = iKeputusan >= 0 ? Math.min(akhirKeputusan + 0.15, pertamaJawaban ? Math.max(akhirKeputusan, pertamaJawaban.mulai - 0.02) : Infinity) : Infinity
   const jeda = iKeputusan >= 0 ? JEDA_KEPUTUSAN : 0
-  const kata = kataAsli.map((k) => (k.mulai >= potong ? { ...k, mulai: k.mulai + jeda, selesai: k.selesai + jeda } : k))
+  const kata = kataAsli.map((k) => (iKeputusan >= 0 && k.shot > iKeputusan ? { ...k, mulai: k.mulai + jeda, selesai: k.selesai + jeda } : k))
   const akhirBicara = kata.at(-1)?.selesai ?? 10
   const durasi = akhirBicara + 0.7 + PENUTUP_DETIK
   // Batas shot: mulai di kata pertamanya, selesai saat shot berikutnya mulai. Shot keputusan ikut menampung jeda.
   const batas = naskah.shot.map((_, i) => {
     const pertama = kata.find((k) => k.shot === i)
     const berikut = kata.find((k) => k.shot > i)
-    return { mulai: i === 0 ? 0 : (pertama?.mulai ?? 0) - 0.1, selesai: berikut ? berikut.mulai - 0.1 : durasi }
+    const akhirJeda = potong + jeda
+    const mulai = i === 0 ? 0 : i === iKeputusan + 1 && iKeputusan >= 0 ? Math.max(akhirJeda, (pertama?.mulai ?? 0) - 0.1) : (pertama?.mulai ?? 0) - 0.1
+    const selesai = berikut ? (berikut.shot === iKeputusan + 1 && iKeputusan >= 0 ? Math.max(akhirJeda, berikut.mulai - 0.1) : berikut.mulai - 0.1) : durasi
+    return { mulai, selesai }
   })
   return { kata, durasi, batas, iKeputusan, potong, jeda, akhirBicara }
 }
@@ -97,7 +105,7 @@ function Panggung({ naskah, i, t, lama, frame, kataShot, tMasuk }: { naskah: Nas
   const { fps } = useVideoConfig()
   const shot = naskah.shot[i]
   const u = halus(Math.min(1, t / lama))
-  const s: Suasana = { era: naskah.era, waktu: shot.waktu, cuaca: shot.cuaca, peristiwa: shot.peristiwa, kuat: kekuatan(naskah, i, Math.min(1, t / lama)), varian: shot.varian, frame }
+  const s: Suasana = { era: naskah.era, waktu: shot.waktu, cuaca: shot.cuaca, peristiwa: shot.peristiwa, kuat: kekuatan(naskah, i, Math.min(1, t / lama)), varian: shot.varian, frame, seed: seedDari(`${naskah.judul}|${shot.set}|${shot.varian}`), properti: naskah.properti?.length ? naskah.properti : PROPERTI_TEMA[temaDari(naskah)], ruang: naskah.ruang?.[shot.ruang ?? 0] ?? naskah.ruang?.[0] }
   const set = buatSet(shot.set, s)
   const tokoh = susunTokoh(naskah, shot, set, t, lama)
 

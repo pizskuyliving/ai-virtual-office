@@ -37,6 +37,8 @@ export const SISTEM_CERITA = () =>
     `- set: ${SET.join(', ')}. varian: ${VARIAN.join(', ')}. era menentukan gaya rumah, jalan, kapal, dan pakaian: kuno = sebelum 500 M, abad_pertengahan = 500-1500, 1800an = 1700-1899, 1900an = 1900-1969, modern = 1970 sampai sekarang (juga topik sains/tubuh tanpa waktu jelas).`,
     `- waktu, cuaca (${CUACA.join(', ')}), peristiwa (${PERISTIWA.join(', ')}): peristiwa hanya kalau benar-benar terjadi di cerita.`,
     '- VARIASI LATAR: video sedang/panjang wajib memakai minimal 3 kombinasi set/varian berbeda, video pendek minimal 2. Kalau cerita terjadi di satu tempat, potong ke tempat lain yang masih nyambung: penonton di rumah (rumah), ruang kendali atau lab (lab), kota saat itu (jalan), atau tampak dari angkasa (angkasa varian bumi). Jangan 8 shot di latar yang sama.',
+    '- RANCANG LATAR SENDIRI: untuk tempat dalam ruangan selain rumah, pakai set ruang dan rancang ruangannya di kolom ruang (maks 3 ruangan per video): warna dinding/lantai/perabot yang cocok dengan tempat, era, dan suasana (mis. ruang operasi = hijau mint pucat, dapur kapal 1912 = kayu tua, museum = merah marun gelap), hiasan dinding kiri dan kanan, perabot depan, dan emoji benda yang khas untuk topik di dinding dan meja. Tulisan papan/poster boleh angka atau kata kunci dari riset. Setiap video harus punya ruangan dengan warna dan isi yang berbeda dari video lain; jangan memakai lab untuk semua topik sains, lab hanya untuk eksperimen kimia.',
+    '- properti: 4-6 emoji benda khas topik ini; dipajang di set lab, gua, dan rumah supaya isi latar ikut topik.',
     `- kamera: ${KAMERA.join(', ')}. Variasikan: lebar untuk tempat baru, dekat untuk emosi atau keputusan, langit untuk peristiwa di kejauhan. Jangan pakai jenis kamera yang sama di 3 shot berturut-turut.`,
     `- tokoh: "kamu" muncul di hampir semua shot. Tokoh pendamping a/b (maks 2) hanya kalau membantu cerita (tetangga, dokter, kapten). Gerak: ${GERAK.join(', ')} (jelaskan = bicara dengan tangan, kagum = tangan di kepala, lompat = girang, angkat = mengangkat benda; padukan dengan emoji benda). Variasikan gerak antar shot, jangan diam atau tunjuk terus. Ekspresi: ${EKSPRESI.join(', ')}. menghadap membelakangi saat tokoh menatap peristiwa di kejauhan. bicara=true hanya jika narasi mengutip ucapan tokoh itu dalam tanda kutip. Kutipan tokoh pendamping (a/b) dibaca dengan suara tokoh itu sendiri (gaun = suara perempuan, uban = suara tua), jadi beri 1-3 kutipan langsung yang pendek dan hidup di cerita, mis. Your neighbor shouts: "Get to the boats!" Kutipan selalu diapit tanda kutip.`,
     '- benda: 1 emoji untuk benda penting yang tidak bisa digambar set (mis. 🥤 untuk soda, 🧠 untuk otak, 💊), kosongkan kalau tidak perlu. Maksimal di 3 shot.',
@@ -75,7 +77,12 @@ export function cekCerita(n: NaskahCerita, riset: string): string[] {
   panjang('pertanyaan', n.pertanyaan, 60)
   if (n.tokoh.length > 2) masalah.push('maksimal 2 tokoh pendamping')
   // Latar yang terlalu seragam membuat video panjang terasa monoton.
-  const latar = new Set(n.shot.map((s) => (s.set === 'alam' || s.set === 'angkasa' ? `${s.set}|${s.varian}` : s.set))).size
+  const latar = new Set(n.shot.map((s) => (s.set === 'alam' || s.set === 'angkasa' ? `${s.set}|${s.varian}` : s.set === 'ruang' ? `ruang|${s.ruang}` : s.set))).size
+  n.shot.forEach((s, i) => {
+    if (s.set === 'ruang' && !n.ruang[s.ruang]) masalah.push(`shot ${i + 1} memakai set ruang nomor ${s.ruang}, tapi kolom ruang hanya berisi ${n.ruang.length} rancangan`)
+  })
+  if (n.ruang.length > 3) masalah.push('kolom ruang maksimal 3 rancangan')
+  if (n.properti.length > 6) masalah.push('properti maksimal 6 emoji')
   const minLatar = n.panjang === 'pendek' ? 2 : 3
   if (latar < minLatar) masalah.push(`hanya ${latar} latar berbeda, minimal ${minLatar}: selipkan shot di tempat lain yang masih nyambung`)
   const ids = new Set(n.tokoh.map((t) => t.id))
