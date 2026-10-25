@@ -9,7 +9,7 @@ import { pasangLogin } from './masuk.ts'
 import { daftarJadwal, ubahJadwal, UbahJadwal, jalankanJadwal, mulaiJadwal } from './jadwal.ts'
 import { aturFormat, FORMAT, formatAktif, type Format } from './format.ts'
 import { buatEfekElevenLabs, buatMusikElevenLabs, fileEfek, fileMusik, hapusEfek, hapusMusik, isiPustaka, simpanMusik, statusPustaka } from './pustaka-suara.ts'
-import { galatAnalitik } from './agen/retensi.ts'
+import { ambilAnalitik, galatAnalitik } from './agen/retensi.ts'
 import { klienAda, youtubeSiap, urlSambung, terimaKode, putuskan, infoChannel, alamatKembali } from './youtube.ts'
 import { daftarTim, ubahProfil, UbahProfil, rekrut, Rekrut, ubahTugas, aturStatus, pecat, mulaiUji, sedangUji, MAKS_REKRUTAN, UBAH } from './tim.ts'
 
@@ -78,6 +78,8 @@ app.get('/api/youtube/kembali', async (req, res) => {
   try {
     await terimaKode(String(req.query.code ?? ''), String(req.query.state ?? ''))
     catat(null, 'Yoga', 'YouTube tersambung')
+    // Langsung ambil analitik dengan izin yang baru.
+    setTimeout(() => ambilAnalitik(true), 5000)
     keBeranda(res, 'ok')
   } catch (e) { keBeranda(res, e instanceof Error ? e.message : String(e)) }
 })

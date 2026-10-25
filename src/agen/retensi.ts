@@ -84,6 +84,8 @@ export async function ambilAnalitik(paksa = false) {
       ? 'YouTube perlu disambung ulang supaya izin Analytics ikut (tombol Putuskan lalu Sambungkan). Pastikan "YouTube Analytics API" sudah diaktifkan di Google Cloud.'
       : pesan.slice(0, 200)
     catat(null, 'Tari', `gagal ambil analitik: ${galatAnalitik}`)
+    // Coba lagi di putaran berikutnya (30 menit), jangan tunggu 6 jam.
+    terakhir = 0
   }
 }
 
