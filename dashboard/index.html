@@ -9,7 +9,6 @@
   main { max-width:1400px; margin:0 auto; padding:20px 24px 60px; }
   .tata { display:grid; grid-template-columns:minmax(0, 1fr) 380px; gap:24px; align-items:start; }
   .kiri, .samping { display:flex; flex-direction:column; gap:24px; min-width:0; }
-  .samping { position:sticky; top:16px; }
   .hero { background:var(--kertas2); padding:26px 28px; }
   .hero .label-hero { font-family:var(--pixel); font-size:9px; color:var(--oranye); }
   .hero h1 { font-family:var(--pixel); font-size:clamp(14px, 2.2vw, 22px); line-height:1.6; margin:12px 0 10px; }
@@ -86,12 +85,41 @@
   .kantor-live img { width:100%; display:block; border:3px solid var(--tinta); margin-top:12px; background:#1b2233; }
   .kantor-live h2 { display:flex; gap:8px; align-items:center; }
   .titik-live { width:10px; height:10px; background:#ef4444; border:2px solid var(--tinta); animation:kedip 1.6s infinite; }
-  .obrolan { max-height:calc(100vh - 380px); min-height:320px; }
+  /* Kantor live + obrolan dalam satu panel di puncak kolom kanan. */
+  .pusat-live { padding:0; overflow:hidden; display:flex; flex-direction:column; }
+  .pl-kepala { display:flex; align-items:center; justify-content:space-between; gap:8px; padding:14px 16px 10px; }
+  .pl-kepala h2 { display:flex; gap:8px; align-items:center; margin:0; }
+  .pl-buka { font-family:var(--angka); font-size:18px; color:var(--toska); text-decoration:none; border:2px solid var(--tinta); padding:0 8px; background:var(--putih); box-shadow:2px 2px 0 var(--tinta); }
+  .pl-gambar { position:relative; display:block; margin:0 16px; border:3px solid var(--tinta); background:#1b2233; height:150px; overflow:hidden; }
+  .pl-gambar img { width:100%; height:100%; object-fit:cover; object-position:center 40%; display:block; image-rendering:pixelated; transition:transform .4s; }
+  .pl-gambar:hover img { transform:scale(1.04); }
+  .pl-sibuk { position:absolute; left:0; right:0; bottom:0; display:flex; gap:6px; align-items:center; padding:6px 8px; background:linear-gradient(transparent, rgba(15,12,24,.92) 45%); color:#fff; font-size:12px; min-height:34px; }
+  .pl-sibuk img { width:24px; height:26px; object-fit:cover; image-rendering:pixelated; border:2px solid #fff; background:#dbeafe; flex:0 0 auto; }
+  .pl-sibuk .tx { overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+  .pl-sibuk .tx b { color:#fde68a; }
+  .pl-obrolan { display:flex; flex-direction:column; margin-top:12px; border-top:3px solid var(--tinta); background:var(--kertas2); }
+  .pl-tab { display:flex; align-items:center; justify-content:space-between; gap:6px; padding:10px 16px 8px; }
+  .pl-tab b { font-family:var(--pixel); font-size:9px; }
+  .pl-tab button { font:inherit; font-size:12px; border:2px solid var(--tinta); background:var(--putih); padding:1px 8px; margin-left:4px; cursor:pointer; }
+  .pl-tab button.aktif { background:var(--tinta); color:#fff; }
+  .pusat-live .pesan-list { height:460px; padding:0 16px 14px; }
+  .pusat-live .pesan { gap:8px; padding:4px 0; }
+  .pusat-live .pesan .ava { flex-basis:32px; height:34px; margin-top:15px; }
+  .pusat-live .pesan.lanjut { padding-top:0; }
+  .pusat-live .pesan.lanjut .ava { visibility:hidden; height:0; margin:0; border:0; }
+  .pusat-live .pesan.lanjut .nm { display:none; }
+  .pusat-live .pesan .nm { display:flex; gap:4px; align-items:baseline; }
+  .pusat-live .pesan .nm .jam { margin-left:auto; font-family:var(--angka); font-size:15px; }
+  .pusat-live .pesan .tx { font-size:13px; line-height:1.4; }
+  .pusat-live .pesan.penting .tx { background:#fff7d6; }
+  .pusat-live .pesan.gagal .tx { background:#fee2e2; }
+  .pusat-live .kali { display:inline-block; margin-left:6px; font-family:var(--angka); font-size:14px; border:1px solid var(--tinta); padding:0 4px; background:var(--kertas2); }
+  .pusat-live .hari { text-align:center; font-family:var(--angka); font-size:15px; color:var(--redup); margin:8px 0 4px; }
   #pemutar { position:fixed; inset:0; background:rgba(21,17,28,.88); display:none; place-items:center; z-index:10; padding:16px; }
   #pemutar.buka { display:grid; }
   #pemutar video { height:min(86vh, 900px); max-width:100%; aspect-ratio:9/16; background:#000; border:4px solid var(--tinta); box-shadow:6px 6px 0 #000; }
   #pemutar .px-tombol { position:absolute; top:14px; right:14px; }
-  @media (max-width: 1080px) { .tata { grid-template-columns:1fr; } .samping { position:static; } .obrolan { max-height:520px; } }
+  @media (max-width: 1080px) { .tata { grid-template-columns:1fr; } .pusat-live .pesan-list { height:380px; } }
   @media (max-width: 700px) {
     main { padding:12px 12px 40px; }
     .hero { padding:18px; } .stat { grid-template-columns:repeat(2, 1fr); gap:12px; }
@@ -143,10 +171,23 @@
     </div>
 
     <aside class="samping">
-      <a class="kantor-live px-kotak" href="/kantor">
-        <div class="kepala" style="margin:0"><h2 class="px-judul"><span class="titik-live"></span>Kantor live</h2><span class="chip px-angka" style="font-size:20px;text-decoration:underline;color:var(--toska)">Buka</span></div>
-        <img src="/gambar/kantor-pratinjau.png" alt="Pratinjau kantor pixel">
-      </a>
+      <section class="pusat-live px-kotak">
+        <header class="pl-kepala">
+          <h2 class="px-judul"><span class="titik-live"></span>Kantor live</h2>
+          <a class="pl-buka" href="/kantor">Buka kantor ↗</a>
+        </header>
+        <a class="pl-gambar" href="/kantor" title="Buka kantor live">
+          <img src="/gambar/kantor-pratinjau.png" alt="Pratinjau kantor pixel">
+          <div class="pl-sibuk" id="sibuk"></div>
+        </a>
+        <div class="pl-obrolan">
+          <div class="pl-tab" id="tabObrolan">
+            <b>Obrolan kantor</b>
+            <span><button class="aktif" data-f="semua">Semua</button><button data-f="video">Video</button><button data-f="penting">Penting</button></span>
+          </div>
+          <div class="pesan-list" id="obrolan"></div>
+        </div>
+      </section>
       <section class="blok px-kotak yt" id="youtube">
         <div class="kepala" style="margin-bottom:10px"><h2 class="px-judul">YouTube</h2><span class="chip px-angka" id="ytStatus">...</span></div>
         <div id="ytIsi"></div>
@@ -182,10 +223,6 @@
       <section class="blok px-kotak jadwal" id="jadwal">
         <div class="kepala" style="margin-bottom:10px"><h2 class="px-judul">Jadwal otomatis</h2><span class="chip px-angka" id="jadwalStatus">...</span></div>
         <div id="jadwalIsi"></div>
-      </section>
-      <section class="obrolan px-kotak">
-        <header><h2 class="px-judul">Obrolan kantor</h2><span class="live">LIVE</span></header>
-        <div class="pesan-list" id="obrolan"></div>
       </section>
     </aside>
   </div>
@@ -349,18 +386,47 @@ function tampilTim(agen, k) {
       : ['', 'Istirahat']
     return [nama, infoTim(nama, AGEN).peran, kelas, teks]
   })
+  const sibuk = ubin.filter((u) => u[2] === 'kerja')
+  document.getElementById('sibuk').innerHTML = sibuk.length
+    ? sibuk.slice(0, 4).map(([n]) => `<img src="${potret(n)}" alt="">`).join('') + `<span class="tx"><b>${esc(nm(sibuk[0][0]))}</b> ${esc(sibuk[0][3])}${sibuk.length > 1 ? ` · +${sibuk.length - 1} lainnya` : ''}</span>`
+    : '<span class="tx">Semua sedang istirahat</span>'
   ubin.push(['Bos', 'Kamu', k.nunggu ? 'nunggu' : '', k.nunggu ? `${k.nunggu} video menunggu` : 'Santai'])
   document.getElementById('agen').innerHTML = ubin.map(([n, p, c, t]) => `<div class="agen ${c}"><img src="${potret(n)}" alt=""><div style="min-width:0"><b>${esc(nm(n))}</b><small>${esc(p)}</small><br><span class="st">${esc(t)}</span></div></div>`).join('')
 }
 
+let filterObrolan = 'semua'
+let obrolanData = []
+document.getElementById('tabObrolan').addEventListener('click', (e) => {
+  const b = e.target.closest('button[data-f]')
+  if (!b) return
+  filterObrolan = b.dataset.f
+  document.querySelectorAll('#tabObrolan button').forEach((x) => x.classList.toggle('aktif', x === b))
+  tampilObrolan(obrolanData)
+})
+const PENTING = /gagal|selesai|tersambung|diunggah|tayang|menunggu|disetujui|ditolak|dibuang|lolos/i
+/** Obrolan: pesan beruntun dari orang yang sama digabung (tanpa avatar berulang), pesan kembar ditandai ×N. */
 function tampilObrolan(daftar) {
+  obrolanData = daftar
   const el = document.getElementById('obrolan')
   const dekatAtas = el.scrollTop < 40
-  el.innerHTML = daftar.map((o) => {
+  const saring = daftar.filter((o) => filterObrolan === 'semua' ? true : filterObrolan === 'video' ? /VID-\d+/.test(o.teks) : PENTING.test(o.teks) || o.agen === 'Bos')
+  const rapat = []
+  for (const o of saring) {
+    const akhir = rapat.at(-1)
+    if (akhir && akhir.agen === o.agen && akhir.teks === o.teks) { akhir.kali++; continue }
+    rapat.push({ ...o, kali: 1 })
+  }
+  let hariSebelum = ''
+  el.innerHTML = rapat.map((o, i) => {
     const a = infoTim(o.agen, AGEN)
-    return `<div class="pesan ${o.id > obrolanTerakhir && obrolanTerakhir ? 'baru' : ''}">
+    const hari = keWaktu(o.waktu).toLocaleDateString('id-ID', { weekday:'long', day:'numeric', month:'short', timeZone:'Asia/Jakarta' })
+    const pemisah = hari !== hariSebelum && i > 0 ? `<div class="hari">— ${esc(hari)} —</div>` : ''
+    const lanjut = !pemisah && rapat[i - 1]?.agen === o.agen
+    hariSebelum = hari
+    const kelas = [o.id > obrolanTerakhir && obrolanTerakhir ? 'baru' : '', lanjut ? 'lanjut' : '', /gagal/i.test(o.teks) ? 'gagal' : PENTING.test(o.teks) ? 'penting' : ''].join(' ')
+    return `${pemisah}<div class="pesan ${kelas}">
       <div class="ava">${potret(o.agen) ? `<img src="${potret(o.agen)}" alt="">` : a.ikon}</div>
-      <div><div class="nm"><b>${esc(nm(o.agen))}</b>${esc(a.peran)} · ${jamWib(o.waktu)}</div><div class="tx">${esc(o.teks)}</div></div>
+      <div><div class="nm"><b>${esc(nm(o.agen))}</b>${esc(a.peran)}<span class="jam">${jamWib(o.waktu)}</span></div><div class="tx">${esc(o.teks)}${o.kali > 1 ? `<span class="kali">×${o.kali}</span>` : ''}</div></div>
     </div>`
   }).join('') || '<div class="kosong">Belum ada obrolan.</div>'
   if (dekatAtas) el.scrollTop = 0
