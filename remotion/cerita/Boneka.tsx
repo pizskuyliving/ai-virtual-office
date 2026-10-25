@@ -202,7 +202,24 @@ function Wajah({ ekspresi, lihatX, lihatY, kedip, mulut }: { ekspresi: Ekspresi;
 function Rambut({ k, belakang }: { k: Kostum; belakang?: boolean }) {
   const r = KEPALA_R
   const garis = { stroke: GARIS, strokeWidth: TEBAL, strokeLinejoin: 'round' as const }
-  if (belakang && (k.gaya === 'pendek' || k.gaya === 'panjang')) return <circle cx={0} cy={-6} r={r - 2} fill={k.rambut} />
+  if (belakang && (k.gaya === 'pendek' || k.gaya === 'panjang')) {
+    // Tampak belakang: telinga di kiri-kanan, rambut menutup kepala dengan ujung berombak di tengkuk
+    // (kulit tengkuk tetap terlihat), dan beberapa garis helai supaya tidak tampak seperti bola polos.
+    const bawah = k.gaya === 'panjang' ? r * 1.25 : r * 0.42
+    return (
+      <g>
+        <ellipse cx={-r + 2} cy={8} rx={11} ry={16} fill={k.kulit} stroke={GARIS} strokeWidth={TEBAL - 2} />
+        <ellipse cx={r - 2} cy={8} rx={11} ry={16} fill={k.kulit} stroke={GARIS} strokeWidth={TEBAL - 2} />
+        <path
+          d={`M ${-r - 3} ${bawah * 0.4} C ${-r - 6} ${-r * 1.4}, ${r + 6} ${-r * 1.4}, ${r + 3} ${bawah * 0.4} L ${r * 0.62} ${bawah} Q ${r * 0.42} ${bawah - 12} ${r * 0.22} ${bawah + 2} Q 0 ${bawah - 12} ${-r * 0.22} ${bawah + 2} Q ${-r * 0.42} ${bawah - 12} ${-r * 0.62} ${bawah} Z`}
+          fill={k.rambut}
+          {...garis}
+        />
+        <path d={`M ${-r * 0.1} ${-r * 0.82} Q ${-r * 0.35} ${-r * 0.2} ${-r * 0.45} ${bawah * 0.55} M ${r * 0.18} ${-r * 0.8} Q ${r * 0.3} ${-r * 0.1} ${r * 0.38} ${bawah * 0.6} M ${-r * 0.55} ${-r * 0.55} Q ${-r * 0.75} 0 ${-r * 0.78} ${bawah * 0.3}`} stroke="#FFFFFF" strokeOpacity={0.18} strokeWidth={6} strokeLinecap="round" fill="none" />
+        <ellipse cx={r * 0.12} cy={-r * 0.62} rx={r * 0.32} ry={r * 0.12} fill="#FFFFFF" fillOpacity={0.12} />
+      </g>
+    )
+  }
   switch (k.gaya) {
     case 'pendek':
     case 'panjang':

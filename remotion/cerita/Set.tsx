@@ -472,6 +472,39 @@ export function setAlam(s: Suasana): HasilSet {
       {laut ? <polygon points={titik(l, [[-60, F, 9], [60, F, 9], [60, F, 200], [-60, F, 200]])} fill={gelap('#4B97B8')} /> : null}
       {laut ? Array.from({ length: 3 }, (_, i) => { const z = 9 + i * 0.6 + ((s.frame * 0.01) % 0.6); const a = proyeksi(l, -60, F, z); const b = proyeksi(l, 60, F, z); return <line key={i} x1={a.x} y1={a.y} x2={b.x} y2={b.y} stroke="#F4FAFC" strokeWidth={6 - i * 1.5} opacity={0.8} /> }) : null}
       {Array.from({ length: 12 }, (_, i) => { const z = 1.6 + i ** 1.6 * 0.6; const a = proyeksi(l, -60, F, z); const b = proyeksi(l, 60, F, z); return z < (laut ? 9 : 200) ? <line key={`g${i}`} x1={a.x} y1={a.y} x2={b.x} y2={b.y} stroke={p.garis} strokeWidth={Math.max(1, 6 / z)} opacity={0.6} /> : null })}
+      {/* Tekstur tanah: bercak terang/gelap (dan salju tipis di gunung) supaya tanah tidak polos. */}
+      {laut || v === 'hutan' || v === 'salju'
+        ? null
+        : Array.from({ length: 46 }, (_, i) => {
+            const z = 1.8 + acak(i * 7 + 3) ** 1.7 * 34
+            const q = proyeksi(l, (acak(i * 11 + 5) - 0.5) * (6 + z * 1.4), F, z)
+            const sk = 2.6 / z
+            const salju = v === 'gunung' && i % 3 === 0
+            const warna = salju ? '#EEF2F4' : i % 2 ? campur(p.tanah, '#FFFFFF', 0.12) : campur(p.tanah, '#000000', 0.1)
+            return <ellipse key={`t${i}`} cx={q.x} cy={q.y} rx={(salju ? 150 : 110) * sk} ry={(salju ? 30 : 20) * sk} fill={gelap(warna)} opacity={salju ? 0.85 : 0.7} />
+          })}
+      {/* Punggung bukit di tengah jarak untuk gunung/gurun/padang, memberi kedalaman antara tanah dan kaki langit. */}
+      {v === 'gunung' || v === 'gurun' || v === 'padang' ? (
+        <g>
+          <path d={`M -400 ${l.hy + 6} C -100 ${l.hy - 70}, 120 ${l.hy - 60}, 330 ${l.hy + 4} L -400 ${l.hy + 30} Z`} fill={gelap(campur(p.tanah, '#000000', 0.18))} stroke={GARIS_SET} strokeWidth={4} strokeLinejoin="round" />
+          <path d={`M 700 ${l.hy + 4} C 880 ${l.hy - 80}, 1150 ${l.hy - 70}, 1480 ${l.hy + 6} L 1480 ${l.hy + 30} Z`} fill={gelap(campur(p.tanah, '#000000', 0.14))} stroke={GARIS_SET} strokeWidth={4} strokeLinejoin="round" />
+          {v === 'gunung' ? <path d={`M -160 ${l.hy - 52} C -60 ${l.hy - 66}, 60 ${l.hy - 62}, 140 ${l.hy - 40} C 60 ${l.hy - 46}, -60 ${l.hy - 44}, -160 ${l.hy - 52} Z M 860 ${l.hy - 58} C 960 ${l.hy - 76}, 1060 ${l.hy - 72}, 1150 ${l.hy - 52} C 1060 ${l.hy - 58}, 960 ${l.hy - 56}, 860 ${l.hy - 58} Z`} fill="#F2F5F7" /> : null}
+        </g>
+      ) : null}
+      {/* Batu besar di depan, di tepi kiri/kanan (bingkai alami), untuk gunung dan gurun. */}
+      {v === 'gunung' || v === 'gurun'
+        ? [[-2.6, 2.6], [2.9, 3.1]].map(([X, Z], i) => {
+            const q = proyeksi(l, X, F, Z)
+            const sk = 2.6 / Z
+            return (
+              <g key={`bb${i}`} transform={`translate(${q.x} ${q.y}) scale(${sk * (i ? -1.1 : 1.3)} ${sk * 1.2})`}>
+                <path d="M -90 0 L -70 -70 L -10 -110 L 60 -80 L 95 0 Z" fill={gelap(v === 'gurun' ? '#B98A52' : '#7A746A')} stroke={GARIS_SET} strokeWidth={6} strokeLinejoin="round" />
+                <path d="M -10 -110 L 0 -40 L -70 -70 Z" fill="#FFFFFF" opacity={0.15} />
+                {v === 'gunung' ? <path d="M -40 -95 L -10 -110 L 40 -92 C 10 -86, -20 -84, -40 -95 Z" fill="#F2F5F7" /> : null}
+              </g>
+            )
+          })
+        : null}
       {/* Pohon, batu, kaktus, dll. tersebar di kedalaman. */}
       {benda.map((b) => {
         if (laut && b.Z > 8.5) return null
