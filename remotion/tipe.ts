@@ -32,7 +32,7 @@ export const Adegan = z.strictObject({
     .array(z.string().max(18))
     .max(2)
     .optional()
-    .describe('0-2 label KAPITAL pendek yang menamai benda di peraga atau foto adegan ini, mis. "LAB NOTEBOOK". Akhiri dengan ! untuk peringatan (tampil merah), mis. "TOO WEAK!"'),
+    .describe('Biasanya kosong. Paling banyak di 2 adegan per video: 1 label KAPITAL pendek yang menamai apa yang terlihat di foto adegan ini, mis. "SCARASSON CAVE". Hanya label pertama yang tampil'),
   // Tidak ditampilkan lagi (emoji melayang dibuang dari gaya tipografi); tetap diterima supaya naskah lama lolos validasi.
   ikon: z.array(z.string()).max(3).optional().describe('Kosongkan'),
   latar: z.enum(LATAR),
