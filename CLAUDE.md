@@ -25,7 +25,7 @@ Pemilik: Pizskuy. Kode, komentar, dan pesan commit memakai Bahasa Indonesia.
 
 ## Aturan pemilik (wajib)
 - **Aset:** jangan membuat latar atau aset gambar buatan tangan di renderer. Agen (Pelukis) yang menggambar aset baru untuk setiap video, supaya tiap video berbeda. Perbaiki prompt dan kosakata animasi Pelukis, bukan menambah gambar jadi.
-- **Durasi:** maksimal 90 detik total, termasuk jeda tebakan dan penutup. Ini batas, bukan target.
+- **Durasi:** minimal 60 detik dan maksimal 90 detik total, termasuk jeda tebakan dan penutup (keputusan pemilik 28 Okt 2026). Tahap Suara mengembalikan naskah di luar rentang ini.
 - **Fakta:** hanya dari riset bersumber (minimal 2 situs). QC memeriksa ulang.
 - **Referensi:** tiru tekniknya saja, jangan konten atau merek dari video referensi (Lembur, TikTok dll).
 - **Kunci dan rahasia:** jangan pernah meminta atau menulis rahasia (.env, `rahasia/`, token DuckDNS, client secret, kunci SSH). Pemilik mengetiknya sendiri di server.

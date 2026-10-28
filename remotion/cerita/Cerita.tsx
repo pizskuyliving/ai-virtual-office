@@ -495,7 +495,8 @@ export const Cerita = ({ naskah, kata: kataAsli, audio, handle, suara, musik, lu
       let target = (audio ? 0.42 - 0.24 * halus[f] : 0.4) * bangun
       const jeda = w.iKeputusan >= 0 && f >= w.potong * fps && f < (w.potong + w.jeda) * fps
       if (jeda) target = 0.05
-      if (f >= awalPenutup) target = 0.55
+      // Kartu penutup harus jelas lebih pelan dari narasi (QC: minimal 3 dB di bawah).
+      if (f >= awalPenutup) target = 0.22
       v += (target - v) * (target < v ? 0.3 : 0.08)
       musik[f] = v * Math.min(1, f / 8) * Math.min(1, (durationInFrames - f) / 20)
       suasana[f] = f >= awalPenutup ? 0 : jeda ? 0.16 : 0.24 - 0.12 * halus[f]

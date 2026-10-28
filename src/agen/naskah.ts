@@ -8,9 +8,10 @@ import { cekAngkaLayar, rapikanTahun } from '../konsisten.ts'
 import { adalahCerita, formatAktif } from '../format.ts'
 import { agenNaskahCerita } from './naskah-cerita.ts'
 
-// Target 25-35 detik: data channel (Okt 2026) menunjukkan video 40 detik jauh lebih banyak ditonton
-// daripada yang 46-49 detik. Shorts pendek lebih sering ditonton sampai habis dan diulang.
-const MAKS_KATA = 80
+// Durasi video 60-90 detik (keputusan Bos 28 Okt 2026): sekitar 140-175 kata narasi ditambah kartu penutup.
+// Durasi sebenarnya dicek lagi di tahap Suara setelah narasi dibacakan.
+const MIN_KATA = 130
+const MAKS_KATA = 185
 
 export async function agenNaskah(v: Video) {
   // Revisi naskah lama tetap di formatnya sendiri; naskah baru mengikuti format pilihan Bos di dashboard.
@@ -24,7 +25,7 @@ export async function agenNaskah(v: Video) {
       aturanBahasa(),
       aturanNarasi(),
       aturanTema(),
-      'Panjang: total narasi 55-75 kata (hitung!), 4-5 adegan, tiap narasi 1-2 kalimat pendek. Buang detail yang tidak membuat penasaran (tanggal lengkap, nama kota, nama orang sampingan) kecuali itu inti kejutannya.',
+      'Panjang: total narasi 140-175 kata (hitung!), 8-11 adegan, tiap narasi 1-2 kalimat pendek. Video jadi 60-90 detik, jadi isi dengan fakta riset yang membangun cerita, bukan pengulangan atau basa-basi. Taruh "mini hook" (pertanyaan atau angka baru) kira-kira tiap 15 detik supaya penonton tidak swipe. Buang detail yang tidak membuat penasaran (tanggal lengkap, nama kota, nama orang sampingan) kecuali itu inti kejutannya.',
       'Hook (adegan 1, maksimal 10 kata, selesai dalam 2-3 detik): langsung berisi kontras atau klaim paling mengejutkan dari riset, bukan pengantar. Contoh pola: "X wanted A. We got B because of Y." atau "Z was never meant to exist." Diam-diam tulis 3 hook, pilih yang paling bikin orang berhenti scroll. Baris layar pertama adegan 1 harus kata kunci KAPITAL besar, bukan kata penghubung. Seluruh tulisan layar adegan 1 tampil utuh sejak frame pertama dan dibaca orang TANPA suara sebelum memutuskan menggeser: susun barisnya sebagai satu klaim lengkap yang bikin penasaran (mis. "you say HELLO / because of *EDISON*"), bukan potongan kalimat. Jangan buka dengan tahun, nama orang yang tidak dikenal, atau kata pengantar seperti In/So/Did you know.',
       'Sudut pandang: ajak penonton masuk ke cerita dengan "you" kalau cocok ("You pick up the phone and say hello. That word was a fight."), seolah dia yang mengalami atau membangunnya. Bangun ceritanya bertahap seperti menyusun sesuatu: masalah kecil -> solusi -> masalah yang lebih besar -> solusi yang lebih cerdik -> hasil akhir yang mengejutkan. Tiap adegan harus memberi alasan untuk menonton adegan berikutnya.',
       'Alur: hook -> konteks singkat -> konflik/kenapa aneh -> twist atau fakta paling mengejutkan -> penutup. Kalimat penutup harus menyambung kembali ke kalimat pembuka (loop), supaya video terasa ingin diulang. Jangan menutup dengan ajakan follow/subscribe (itu sudah ada di layar).',
@@ -58,9 +59,10 @@ export async function agenNaskah(v: Video) {
   else delete naskah.format
   const tahun = rapikanTahun(naskah)
   if (tahun.length) catat(v.id, 'Sekar', `label tahun dirapikan: ${tahun.join('; ')}`)
-  // Dicek di kode, bukan dipercaya begitu saja: naskah terlalu panjang = video lewat 60 detik.
+  // Dicek di kode, bukan dipercaya begitu saja: di luar rentang ini video lewat 90 detik atau kurang dari 60.
   const jumlah = naskah.adegan.map((a) => a.narasi).join(' ').split(/\s+/).length
   if (jumlah > MAKS_KATA) throw new Error(`Naskah ${jumlah} kata, maksimal ${MAKS_KATA}. Tulis ulang lebih ringkas.`)
+  if (jumlah < MIN_KATA) throw new Error(`Naskah ${jumlah} kata, minimal ${MIN_KATA} (video minimal 60 detik). Tambah fakta dari riset.`)
   return { naskah: JSON.stringify(naskah), catatan: null, tahap: 'suara' }
 }
 

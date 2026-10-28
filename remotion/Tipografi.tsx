@@ -154,8 +154,8 @@ export const Tipografi = ({ naskah, audio, kata, durasi, gambar, channel }: Prop
       <Narator naskah={naskah} rencana={rencana} kata={kata} p={p} />
       <Subtitle kata={kata} />
       <Watermark total={total} />
-      {naskah.label ? <Kicker teks={naskah.label} p={p} total={total} /> : null}
-      {naskah.meter ? <MeterBerjalan meter={naskah.meter} rencana={rencana} p={p} total={total} /> : null}
+      {naskah.label ? <Kicker teks={naskah.label} p={p} total={total} terang={rencana.some((r) => r.lukisan)} /> : null}
+      {naskah.meter ? <MeterBerjalan meter={naskah.meter} rencana={rencana} p={p} total={total} terang={rencana.some((r) => r.lukisan)} /> : null}
       <Penutup total={total} pertanyaan={naskah.pertanyaan} handle={channel?.handle ?? '@brainbites60s'} w={p} />
       <div style={{ position: 'absolute', left: 0, top: 0, height: 12, width: `${(frame / Math.max(1, total)) * 100}%`, background: p.aksen }} />
       {audio ? <Audio src={staticFile(audio)} /> : null}
@@ -260,14 +260,16 @@ const BarisTeks = ({ b, atas, mulai, p, r, fps }: { b: Baris; atas: number; mula
   return (
     <div style={{ position: 'absolute', left: KIRI, right: 70, top: atas, display: 'flex', flexWrap: 'wrap', gap: `0 ${b.besar ? b.ukuran * 0.18 : b.kecil * 0.25}px`, alignItems: 'baseline' }}>
       {b.token.map((t, i) => {
-        const warna = t.tekan ? p.aksen : p.tinta
+        // Di atas ilustrasi penuh layar: putih dan kuning bergaris tinta gelap, terbaca di warna gambar apa pun.
+        const warna = r.lukisan ? (t.tekan ? KUNING : '#FFFFFF') : t.tekan ? p.aksen : p.tinta
+        const garis = r.lukisan ? { WebkitTextStroke: `${t.besar ? Math.max(4, b.ukuran * 0.045) : 3}px #141414`, paintOrder: 'stroke fill', textShadow: '0 6px 0 rgba(0,0,0,0.45), 0 0 24px rgba(0,0,0,0.5)' } : {}
         const saat = t.tekan ? waktuKata(t.teks, r.kata, r.dari, fps) : null
         const denyut = saat !== null && frame >= saat ? Math.exp(-(frame - saat) / 5) : 0
         if (!t.besar) {
           // kata kecil: geser masuk dari kiri, satu per satu
           const m = spring({ frame: frame - mulai - i * 2, fps, config: { damping: 14, stiffness: 180 } })
           return (
-            <span key={i} style={{ fontFamily: 'Instrument Serif', fontSize: b.kecil, lineHeight: 1.2, color: warna, opacity: m, transform: `translateX(${(1 - m) * -30}px)`, display: 'inline-block' }}>
+            <span key={i} style={{ fontFamily: 'Instrument Serif', fontSize: b.kecil, lineHeight: 1.2, color: warna, opacity: m, transform: `translateX(${(1 - m) * -30}px)`, display: 'inline-block', ...garis }}>
               {t.teks}
             </span>
           )
@@ -275,8 +277,8 @@ const BarisTeks = ({ b, atas, mulai, p, r, fps }: { b: Baris; atas: number; mula
         // kata besar: utuh per kata, naik sedikit dan memantul halus (per huruf berputar terlihat berantakan di tengah transisi)
         const m = spring({ frame: frame - mulai - i * 2, fps, config: { damping: 14, stiffness: 190 } })
         return (
-          <span key={i} style={{ display: 'inline-block', whiteSpace: 'nowrap', position: 'relative', fontFamily: 'Anton', fontSize: b.ukuran, lineHeight: 1.02, color: warna, opacity: Math.min(1, m * 1.6), transform: `translateY(${(1 - m) * b.ukuran * 0.3}px) scale(${(0.92 + 0.08 * m) * (1 + denyut * 0.1)}) rotate(${denyut * -2}deg)`, transformOrigin: 'left center', textShadow: p.nama === 'krem' ? 'none' : '0 6px 0 rgba(0,0,0,0.18)' }}>
-            {t.tekan ? <span style={{ position: 'absolute', left: -8, right: -8, bottom: b.ukuran * 0.06, height: b.ukuran * 0.16, background: p.aksen, opacity: 0.35, transform: `scaleX(${interpolate(frame - mulai, [6, 16], [0, 1], jepit)})`, transformOrigin: 'left', zIndex: -1 }} /> : null}
+          <span key={i} style={{ display: 'inline-block', whiteSpace: 'nowrap', position: 'relative', fontFamily: 'Anton', fontSize: b.ukuran, lineHeight: 1.02, color: warna, opacity: Math.min(1, m * 1.6), transform: `translateY(${(1 - m) * b.ukuran * 0.3}px) scale(${(0.92 + 0.08 * m) * (1 + denyut * 0.1)}) rotate(${denyut * -2}deg)`, transformOrigin: 'left center', textShadow: p.nama === 'krem' ? 'none' : '0 6px 0 rgba(0,0,0,0.18)', ...garis }}>
+            {t.tekan && !r.lukisan ? <span style={{ position: 'absolute', left: -8, right: -8, bottom: b.ukuran * 0.06, height: b.ukuran * 0.16, background: p.aksen, opacity: 0.35, transform: `scaleX(${interpolate(frame - mulai, [6, 16], [0, 1], jepit)})`, transformOrigin: 'left', zIndex: -1 }} /> : null}
             {t.teks}
           </span>
         )
@@ -309,20 +311,22 @@ const KartuFoto = ({ src, kotak, miring, p }: { src: string; kotak: Kotak; mirin
 }
 
 /**
- * Ilustrasi Pelukis untuk adegan ini, selebar layar. Bagian atas (judul) dan bawah (narator, subtitle) dipudarkan
- * ke warna latar palet, supaya tulisan tetap terbaca di atas gambar apa pun. Kamera mendorong pelan ke titik fokus Pelukis.
+ * Ilustrasi Pelukis untuk adegan ini, penuh satu layar (tanpa pita warna palet di atas dan bawah).
+ * Supaya judul, narator, dan subtitle tetap terbaca, tepi atas dan bawah hanya diberi gradasi gelap tipis.
+ * Kamera mendorong pelan ke titik fokus Pelukis.
  */
 const Ilustrasi = ({ lukisan, r, atas, keluar }: { lukisan: Lukisan; r: Rencana; atas: number; keluar: number }) => {
   const frame = useCurrentFrame()
   const { fps } = useVideoConfig()
   // Zoom kecil saja: lebih dari ~1,08 mendorong label di tepi gambar keluar layar.
   const zoom = 1 + (Math.max(1.02, Math.min(1.08, lukisan.kamera?.zoom ?? 1.05)) - 1) * halus(Math.min(1, frame / Math.max(1, r.lama)))
-  const masker = `linear-gradient(to bottom, transparent ${atas - 140}px, black ${atas}px, black 1360px, transparent 1450px)`
+  const gelap = `linear-gradient(to bottom, rgba(0,0,0,0.55) 0px, rgba(0,0,0,0.3) ${atas - 120}px, transparent ${atas + 40}px, transparent 1300px, rgba(0,0,0,0.6) 1920px)`
   return (
-    <AbsoluteFill style={{ opacity: (r.n === 0 ? 1 : Math.min(1, frame / 6)) * (1 - keluar), WebkitMaskImage: masker, maskImage: masker }}>
+    <AbsoluteFill style={{ opacity: (r.n === 0 ? 1 : Math.min(1, frame / 6)) * (1 - keluar) }}>
       <svg viewBox="0 0 1080 1920" width={1080} height={1920} style={{ transform: `scale(${zoom})`, transformOrigin: `${lukisan.kamera?.x ?? 540}px ${lukisan.kamera?.y ?? 1000}px` }}>
         <AdeganLukisan lukisan={lukisan} t={frame / fps} waktuKata={r.kata.map((k) => k.mulai - r.dari / fps)} nomor={r.n} />
       </svg>
+      <AbsoluteFill style={{ background: gelap }} />
     </AbsoluteFill>
   )
 }
@@ -381,7 +385,7 @@ const Penanda = ({ teks, foto, p }: { teks: string; foto: Kotak; p: Palet }) => 
  * Meter berjalan lintas adegan (seperti suhu panci di video referensi): di awal tiap adegan angkanya
  * menghitung dari nilai adegan sebelumnya ke nilai baru, bar ikut, dan chip status berganti sambil memantul.
  */
-const MeterBerjalan = ({ meter, rencana, p, total }: { meter: NonNullable<PropsShort['naskah']['meter']>; rencana: Rencana[]; p: Palet; total: number }) => {
+const MeterBerjalan = ({ meter, rencana, p, total, terang }: { meter: NonNullable<PropsShort['naskah']['meter']>; rencana: Rencana[]; p: Palet; total: number; terang: boolean }) => {
   const frame = useCurrentFrame()
   const { fps } = useVideoConfig()
   const ke = Math.max(0, rencana.findLastIndex((r) => frame >= r.dari))
@@ -403,28 +407,31 @@ const MeterBerjalan = ({ meter, rencana, p, total }: { meter: NonNullable<PropsS
   const habis = total - Math.round(PENUTUP_DETIK * fps)
   const opasitas = interpolate(frame, [habis - 4, habis], [1, 0], jepit)
   const awas = status.trim().endsWith('!')
+  // Di atas ilustrasi penuh layar: panel gelap tembus pandang dengan tulisan putih supaya tetap terbaca.
+  const tinta = terang ? '#FFFFFF' : p.tinta
+  const panel = terang ? { background: 'rgba(15,15,20,0.55)', borderRadius: 24, padding: '14px 26px 22px', margin: '-14px -26px 0' } : {}
   return (
-    <div style={{ position: 'absolute', left: KIRI, right: KIRI, top: METER_ATAS, opacity: opasitas, color: p.tinta }}>
+    <div style={{ position: 'absolute', left: KIRI, right: KIRI, top: METER_ATAS, opacity: opasitas, color: tinta, ...panel }}>
       <div style={{ fontFamily: 'Montserrat', fontWeight: 900, fontSize: 26, letterSpacing: 3, opacity: 0.7 }}>{meter.label.toUpperCase()}</div>
       <div style={{ display: 'flex', alignItems: 'center', gap: 18, height: 116 }}>
-        <span style={{ fontFamily: 'JetBrains Mono', fontWeight: 700, fontSize: 104, lineHeight: 1, color: awas ? p.aksen : p.tinta }}>{teks}</span>
+        <span style={{ fontFamily: 'JetBrains Mono', fontWeight: 700, fontSize: 104, lineHeight: 1, color: awas ? p.aksen : tinta }}>{teks}</span>
         <span style={{ fontFamily: 'Montserrat', fontWeight: 900, fontSize: 36, alignSelf: 'flex-end', marginBottom: 18 }}>{meter.satuan}</span>
-        <span style={{ marginLeft: 'auto', padding: '8px 22px', borderRadius: 99, background: awas ? p.aksen : p.tinta, color: awas ? p.tintaAksen : p.latar, fontFamily: 'Montserrat', fontWeight: 900, fontSize: 28, letterSpacing: 2, transform: `scale(${pantul})` }}>{status.toUpperCase()}</span>
+        <span style={{ marginLeft: 'auto', padding: '8px 22px', borderRadius: 99, background: awas ? p.aksen : tinta, color: awas ? p.tintaAksen : terang ? '#151515' : p.latar, fontFamily: 'Montserrat', fontWeight: 900, fontSize: 28, letterSpacing: 2, transform: `scale(${pantul})` }}>{status.toUpperCase()}</span>
       </div>
-      <div style={{ height: 16, borderRadius: 99, background: p.tinta, opacity: 0.15 }} />
+      <div style={{ height: 16, borderRadius: 99, background: tinta, opacity: 0.15 }} />
       <div style={{ marginTop: -16, height: 16, borderRadius: 99, background: p.aksen, width: `${isiBar * 100}%` }} />
     </div>
   )
 }
 
 /** Label bab di samping logo sepanjang video ("● POST-IT ORIGIN"), hilang saat kartu penutup. */
-const Kicker = ({ teks, p, total }: { teks: string; p: Palet; total: number }) => {
+const Kicker = ({ teks, p, total, terang }: { teks: string; p: Palet; total: number; terang: boolean }) => {
   const frame = useCurrentFrame()
   const { fps } = useVideoConfig()
   const habis = total - Math.round(PENUTUP_DETIK * fps)
   const opasitas = interpolate(frame, [habis - 4, habis], [0.8, 0], jepit)
   return (
-    <div style={{ position: 'absolute', left: 184, top: 74, display: 'flex', alignItems: 'center', gap: 14, fontFamily: 'Montserrat', fontWeight: 900, fontSize: 30, letterSpacing: 3, color: p.tinta, opacity: opasitas, whiteSpace: 'nowrap' }}>
+    <div style={{ position: 'absolute', left: 184, top: 74, display: 'flex', alignItems: 'center', gap: 14, fontFamily: 'Montserrat', fontWeight: 900, fontSize: 30, letterSpacing: 3, color: terang ? '#FFFFFF' : p.tinta, textShadow: terang ? '0 3px 10px rgba(0,0,0,0.7)' : 'none', opacity: opasitas, whiteSpace: 'nowrap' }}>
       <span style={{ width: 16, height: 16, borderRadius: 99, background: p.aksen }} />
       {teks.toUpperCase()}
     </div>

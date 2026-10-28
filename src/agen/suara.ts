@@ -7,7 +7,8 @@ import { adalahCerita, narasiDari, type NaskahApaPun } from '../format.ts'
 import { BAHASA } from '../bahasa.ts'
 import { olahNarasi } from '../olah-suara.ts'
 import { catat } from '../db.ts'
-import { bagiSuara, buatDuaSuara, gayaSuara, MODEL_SUARA } from './dua-suara.ts'
+import { bacakan, bagiSuara, buatDuaSuara, gayaSuara, MODEL_SUARA } from './dua-suara.ts'
+import { arahkanSuara, pakaiTag } from './arahan-suara.ts'
 
 type Alignment = {
   characters: string[]
@@ -36,13 +37,24 @@ export async function agenSuara(v: Video) {
     return lanjut(v, null, kata)
   }
 
+  // Arahan suara: emosi per frasa (audio tag) supaya narasi tidak datar. Gagal = dibaca tanpa tag.
+  let arahan: string[] | null = null
+  if (pakaiTag(MODEL_SUARA) && process.env.ARAHAN_SUARA !== '0') {
+    try {
+      arahan = await arahkanSuara(naskah)
+      catat(v.id, 'Bayu', arahan ? `arahan suara: ${arahan.join(' ').match(/\[[^\]]+\]/g)?.length ?? 0} tag emosi` : 'arahan suara tidak cocok dengan naskah, dibaca tanpa tag')
+    } catch (e) {
+      catat(v.id, 'Bayu', `arahan suara dilewati: ${e instanceof Error ? e.message.slice(0, 160) : e}`)
+    }
+  }
+
   // Cerita dengan kutipan tokoh pendamping: tokoh bicara dengan suaranya sendiri. Kalau gagal, kembali ke satu suara.
   const bagian = adalahCerita(naskah) && process.env.DUA_SUARA !== '0' ? bagiSuara(naskah, process.env.ELEVENLABS_VOICE_ID || '') : null
   if (bagian) {
     try {
       mkdirSync('remotion/public/audio', { recursive: true })
       const nama = `audio/${v.id}.mp3`
-      const kata = await buatDuaSuara(bagian, `remotion/public/${nama}`)
+      const kata = await buatDuaSuara(bagian, `remotion/public/${nama}`, arahan)
       catat(v.id, 'Bayu', `narasi ${new Set(bagian.map((b) => b.suara)).size} suara (${bagian.length} bagian)`)
       olahSuara(v, nama)
       return lanjut(v, nama, kata)
@@ -51,24 +63,33 @@ export async function agenSuara(v: Video) {
     }
   }
 
-  const r = await fetch(`${process.env.ELEVENLABS_BASE_URL || 'https://api.elevenlabs.io'}/v1/text-to-speech/${process.env.ELEVENLABS_VOICE_ID}/with-timestamps`, {
-    method: 'POST',
-    headers: { 'xi-api-key': process.env.ELEVENLABS_API_KEY || '', 'Content-Type': 'application/json' },
-    body: JSON.stringify({ text: teks, model_id: MODEL_SUARA, voice_settings: gayaSuara(MODEL_SUARA) }),
-  })
-  if (!r.ok) {
-    const isi = await r.text()
+  const suara = process.env.ELEVENLABS_VOICE_ID || ''
+  let hasil: Awaited<ReturnType<typeof bacakan>>
+  try {
+    hasil = await bacakan(suara, arahan?.join(' ') ?? teks, teks)
+  } catch (e) {
     // Kredit ElevenLabs habis di tengah bulan: lanjut lewat fal.ai kalau FAL_KEY ada, supaya produksi tidak berhenti.
-    if (/quota|credits?/i.test(isi) && process.env.FAL_KEY) return suaraFal(v, teks)
-    throw new Error(`ElevenLabs ${r.status}: ${isi.slice(0, 300)}`)
+    if (e instanceof Error && /quota|credits?/i.test(e.message) && process.env.FAL_KEY) return suaraFal(v, teks)
+    throw e
   }
-  const { audio_base64, alignment } = (await r.json()) as { audio_base64: string; alignment: Alignment }
+  if (hasil.model !== MODEL_SUARA) catat(v.id, 'Bayu', `model ${MODEL_SUARA} ditolak, dibaca dengan ${hasil.model} tanpa arahan`)
+  const asli = teks.split(/\s+/).filter(Boolean)
+  let kata = hurufKeKata(hasil.alignment)
+  // Jumlah kata harus sama dengan naskah (subtitle dan pembagian shot). Tag yang terbaca aneh: baca ulang tanpa tag.
+  if (kata.length !== asli.length && arahan) {
+    catat(v.id, 'Bayu', `waktu kata tidak cocok (${kata.length} vs ${asli.length}), dibaca ulang tanpa arahan`)
+    hasil = await bacakan(suara, teks, teks)
+    kata = hurufKeKata(hasil.alignment)
+  }
+  // Teks subtitle tetap kata asli naskah (arahan boleh mengubah tanda baca).
+  if (kata.length === asli.length) kata = kata.map((k, i) => ({ ...k, kata: asli[i] }))
+  const { audio_base64 } = hasil
 
   mkdirSync('remotion/public/audio', { recursive: true })
   const nama = `audio/${v.id}.mp3`
   writeFileSync(`remotion/public/${nama}`, Buffer.from(audio_base64, 'base64'))
   olahSuara(v, nama)
-  return lanjut(v, nama, hurufKeKata(alignment))
+  return lanjut(v, nama, kata)
 }
 
 // Shorts boleh sampai 3 menit; format cerita versi panjang sekitar 90 detik, jadi beri ruang sampai 100.
@@ -81,8 +102,9 @@ function olahSuara(v: Video, nama: string) {
   }
 }
 
-// Durasi maksimal video (termasuk jeda tebakan dan kartu penutup), bukan target: video boleh lebih pendek.
+// Rentang durasi video termasuk jeda tebakan dan kartu penutup (keputusan Bos: 60-90 detik).
 const BATAS_DETIK = 90
+const MINIMAL_DETIK = 60
 
 /** Format cerita: tiap kata diberi nomor shot, dihitung dari jumlah kata narasi tiap shot. */
 export function kataPerShot(naskah: NaskahApaPun, kata: Kata[]): KataCerita[] {
@@ -102,17 +124,26 @@ function lanjut(v: Video, audio_path: string | null, kataMentah: Kata[]) {
   const kata = cerita ? kataPerShot(naskah, kataMentah) : kataMentah
   const durasi = cerita ? durasiCerita(naskah, kata as KataCerita[]) : (kata.at(-1)?.selesai ?? 0) + 1.2 + PENUTUP_DETIK
   if (durasi > BATAS_DETIK) {
-    return { tahap: 'naskah', revisi: v.revisi + 1, catatan: `Suara: durasi ${durasi.toFixed(0)} detik, maksimal ${BATAS_DETIK} (batas, bukan target). Pendekkan narasi.` }
+    return { tahap: 'naskah', revisi: v.revisi + 1, catatan: `Suara: durasi ${durasi.toFixed(0)} detik, maksimal ${BATAS_DETIK}. Pendekkan narasi.` }
+  }
+  if (durasi < MINIMAL_DETIK) {
+    return { tahap: 'naskah', revisi: v.revisi + 1, catatan: `Suara: durasi ${durasi.toFixed(0)} detik, minimal ${MINIMAL_DETIK}. Tambah 1-3 kalimat fakta dari riset (sekitar ${Math.ceil((MINIMAL_DETIK - durasi) * 2.5)} kata).` }
   }
   // Format cerita juga lewat Ilustrasi: Pelukis menggambar adegan setiap shot.
   return { audio_path, kata: JSON.stringify(kata), tahap: 'ilustrasi' }
 }
 
-/** Gabungkan waktu per huruf dari ElevenLabs menjadi waktu per kata. */
+/** Gabungkan waktu per huruf dari ElevenLabs menjadi waktu per kata. Audio tag [..] tidak diucapkan, jadi dilewati. */
 export function hurufKeKata(a: Alignment): Kata[] {
   const hasil: Kata[] = []
   let kini: Kata | null = null
+  let dalamTag = false
   a.characters.forEach((c, i) => {
+    if (c === '[') dalamTag = true
+    if (dalamTag) {
+      if (c === ']') dalamTag = false
+      return
+    }
     if (/\s/.test(c)) {
       if (kini) hasil.push(kini)
       kini = null

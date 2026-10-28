@@ -14,6 +14,8 @@ const { pasangLogin } = await import('./masuk.ts')
 const { cekAngkaLayar } = await import('./konsisten.ts')
 const { contoh } = await import('../remotion/contoh.ts')
 const { nilaiSuara, masalahSuara } = await import('./periksa-hasil.ts')
+const { potongBertag } = await import('./agen/arahan-suara.ts')
+const { hurufKeKata } = await import('./agen/suara.ts')
 const express = (await import('express')).default
 
 const rupa = { gaya: { rambut: 'pendek' }, warna: { h: '#000000', s: '#000000', t: '#000000', p: '#000000', o: '#000000' } } as const
@@ -99,4 +101,14 @@ test('login: cookie sah lolos, cookie diubah dan sandi salah ditolak', async () 
   } finally {
     server.close()
   }
+})
+
+test('arahan suara: tag menempel ke kata berikutnya, kata yang diubah ditolak, waktu kata melewati tag', () => {
+  const asli = 'Ever wondered why rice never burns?'.split(' ')
+  assert.deepEqual(potongBertag('[curious] Ever wondered why... [whispers] rice never burns?', asli), ['[curious] Ever', 'wondered', 'why...', '[whispers] rice', 'never', 'burns?'])
+  assert.deepEqual(potongBertag('[short pause] Ever wondered why rice never burns ?', asli)?.at(-1), 'burns?')
+  assert.equal(potongBertag('[curious] Have you wondered why rice never burns?', asli), null)
+  const teks = '[excited] Hi [short pause] you'
+  const kata = hurufKeKata({ characters: [...teks], character_start_times_seconds: [...teks].map((_, i) => i / 10), character_end_times_seconds: [...teks].map((_, i) => i / 10 + 0.1) })
+  assert.deepEqual(kata.map((k) => k.kata), ['Hi', 'you'])
 })

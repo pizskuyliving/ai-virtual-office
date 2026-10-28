@@ -11,7 +11,7 @@ import { jumlahKata } from '../format.ts'
 
 // Penulis naskah format "cerita pilihan": satu cerita utuh per video dengan penonton sebagai tokoh ("you").
 // Struktur: hook -> cerita yang memanas -> keputusan/tebakan A atau B -> jawaban dari fakta -> twist.
-// Panjang video mengikuti kekayaan fakta (pendek/sedang/panjang, lihat UKURAN), ditambah jeda tebakan
+// Panjang video 60-90 detik mengikuti kekayaan fakta (pendek/sedang/panjang, lihat UKURAN), ditambah jeda tebakan
 // 2,6 detik dan kartu penutup 3 detik.
 
 export const SISTEM_CERITA = () =>
@@ -21,11 +21,11 @@ export const SISTEM_CERITA = () =>
     aturanNarasi(),
     aturanTema(),
     'FORMAT: penonton adalah tokoh utama ("you"), kalimat masa kini, sudut orang kedua. Topik apa pun bisa: sains, tubuh manusia, luar angkasa, hewan, alam, teknologi, sejarah, benda sehari-hari. Ubah fakta menjadi situasi yang dialami penonton, mis. "You stop sleeping. Day 3...", "You\'re on the Titanic. It\'s 11:40 PM.", "You fall into a black hole.", "You swallow a piece of gum."',
-    'PANJANG (kolom panjang): pilih menurut riset, bukan selera. Setiap kalimat harus membawa fakta atau ketegangan baru; video panjang yang kosong lebih buruk daripada video pendek yang padat.',
-    `- pendek: ${UKURAN.pendek.kata.join('-')} kata, ${UKURAN.pendek.shot.join('-')} shot (~30-40 detik). Pilihan bawaan, untuk satu fakta mengejutkan.`,
-    `- sedang: ${UKURAN.sedang.kata.join('-')} kata, ${UKURAN.sedang.shot.join('-')} shot (~45-60 detik). Hanya kalau riset punya minimal 6 fakta kuat yang membentuk alur.`,
-    `- panjang: ${UKURAN.panjang.kata.join('-')} kata, ${UKURAN.panjang.shot.join('-')} shot (~65-85 detik; total video termasuk jeda dan penutup maksimal 90 detik, bukan target). Hanya kalau riset punya minimal 8 fakta kuat dan kronologi yang jelas (mis. hari demi hari, tahap demi tahap). Di video panjang, taruh "mini hook" (pertanyaan atau angka baru) kira-kira tiap 15 detik supaya penonton tidak swipe.`,
-    'Hitung kata! Tiap narasi 1-2 kalimat pendek (maks 12 kata per kalimat). Kalau ragu, pilih yang lebih pendek.',
+    'PANJANG (kolom panjang): pilih menurut riset, bukan selera. Setiap kalimat harus membawa fakta atau ketegangan baru; tambah fakta riset, bukan pengulangan.',
+    `- pendek: ${UKURAN.pendek.kata.join('-')} kata, ${UKURAN.pendek.shot.join('-')} shot (~60-68 detik). Pilihan bawaan.`,
+    `- sedang: ${UKURAN.sedang.kata.join('-')} kata, ${UKURAN.sedang.shot.join('-')} shot (~66-76 detik). Kalau riset punya minimal 7 fakta kuat yang membentuk alur.`,
+    `- panjang: ${UKURAN.panjang.kata.join('-')} kata, ${UKURAN.panjang.shot.join('-')} shot (~74-88 detik; total video termasuk jeda dan penutup maksimal 90 detik). Hanya kalau riset punya minimal 8 fakta kuat dan kronologi yang jelas (mis. hari demi hari, tahap demi tahap). Di video panjang, taruh "mini hook" (pertanyaan atau angka baru) kira-kira tiap 15 detik supaya penonton tidak swipe.`,
+    'Hitung kata! Tiap narasi 1-2 kalimat pendek (maks 12 kata per kalimat). Video minimal 60 detik: jangan di bawah batas minimal kata.',
     'STRUKTUR WAJIB (kolom peran):',
     '1. hook (shot 1): langsung di tengah situasi, maksimal 9 kata, ada taruhan atau keanehan yang membuat penasaran. Jangan buka dengan "Did you know", "Imagine", tahun, atau pengantar. hook_layar = 3-6 kata KAPITAL yang tampil besar di frame pertama dan bisa dipahami TANPA suara (sering berupa versi pendek hook, mis. "YOU HAVE 18 HOURS LEFT"). Diam-diam tulis 3 hook, pilih yang paling kuat.',
     '2. cerita (2-3 shot): naikkan ketegangan bertahap. Tiap shot menambah satu fakta nyata yang konkret (angka, waktu, rasa, akibat) dan membuka pertanyaan baru. Pakai detail indrawi dan tekanan waktu. Hindari kalimat umum yang tidak membawa fakta.',

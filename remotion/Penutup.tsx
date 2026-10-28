@@ -31,12 +31,12 @@ export const Penutup = ({ total, handle, w, pertanyaan }: { total: number; handl
   return (
     <Sequence from={total - lama} durationInFrames={lama}>
       <Kartu handle={handle} w={w} pertanyaan={pertanyaan} />
-      <Audio src={staticFile('sfx/tutup.wav')} volume={0.35} />
+      <Audio src={staticFile('sfx/tutup.wav')} volume={0.18} />
       <Sequence from={KLIK} layout="none">
-        <Audio src={staticFile('sfx/klik.wav')} volume={0.55} />
+        <Audio src={staticFile('sfx/klik.wav')} volume={0.3} />
       </Sequence>
       <Sequence from={KLIK + 3} layout="none">
-        <Audio src={staticFile('sfx/ding.wav')} volume={0.35} />
+        <Audio src={staticFile('sfx/ding.wav')} volume={0.18} />
       </Sequence>
     </Sequence>
   )

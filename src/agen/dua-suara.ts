@@ -53,35 +53,60 @@ export function bagiSuara(n: NaskahCerita, narator: string): Bagian[] | null {
 type Alignment = Parameters<typeof hurufKeKata>[0]
 
 /**
- * Setelan suara ekspresif untuk narator cerita: stability lebih rendah = intonasi lebih bervariasi (bawaan ElevenLabs
- * 0,5 terdengar datar untuk Shorts), style menambah penekanan. Model v3 memakai setelannya sendiri (stability hanya 0/0,5/1).
+ * Setelan suara ekspresif: stability lebih rendah = intonasi lebih bervariasi (bawaan ElevenLabs 0,5 terdengar datar
+ * untuk Shorts), style menambah penekanan. v3 hanya menerima stability 0/0,5/1; v4 mengatur emosi lewat audio tag.
  */
-export const gayaSuara = (model: string) => (model.includes('v3') ? undefined : { stability: 0.35, similarity_boost: 0.8, style: 0.3, use_speaker_boost: true })
-export const MODEL_SUARA = process.env.ELEVENLABS_MODEL || 'eleven_multilingual_v2'
+export const gayaSuara = (model: string) =>
+  model.includes('v3') ? { stability: 0.5 } : model.includes('v4') ? { stability: 0.4, similarity_boost: 0.8, use_speaker_boost: true } : { stability: 0.35, similarity_boost: 0.8, style: 0.3, use_speaker_boost: true }
+/** Model utama: v4 membaca audio tag dari arahan suara (lihat arahan-suara.ts). */
+export const MODEL_SUARA = process.env.ELEVENLABS_MODEL || 'eleven_v4'
+/** Model cadangan kalau model utama ditolak API (mis. belum tersedia di akun). Dibaca tanpa tag. */
+const MODEL_CADANGAN = 'eleven_multilingual_v2'
+
+type Bacaan = { audio_base64: string; alignment: Alignment; model: string }
+
+/**
+ * Satu permintaan text-to-speech dengan waktu per huruf. `teks` boleh berisi audio tag; kalau model utama ditolak
+ * (bukan karena kuota), dibaca ulang dengan model cadangan memakai `polos` (tanpa tag).
+ */
+export async function bacakan(suara: string, teks: string, polos: string, konteks: { previous_text?: string; next_text?: string } = {}): Promise<Bacaan> {
+  const minta = (model: string, isi: string) =>
+    fetch(`${process.env.ELEVENLABS_BASE_URL || 'https://api.elevenlabs.io'}/v1/text-to-speech/${suara}/with-timestamps`, {
+      method: 'POST',
+      headers: { 'xi-api-key': process.env.ELEVENLABS_API_KEY || '', 'Content-Type': 'application/json' },
+      body: JSON.stringify({ text: isi, model_id: model, voice_settings: gayaSuara(model), ...konteks }),
+    })
+  let model = MODEL_SUARA
+  let r = await minta(model, teks)
+  if (!r.ok && model !== MODEL_CADANGAN && [400, 404, 422].includes(r.status)) {
+    const isi = await r.text()
+    if (/quota|credits?/i.test(isi)) throw new Error(`ElevenLabs ${r.status}: ${isi.slice(0, 300)}`)
+    model = MODEL_CADANGAN
+    r = await minta(model, polos)
+  }
+  if (!r.ok) throw new Error(`ElevenLabs ${r.status}: ${(await r.text()).slice(0, 300)}`)
+  const j = (await r.json()) as { audio_base64: string; alignment: Alignment }
+  return { ...j, model }
+}
 
 /** Buat semua bagian, sambung jadi satu mp3, dan kembalikan waktu kata gabungan. */
-export async function buatDuaSuara(bagian: Bagian[], file: string): Promise<Kata[]> {
+export async function buatDuaSuara(bagian: Bagian[], file: string, arahan: string[] | null = null): Promise<Kata[]> {
   const RATE = 44100
   const jeda = Math.round(0.12 * RATE)
   const potongan: Float32Array[] = []
   const kata: Kata[] = []
   let posisi = 0
+  // Arahan suara (satu potongan bertag per kata) dibagi ke tiap bagian menurut jumlah katanya.
+  let k0 = 0
+  const teksArah = bagian.map((b) => {
+    const isi = arahan ? arahan.slice(k0, k0 + b.kata).join(' ') : b.teks
+    k0 += b.kata
+    return isi
+  })
   for (let i = 0; i < bagian.length; i++) {
     const b = bagian[i]
-    const r = await fetch(`${process.env.ELEVENLABS_BASE_URL || 'https://api.elevenlabs.io'}/v1/text-to-speech/${b.suara}/with-timestamps`, {
-      method: 'POST',
-      headers: { 'xi-api-key': process.env.ELEVENLABS_API_KEY || '', 'Content-Type': 'application/json' },
-      body: JSON.stringify({
-        text: b.teks,
-        model_id: MODEL_SUARA,
-        voice_settings: gayaSuara(MODEL_SUARA),
-        // Konteks kalimat sebelum/sesudah supaya intonasi tiap bagian tetap menyambung.
-        previous_text: bagian[i - 1]?.teks,
-        next_text: bagian[i + 1]?.teks,
-      }),
-    })
-    if (!r.ok) throw new Error(`ElevenLabs ${r.status}: ${(await r.text()).slice(0, 200)}`)
-    const { audio_base64, alignment } = (await r.json()) as { audio_base64: string; alignment: Alignment }
+    // Konteks kalimat sebelum/sesudah supaya intonasi tiap bagian tetap menyambung.
+    const { audio_base64, alignment } = await bacakan(b.suara, teksArah[i], b.teks, { previous_text: bagian[i - 1]?.teks, next_text: bagian[i + 1]?.teks })
     const sementara = `${file}.bagian${i}.mp3`
     writeFileSync(sementara, Buffer.from(audio_base64, 'base64'))
     let pcm: Float32Array
