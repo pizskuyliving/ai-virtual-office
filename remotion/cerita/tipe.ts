@@ -125,7 +125,7 @@ export type Panjang = (typeof PANJANG)[number]
 export const UKURAN: Record<Panjang, { kata: [number, number]; shot: [number, number] }> = {
   pendek: { kata: [50, 85], shot: [6, 9] },
   sedang: { kata: [90, 130], shot: [8, 12] },
-  panjang: { kata: [135, 195], shot: [11, 16] },
+  panjang: { kata: [135, 175], shot: [11, 16] },
 }
 
 export const NaskahCerita = z.strictObject({
@@ -139,7 +139,7 @@ export const NaskahCerita = z.strictObject({
     .array(z.strictObject({ id: z.enum(['a', 'b']), peran: z.string().describe('mis. neighbor, captain, sister'), kostum: Kostum }))
     .max(2)
     .describe('Maks 2 tokoh pendamping'),
-  panjang: z.enum(PANJANG).describe('Panjang video menurut kekayaan fakta riset: pendek ~30-40 detik, sedang ~45-60 detik, panjang ~65-90 detik'),
+  panjang: z.enum(PANJANG).describe('Panjang video menurut kekayaan fakta riset: pendek ~30-40 detik, sedang ~45-60 detik, panjang ~65-85 detik. Maksimal 90 detik total, bukan target: pilih sependek yang dibutuhkan fakta'),
   shot: z.array(Shot).min(5).max(16),
   properti: z.array(z.string()).max(6).default([]).describe('4-6 emoji benda yang khas untuk topik ini (mis. topik Titanic: 🚢⚓🧊📜🎻💍; topik kopi: ☕🫘⚗️📈🔥🥛). Dipajang di set lab, gua, dan rumah'),
   ruang: z.array(Ruang).max(3).default([]).describe('0-3 ruangan dalam yang kamu rancang khusus untuk video ini (warna, hiasan dinding, perabot, benda). Buat berbeda dari video lain; dipakai shot dengan set ruang'),

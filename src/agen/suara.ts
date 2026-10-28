@@ -81,7 +81,8 @@ function olahSuara(v: Video, nama: string) {
   }
 }
 
-const BATAS_DETIK = 100
+// Durasi maksimal video (termasuk jeda tebakan dan kartu penutup), bukan target: video boleh lebih pendek.
+const BATAS_DETIK = 90
 
 /** Format cerita: tiap kata diberi nomor shot, dihitung dari jumlah kata narasi tiap shot. */
 export function kataPerShot(naskah: NaskahApaPun, kata: Kata[]): KataCerita[] {
@@ -101,10 +102,10 @@ function lanjut(v: Video, audio_path: string | null, kataMentah: Kata[]) {
   const kata = cerita ? kataPerShot(naskah, kataMentah) : kataMentah
   const durasi = cerita ? durasiCerita(naskah, kata as KataCerita[]) : (kata.at(-1)?.selesai ?? 0) + 1.2 + PENUTUP_DETIK
   if (durasi > BATAS_DETIK) {
-    return { tahap: 'naskah', revisi: v.revisi + 1, catatan: `Suara: durasi ${durasi.toFixed(0)} detik, maksimal ${BATAS_DETIK}. Pendekkan narasi.` }
+    return { tahap: 'naskah', revisi: v.revisi + 1, catatan: `Suara: durasi ${durasi.toFixed(0)} detik, maksimal ${BATAS_DETIK} (batas, bukan target). Pendekkan narasi.` }
   }
-  // Format cerita tidak memakai foto: langsung ke animasi.
-  return { audio_path, kata: JSON.stringify(kata), tahap: cerita ? 'animasi' : 'ilustrasi' }
+  // Format cerita juga lewat Ilustrasi: Pelukis menggambar adegan setiap shot.
+  return { audio_path, kata: JSON.stringify(kata), tahap: 'ilustrasi' }
 }
 
 /** Gabungkan waktu per huruf dari ElevenLabs menjadi waktu per kata. */
