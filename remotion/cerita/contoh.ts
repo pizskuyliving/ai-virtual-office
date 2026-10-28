@@ -4,7 +4,7 @@ import type { NaskahCerita } from './tipe'
 // Fakta: NASA Science "Black Holes" (cahaya tidak bisa lolos, spaghettification pada lubang hitam kecil,
 // pengamat luar melihat benda melambat dan memerah di tepi horizon peristiwa).
 
-const angkasa = { set: 'angkasa', varian: 'lubang_hitam', waktu: 'malam', cuaca: 'cerah', peristiwa: 'tidak', benda: '', ruang: 0 } as const
+const angkasa = { set: 'angkasa', varian: 'lubang_hitam', waktu: 'malam', cuaca: 'cerah', peristiwa: 'tidak', benda: '', ruang: 0, visual: '', angka: null } as const
 
 export const contohCerita: NaskahCerita = {
   judul: 'What happens if you fall into a black hole?',

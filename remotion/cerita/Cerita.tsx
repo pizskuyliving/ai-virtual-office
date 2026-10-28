@@ -4,9 +4,10 @@ import { Penutup, Watermark } from '../Penutup'
 import { PENUTUP_DETIK } from '../tipe'
 import { Boneka, berkedip, MERAH_MEREK, poseGerak, type Kostum } from './Boneka'
 import { kostumKamu, kostumTokoh } from './kostum'
+import { AdeganLukisan, setLukisan } from './Lukisan'
 import { PROPERTI_TEMA, seedDari } from './Ruang'
 import { buatSet, Cuaca, TINGGI_BONEKA, posisiTokoh, type HasilSet, type Suasana } from './Set'
-import { fileMusik, JEDA_KEPUTUSAN, temaDari, type KataCerita, type NaskahCerita, type Shot, type Tema } from './tipe'
+import { fileMusik, JEDA_KEPUTUSAN, temaDari, type KataCerita, type Lukisan, type NaskahCerita, type Shot, type Tema } from './tipe'
 
 // Format "cerita pilihan" bergaya Brain Bites: penonton jadi tokoh ("you", syal merah khas channel),
 // penanda waktu dan tempat, meter bahaya, kartu REAL FACT bersumber, subtitle dengan kata aktif di pita merah,
@@ -28,6 +29,8 @@ export type PropsCerita = {
   suara?: Record<string, string>
   /** File musik dari pustaka (unggahan Bos). Kosong = musik sintetis sesuai emosi + tema. */
   musik?: string | null
+  /** Adegan SVG per shot dari agen Pelukis (null = shot itu memakai set bawaan). */
+  lukisan?: (Lukisan | null)[] | null
 }
 
 /** Garis waktu: kata setelah shot keputusan digeser sejauh jeda tebakan. */
@@ -101,12 +104,13 @@ function susunTokoh(naskah: NaskahCerita, shot: Shot, set: HasilSet, t: number, 
   })
 }
 
-function Panggung({ naskah, i, t, lama, frame, kataShot, tMasuk }: { naskah: NaskahCerita; i: number; t: number; lama: number; frame: number; kataShot: KataCerita[]; tMasuk: number }) {
+function Panggung({ naskah, i, t, lama, frame, kataShot, tMasuk, lukisan }: { naskah: NaskahCerita; i: number; t: number; lama: number; frame: number; kataShot: KataCerita[]; tMasuk: number; lukisan?: Lukisan | null }) {
   const { fps } = useVideoConfig()
   const shot = naskah.shot[i]
   const u = halus(Math.min(1, t / lama))
   const s: Suasana = { era: naskah.era, waktu: shot.waktu, cuaca: shot.cuaca, peristiwa: shot.peristiwa, kuat: kekuatan(naskah, i, Math.min(1, t / lama)), varian: shot.varian, frame, seed: seedDari(`${naskah.judul}|${shot.set}|${shot.varian}`), properti: naskah.properti?.length ? naskah.properti : PROPERTI_TEMA[temaDari(naskah)], ruang: naskah.ruang?.[shot.ruang ?? 0] ?? naskah.ruang?.[0] }
-  const set = buatSet(shot.set, s)
+  // Shot yang sudah digambar Pelukis memakai gambarnya sendiri; set bawaan hanya cadangan.
+  const set = lukisan ? setLukisan(lukisan, <AdeganLukisan lukisan={lukisan} t={t} waktuKata={kataShot.map((k) => k.mulai)} nomor={i} />) : buatSet(shot.set, s)
   const tokoh = susunTokoh(naskah, shot, set, t, lama)
 
   // Kamera dari jenis shot dan fokus. Zoom dijaga sedang supaya tokoh tidak terpotong dan masih ada ruang untuk teks. Tiap shot ketiga menarik mundur supaya gerak tidak monoton.
@@ -121,6 +125,8 @@ function Panggung({ naskah, i, t, lama, frame, kataShot, tMasuk }: { naskah: Nas
   if (shot.kamera === 'dekat' && fokusTokoh) [s0, s1, fx, fy] = [1.62, 1.72, fokusTokoh.kepala.x, fokusTokoh.kepala.y + (960 - 760) / 1.67]
   if (shot.kamera === 'langit' || (shot.fokus === 'peristiwa' && shot.kamera !== 'lebar')) [s0, s1, fx, fy] = [1.18, 1.32, set.langit[0], set.langit[1]]
   if (i % 3 === 2) [s0, s1] = [s1, s0]
+  // Adegan Pelukis: kamera mendorong pelan ke titik fokus pilihan Pelukis.
+  if (lukisan && (!tokoh.length || shot.kamera === 'lebar' || shot.fokus === 'peristiwa')) [s0, s1, fx, fy] = [1.02, Math.max(1.04, Math.min(1.5, lukisan.kamera?.zoom ?? 1.12)), lukisan.kamera?.x ?? 540, lukisan.kamera?.y ?? 960]
   const sk = s0 + (s1 - s0) * u
   // Fokus dijaga supaya tepi gambar tidak terlihat.
   const batasX = 540 * (1 - 1 / sk)
@@ -178,8 +184,8 @@ function Panggung({ naskah, i, t, lama, frame, kataShot, tMasuk }: { naskah: Nas
       </g>
       <g transform={kamera(1.12)}>{set.depan}</g>
       </g>
-      <Cuaca s={s} />
-      {shot.waktu === 'malam' ? <rect width={1080} height={1920} fill="#0A1430" opacity={0.28} /> : shot.waktu === 'sore' ? <rect width={1080} height={1920} fill="#FF8A3A" opacity={0.08} /> : null}
+      {lukisan ? null : <Cuaca s={s} />}
+      {lukisan ? null : shot.waktu === 'malam' ? <rect width={1080} height={1920} fill="#0A1430" opacity={0.28} /> : shot.waktu === 'sore' ? <rect width={1080} height={1920} fill="#FF8A3A" opacity={0.08} /> : null}
       <rect width={1080} height={1920} fill="url(#vignette)" />
     </svg>
   )
@@ -241,6 +247,30 @@ function KartuFakta({ fakta, t }: { fakta: NonNullable<Shot['fakta']>; t: number
           <div style={{ fontFamily: 'JetBrains Mono', fontWeight: 700, fontSize: 19, color: MERAH_MEREK, letterSpacing: 3 }}>✓ REAL FACT</div>
           <div style={{ fontFamily: 'Montserrat', fontWeight: 900, fontSize: 39, color: TINTA, lineHeight: 1.12 }}>{fakta.teks}</div>
           <div style={{ fontFamily: 'JetBrains Mono', fontWeight: 700, fontSize: 17, color: TINTA, opacity: 0.65, marginTop: 4 }}>Source: {fakta.sumber}</div>
+        </div>
+      </div>
+    </div>
+  )
+}
+
+/** Penghitung angka besar (suhu, jarak, jumlah) yang berjalan selama shot, seperti layar simulasi. */
+function Penghitung({ angka, t, lama, atas }: { angka: NonNullable<Shot['angka']>; t: number; lama: number; atas: number }) {
+  const { fps } = useVideoConfig()
+  const p = spring({ frame: t * fps - 4, fps, config: { damping: 14, mass: 0.6 } })
+  const u = 1 - (1 - Math.min(1, Math.max(0, t - 0.2) / Math.max(0.6, lama * 0.7))) ** 3
+  const nilai = angka.dari + (angka.ke - angka.dari) * u
+  const teks = nilai.toLocaleString('en-US', { minimumFractionDigits: angka.desimal, maximumFractionDigits: angka.desimal })
+  const lebar = Math.min(980, 120 + teks.length * 70 + angka.satuan.length * 30)
+  return (
+    <div style={{ position: 'absolute', left: 0, right: 0, top: atas, display: 'flex', justifyContent: 'center', transform: `scale(${p})`, opacity: Math.min(1, p * 2) }}>
+      <div style={{ width: lebar, textAlign: 'center', background: 'rgba(20,15,12,0.55)', border: `4px solid ${TINTA}`, borderRadius: 20, padding: '10px 20px 14px' }}>
+        <div style={{ fontFamily: 'JetBrains Mono', fontWeight: 700, fontSize: 22, color: KRIM, letterSpacing: 3, opacity: 0.9 }}>{angka.label.toUpperCase()}</div>
+        <div style={{ fontFamily: 'Anton', fontSize: 110, lineHeight: 1.05, color: '#FFD45A', textShadow: `0 6px 0 ${TINTA}` }}>
+          {teks}
+          <span style={{ fontSize: 48, color: KRIM, marginLeft: 12 }}>{angka.satuan}</span>
+        </div>
+        <div style={{ height: 12, background: 'rgba(255,244,220,0.2)', borderRadius: 6, marginTop: 6, overflow: 'hidden' }}>
+          <div style={{ width: `${u * 100}%`, height: '100%', background: MERAH_MEREK }} />
         </div>
       </div>
     </div>
@@ -413,7 +443,7 @@ function efekShot(shot: Shot, sebelum: Shot | undefined, tema: Tema) {
   return null
 }
 
-export const Cerita = ({ naskah, kata: kataAsli, audio, handle, suara, musik }: PropsCerita) => {
+export const Cerita = ({ naskah, kata: kataAsli, audio, handle, suara, musik, lukisan }: PropsCerita) => {
   // Rekaman dari pustaka (Freesound) kalau ada, kalau tidak suara sintetis bawaan.
   const sf = (nama: string) => staticFile(suara?.[nama] ?? `sfx/${nama}.wav`)
   const frame = useCurrentFrame()
@@ -491,7 +521,7 @@ export const Cerita = ({ naskah, kata: kataAsli, audio, handle, suara, musik }: 
 
   return (
     <AbsoluteFill style={{ backgroundColor: '#1A1512' }}>
-      <Panggung naskah={naskah} i={ditampilkan} t={t} lama={lama} frame={frame} kataShot={kataShot} tMasuk={sisipan ? t - SISIPAN : t} />
+      <Panggung naskah={naskah} i={ditampilkan} t={t} lama={lama} frame={frame} kataShot={kataShot} tMasuk={sisipan ? t - SISIPAN : t} lukisan={lukisan?.[ditampilkan]} />
       {sisipan && t < SISIPAN ? <SisipanBenda benda={shot.benda!} t={t} frame={frame} /> : null}
       {gantiSet && kilat > 0 ? <AbsoluteFill style={{ backgroundColor: '#FFF6E0', opacity: kilat }} /> : null}
       {ditampilkan === 0 && naskah.hook_layar ? <Hook teks={naskah.hook_layar} t={t} lama={lama} /> : null}
@@ -499,6 +529,7 @@ export const Cerita = ({ naskah, kata: kataAsli, audio, handle, suara, musik }: 
       {hud && ditampilkan === 0 && t > lama * 0.4 ? <Hud hud={hud} t={t - lama * 0.4} /> : null}
       {adaBahaya && !dalamJeda && !tutupSisipan ? <MeterBahaya nilai={shot.bahaya} frame={frame} /> : null}
       {shot.fakta && ditampilkan !== 0 && !dalamJeda && !tutupSisipan && !(ditampilkan === iJawaban && t < 2.2) ? <KartuFakta fakta={shot.fakta} t={ditampilkan === iJawaban ? t - 2.0 : t} /> : null}
+      {shot.angka && !dalamJeda && !tutupSisipan ? <Penghitung angka={shot.angka} t={t} lama={lama} atas={ditampilkan === 0 || shot.fakta ? 560 : 330} /> : null}
       {ditampilkan === iJawaban && iJawaban >= 0 ? <StempelJawaban naskah={naskah} t={t} /> : null}
       {dalamJeda ? <LayarTebakan naskah={naskah} t={detik - w.potong} /> : <Subtitle kata={w.kata} detik={detik} />}
       <Watermark total={durationInFrames} />

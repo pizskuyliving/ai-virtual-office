@@ -16,6 +16,8 @@ type Tanya<T extends z.ZodType> = {
   pesan: string
   skema: T
   webSearch?: boolean
+  /** Tingkat usaha berpikir. Bawaan medium; Naskah dan Pelukis memakai high (lihat .env EFFORT_*). */
+  effort?: 'low' | 'medium' | 'high' | 'xhigh' | 'max'
 }
 
 /** Minta jawaban JSON yang sesuai skema zod. Gagal validasi = lempar error, orchestrator akan mencoba ulang. */
@@ -37,7 +39,7 @@ async function lewatApi(t: Tanya<z.ZodType>, skema: Record<string, unknown>) {
     model: MODEL,
     max_tokens: 32000,
     thinking: { type: 'adaptive' },
-    output_config: t.webSearch ? { effort: 'medium' } : { effort: 'medium', format: { type: 'json_schema', schema: skema } },
+    output_config: t.webSearch ? { effort: t.effort ?? 'medium' } : { effort: t.effort ?? 'medium', format: { type: 'json_schema', schema: skema } },
     tools: t.webSearch ? [{ type: 'web_search_20260209', name: 'web_search', max_uses: 10 }] : undefined,
     system: t.webSearch ? `${t.sistem}\n\nBalas akhir HANYA dengan satu objek JSON sesuai skema ini:\n${JSON.stringify(skema)}` : t.sistem,
     messages: [{ role: 'user', content: t.pesan }],
@@ -48,12 +50,28 @@ async function lewatApi(t: Tanya<z.ZodType>, skema: Record<string, unknown>) {
   return ambilJson(teks)
 }
 
-async function lewatCli(t: Tanya<z.ZodType>, skema: Record<string, unknown>) {
+// Claude Code versi lama belum mengenal --effort: sekali gagal karena opsi itu, lanjut tanpa effort.
+let cliTanpaEffort = false
+
+async function lewatCli(t: Tanya<z.ZodType>, skema: Record<string, unknown>): Promise<unknown> {
+  try {
+    return await lewatCliSekali(t, skema)
+  } catch (e) {
+    if (t.effort && !cliTanpaEffort && /unknown option.*effort/i.test(String(e))) {
+      cliTanpaEffort = true
+      return lewatCliSekali(t, skema)
+    }
+    throw e
+  }
+}
+
+async function lewatCliSekali(t: Tanya<z.ZodType>, skema: Record<string, unknown>) {
   // Jalan di folder kosong supaya Claude Code tidak membaca file proyek ini.
   const folder = mkdtempSync(join(tmpdir(), 'studio-'))
   const args = ['-p', '--output-format', 'json', '--json-schema', JSON.stringify(skema), '--append-system-prompt', t.sistem]
   if (process.env.CLAUDE_CLI_MODEL) args.push('--model', process.env.CLAUDE_CLI_MODEL)
   if (t.webSearch) args.push('--allowedTools', 'WebSearch', 'WebFetch')
+  if (t.effort && !cliTanpaEffort) args.push('--effort', t.effort)
 
   const keluaran = await new Promise<string>((selesai, gagal) => {
     // Prompt lewat stdin, bukan argumen: aman dari masalah tanda kutip di Windows.

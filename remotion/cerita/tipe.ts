@@ -39,6 +39,15 @@ const TokohDiShot = z.strictObject({
 export const Shot = z.strictObject({
   peran: z.enum(['hook', 'cerita', 'keputusan', 'jawaban', 'twist']),
   narasi: z.string().describe('Kalimat yang dibaca narator, 1-2 kalimat pendek'),
+  visual: z
+    .string()
+    .default('')
+    .describe('Arahan gambar untuk Pelukis (Bahasa Indonesia, 2-4 kalimat): apa yang digambar khusus untuk shot ini, di mana, dan apa yang BERGERAK pada kata apa. Gambarkan isi topik secara konkret seperti simulasi atau diagram hidup: perbandingan ukuran, potongan melintang, benda jatuh/mengisi/meledak, grafik, peta, timbangan, mesin bekerja. Contoh: "Akuarium kaca raksasa berisi air biru di tengah. Saturnus jatuh dari atas pada kata \'drop\', air bercipratan, lalu Saturnus mengapung. Label SATURN dengan garis penunjuk." Setiap shot harus berbeda latar dan komposisinya.'),
+  angka: z
+    .strictObject({ label: z.string().max(22), dari: z.number(), ke: z.number(), satuan: z.string().max(10), desimal: z.number().int().min(0).max(2) })
+    .nullable()
+    .default(null)
+    .describe('Penghitung angka besar yang bergerak dari dari ke ke selama shot (mis. suhu 48.7→100 °C, 0→95 x EARTH). Hanya angka dari riset/narasi. null kalau tidak perlu'),
   set: z.enum(SET).describe('rumah (dalam ruangan), jalan (kota/desa), alam (lihat varian), kapal (dek kapal), laut (di sekoci di tengah laut), lab (laboratorium kimia), ruang (ruangan dalam yang KAMU rancang sendiri di kolom ruang: dapur, kelas, rumah sakit, museum, kantor, pabrik, ruang kendali, toko, istana, dll; pilih nomornya di kolom ruang shot), gua (gua/tambang/zaman purba), angkasa (luar angkasa, tokoh memakai helm kaca), bawah_laut (menyelam, tokoh memakai helm kaca)'),
   varian: z.enum(VARIAN).describe('set alam: pantai/hutan/gunung/gurun/salju/padang. set angkasa: bumi/bulan/mars/matahari/lubang_hitam (benda besar di latar; bulan/mars = berdiri di permukaannya). Set lain: isi padang'),
   ruang: z.number().int().min(0).max(2).default(0).describe('Hanya untuk set ruang: nomor rancangan (0, 1, 2) di kolom ruang naskah. Set lain: 0'),
@@ -140,6 +149,9 @@ export const NaskahCerita = z.strictObject({
 export type NaskahCerita = z.infer<typeof NaskahCerita>
 
 /** Satu kata narasi dengan waktu (detik) dan nomor shot. */
+/** Adegan gambar buatan agen Pelukis (SVG 1080x1920 dengan lapisan beranimasi, lihat src/agen/pelukis.ts). */
+export type Lukisan = { svg: string; lantai: number; kamera: { x: number; y: number; zoom: number } }
+
 export type KataCerita = { kata: string; mulai: number; selesai: number; shot: number }
 
 /** Jeda (detik) setelah shot keputusan: layar pilihan dengan hitung mundur, penonton menebak. */

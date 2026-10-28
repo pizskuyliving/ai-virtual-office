@@ -26,7 +26,7 @@ export async function agenAnimasi(v: Video) {
   // Dua komposisi: Cerita (cerita pilihan) dan Short (tipografi/kartun), dikenali dari bentuk naskahnya.
   const cerita = adalahCerita(naskah)
   const inputProps: PropsShort | PropsCerita = cerita
-    ? { naskah, audio: v.audio_path, kata: kata as PropsCerita['kata'], handle: CHANNEL_HANDLE }
+    ? { naskah, audio: v.audio_path, kata: kata as PropsCerita['kata'], handle: CHANNEL_HANDLE, lukisan: v.gambar ? JSON.parse(v.gambar) : null }
     : {
         naskah,
         audio: v.audio_path,

@@ -1,0 +1,110 @@
+import { z } from 'zod'
+import { catat, type Video } from '../db.ts'
+import { tanyaClaude } from '../claude.ts'
+import type { Lukisan, NaskahCerita } from '../../remotion/cerita/tipe.ts'
+
+// Agen Pelukis (Laras): menggambar adegan SVG baru untuk setiap shot format cerita, sesuai topik dan arahan
+// visual dari naskah. Tidak ada pustaka gambar jadi: setiap video mendapat latar dan benda yang digambar
+// khusus untuknya. Lapisan diberi tanda animasi (data-masuk, data-kata, data-gerak) yang dijalankan
+// remotion/cerita/Lukisan.tsx. Shot yang gagal digambar memakai set bawaan sebagai cadangan.
+
+const PER_PANGGILAN = Number(process.env.PELUKIS_PER_PANGGILAN || 3)
+const MAKS_HURUF = 30_000
+
+const GAYA = `Kamu Pelukis channel YouTube Shorts "Brain Bites Facts". Gambar setiap shot sebagai SVG ilustrasi vektor datar (flat vector explainer) yang menjelaskan isi narasi secara visual, seperti simulasi atau diagram hidup.
+
+KANVAS: <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1080 1920">. Isi seluruh kanvas (latar penuh, tidak transparan).
+ZONA AMAN: y 0-600 dipakai teks HUD/kartu fakta dan y 1440-1620 dipakai subtitle, jadi di zona itu hanya latar (langit, dinding, lantai), tanpa benda penting atau label. Benda utama di y 640-1420, besar dan jelas di tengah.
+TOKOH: kalau shot punya tokoh, sisakan ruang kosong di tengah bawah untuk tokoh kartun channel (setinggi ~520 px, kaki di garis lantai) dan isi "lantai" dengan y garis lantai itu (1450-1650). Benda utama boleh di kiri/kanan atau di atas tokoh. Shot tanpa tokoh: benda utama memenuhi tengah.
+
+GAYA GAMBAR:
+- Datar dan bersih, garis luar tinta #2A2320 tebal 5-7 pada benda utama, bayangan lembut (elips gelap opacity 0.2), sorotan putih tipis. Gradien linear/radial boleh untuk langit, air, cahaya.
+- Warna kaya dan sesuai suasana: biru tua malam untuk angkasa, krem hangat untuk dapur, hijau mint untuk rumah sakit, dll. Latar dan palet HARUS berbeda di tiap shot dan tiap topik; jangan selalu ruangan dengan dinding + lantai yang sama. Pakai tempat nyata dari cerita (dek kapal, permukaan Mars, potongan melintang tanah, dalam pembuluh darah, meja laboratorium, peta kota, dalam mesin) atau latar diagram polos bertekstur.
+- Gambarkan BENDA dari topik dengan detail yang bisa dikenali (bentuk khas, bagian-bagian), bukan emoji. Komposisi seperti video explainer: perbandingan ukuran, timbangan, akuarium, potongan melintang dengan bagian dalam terlihat, grafik batang, peta dengan rute, garis waktu, sebelum/sesudah.
+- Maksimal 3 label: kapsul putih (rect rx besar, garis tinta) berisi teks KAPITAL bahasa Inggris, font-family="Montserrat" font-weight="900" ukuran 30-44, dengan garis penunjuk tipis ke bendanya. Angka dan nama di label harus dari narasi.
+- Teks hanya untuk label; jangan menulis ulang narasi.
+
+ANIMASI (wajib, supaya tidak kaku): bungkus benda dalam <g> dan beri atribut:
+- data-masuk: pop | jatuh | naik | geser-kiri | geser-kanan | tumbuh | isi | gambar | pudar  (cara muncul; isi = tumbuh pelan dari bawah untuk cairan/batang grafik; gambar = garis tergambar untuk rute/panah/grafik garis)
+- data-kata: nomor kata di narasi shot (lihat daftar kata bernomor) saat benda muncul, supaya muncul tepat ketika diucapkan. Tanpa data-kata = muncul bergiliran di awal shot.
+- data-hilang: nomor kata saat benda menghilang (untuk perubahan keadaan, mis. label ON diganti OFF).
+- data-gerak: melayang | putar | putar-lambat | goyang | denyut | getar | ayun | kedip | arus | naik-turun  (gerak terus-menerus: awan arus, roda/gir/kipas putar, alarm kedip, mesin getar, benda ringan melayang). putar hanya untuk benda bundar simetris (roda, gir, kipas, galaksi spiral); cincin miring atau benda lonjong jangan diputar, pakai goyang atau melayang
+- data-pusat="x,y": titik putar untuk putar/goyang/ayun (koordinat kanvas), mis. poros jarum atau engsel.
+Setiap shot minimal 4 lapisan beranimasi dan minimal 2 yang muncul tepat pada kata penting. Latar diam (tanpa atribut). Shot 0 adalah frame pertama video: benda utamanya harus sudah terlihat sejak awal (tanpa data-masuk), hanya detail tambahan yang muncul belakangan.
+
+ATURAN TEKNIS: tanpa <script>, <style>, <image>, <foreignObject>, <use> ke file luar, atau atribut on*. Semua id unik di dalam satu SVG. Ukuran tiap SVG maksimal 25.000 huruf; utamakan path dan bentuk sederhana daripada ribuan titik.
+KAMERA: isi kamera.x/y dengan titik fokus benda utama dan kamera.zoom 1.05-1.35 (kamera mendorong pelan ke titik itu).`
+
+const Hasil = z.strictObject({
+  adegan: z.array(
+    z.strictObject({
+      shot: z.number().int().describe('Nomor shot (mulai 0) sesuai daftar'),
+      svg: z.string().describe('Satu dokumen <svg> lengkap 1080x1920'),
+      lantai: z.number().int().describe('y garis lantai untuk kaki tokoh (1450-1650); isi 1560 kalau shot tanpa tokoh'),
+      kamera: z.strictObject({ x: z.number().int(), y: z.number().int(), zoom: z.number() }),
+    }),
+  ),
+})
+
+/** Bersihkan SVG dari Pelukis: hanya gambar, tanpa skrip atau tautan luar, dan id diberi awalan per shot. */
+export function bersihkanSvg(mentah: string, awalan: string): string | null {
+  const m = mentah.match(/<svg[\s\S]*<\/svg>/i)
+  if (!m) return null
+  let s = m[0]
+  if (s.length > MAKS_HURUF * 1.4) return null
+  if (/<\s*(script|foreignObject|iframe|object|embed|image|audio|video)\b/i.test(s) || /javascript:|data:text\/html/i.test(s)) return null
+  s = s.replace(/<style[\s\S]*?<\/style>/gi, '')
+  s = s.replace(/\son[a-z]+\s*=\s*("[^"]*"|'[^']*')/gi, '')
+  // Hanya rujukan internal (#id) yang boleh.
+  s = s.replace(/\s(xlink:)?href\s*=\s*("[^"#][^"]*"|'[^'#][^']*')/gi, '')
+  s = s.replace(/url\(\s*(?!['"]?#)[^)]*\)/gi, 'none')
+  // Id diberi awalan supaya gradien antar shot tidak saling menimpa.
+  s = s.replace(/\sid\s*=\s*"([^"]+)"/g, ` id="${awalan}-$1"`)
+  s = s.replace(/url\(\s*['"]?#([^)'"]+)['"]?\s*\)/g, `url(#${awalan}-$1)`)
+  s = s.replace(/(\s(?:xlink:)?href\s*=\s*")#([^"]+)"/g, `$1#${awalan}-$2"`)
+  // Ukuran kanvas dipaksa 1080x1920 apa pun viewBox Pelukis.
+  s = s.replace(/<svg\b([^>]*)>/i, (_, atr: string) => {
+    const viewBox = atr.match(/viewBox\s*=\s*"([^"]+)"/i)?.[1] ?? '0 0 1080 1920'
+    return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="${viewBox}" x="0" y="0" width="1080" height="1920" preserveAspectRatio="xMidYMid slice" overflow="hidden">`
+  })
+  return s
+}
+
+const daftarKata = (narasi: string) =>
+  narasi
+    .split(/\s+/)
+    .filter(Boolean)
+    .map((w, i) => `${i}:${w}`)
+    .join(' ')
+
+export async function buatLukisan(v: Video, naskah: NaskahCerita): Promise<(Lukisan | null)[]> {
+  const hasil: (Lukisan | null)[] = naskah.shot.map(() => null)
+  const ringkas = naskah.shot.map((s, i) => `${i}. [${s.peran}] ${s.narasi}`).join('\n')
+  const effort = (process.env.EFFORT_PELUKIS || 'high') as 'medium' | 'high'
+  for (let awal = 0; awal < naskah.shot.length; awal += PER_PANGGILAN) {
+    const nomor = naskah.shot.map((_, i) => i).slice(awal, awal + PER_PANGGILAN)
+    const tugas = nomor
+      .map((i) => {
+        const s = naskah.shot[i]
+        const tokoh = s.tokoh.length ? `ada ${s.tokoh.length} tokoh (${s.tokoh.map((t) => `${t.id === 'kamu' ? 'you' : t.id} di ${t.posisi}`).join(', ')}), sisakan ruang` : 'tanpa tokoh'
+        return `SHOT ${i} (${s.peran}, ${tokoh}${s.angka ? `, penghitung angka "${s.angka.label}" tampil di y 330-800: kosongkan area itu dari benda` : ''})\nKata bernomor: ${daftarKata(s.narasi)}\nArahan visual: ${s.visual || `gambarkan isi narasi ini di tempat ${s.set}${s.set === 'alam' || s.set === 'angkasa' ? ` (${s.varian})` : ''}, waktu ${s.waktu}, cuaca ${s.cuaca}`}`
+      })
+      .join('\n\n')
+    const pesan = `Video: ${naskah.judul}\nEra: ${naskah.era}. Tema: ${naskah.tema}.\n\nSeluruh cerita (untuk konteks):\n${ringkas}\n\nGambar shot berikut, satu SVG per shot, masing-masing dengan latar berbeda:\n\n${tugas}`
+    try {
+      const r = await tanyaClaude({ sistem: GAYA, pesan, skema: Hasil, effort })
+      for (const a of r.adegan) {
+        if (!nomor.includes(a.shot)) continue
+        const svg = bersihkanSvg(a.svg, `v${v.id}s${a.shot}`)
+        if (!svg) {
+          catat(v.id, 'Laras', `gambar shot ${a.shot + 1} ditolak (tidak aman atau terlalu besar), pakai set bawaan`)
+          continue
+        }
+        hasil[a.shot] = { svg, lantai: a.lantai, kamera: { x: a.kamera.x, y: a.kamera.y, zoom: a.kamera.zoom } }
+      }
+    } catch (e) {
+      catat(v.id, 'Laras', `gagal menggambar shot ${nomor[0] + 1}-${nomor.at(-1)! + 1}: ${e instanceof Error ? e.message.slice(0, 200) : e}`)
+    }
+  }
+  return hasil
+}
