@@ -27,7 +27,14 @@ export const Adegan = z.strictObject({
     .string()
     .describe('2-4 kata bahasa Inggris untuk mencari foto asli di Wikimedia Commons: benda, tempat, atau penemuan nyata dari fakta adegan ini, mis. "Post-it note", "3M headquarters". Utamakan benda dan tempat, bukan wajah orang. Kosong kalau tidak ada yang cocok'),
   foto_jenis: z.enum(['umum', 'antariksa', 'museum']).describe('Sumber foto yang paling cocok: antariksa (planet, roket, astronot: arsip NASA), museum (benda kuno, lukisan, artefak sejarah: koleksi The Met), umum (selain itu)'),
-  ikon: z.array(z.string()).max(3).describe('1-3 emoji kecil yang cocok dengan adegan, melayang di ruang kosong, mis. ["📌","✨"]'),
+  // Opsional: naskah lama belum punya.
+  penanda: z
+    .array(z.string().max(18))
+    .max(2)
+    .optional()
+    .describe('0-2 label KAPITAL pendek yang menamai benda di peraga atau foto adegan ini, mis. "LAB NOTEBOOK". Akhiri dengan ! untuk peringatan (tampil merah), mis. "TOO WEAK!"'),
+  // Tidak ditampilkan lagi (emoji melayang dibuang dari gaya tipografi); tetap diterima supaya naskah lama lolos validasi.
+  ikon: z.array(z.string()).max(3).optional().describe('Kosongkan'),
   latar: z.enum(LATAR),
   pose: z.enum(POSE),
   suasana: z.enum(SUASANA).describe('Rasa adegan ini: kejutan (fakta mengejutkan), misteri, serius, lucu, tenang, atau senang'),
@@ -36,10 +43,22 @@ export const Adegan = z.strictObject({
   ilustrasi: z.string().describe('Dalam bahasa Inggris: tempat, era, benda, dan suasana untuk gambar latar adegan ini. Tanpa orang, tanpa tulisan. Contoh: 1940s radar laboratory, glowing vacuum tubes, warm evening light'),
 })
 
+/** Satu besaran yang berubah sepanjang video (suhu, tahun, jumlah), tampil sebagai angka berjalan di bawah judul. */
+export const Meter = z.strictObject({
+  label: z.string().max(22).describe('Nama besaran, KAPITAL, mis. "PAN TEMPERATURE", "YEAR"'),
+  satuan: z.string().max(10).describe('Satuan pendek di samping angka, mis. "°C", "years", atau kosong'),
+  nilai: z.array(z.number()).describe('Tepat satu angka per adegan, urut sesuai adegan. Setiap angka harus disebut di narasi adegan itu atau ada di riset'),
+  status: z.array(z.string().max(12)).describe('Tepat satu status per adegan, 1-2 kata KAPITAL, mis. "COOKING", "BOILING", "RISING!"'),
+})
+
 export const Naskah = z.strictObject({
   judul: z.string(),
+  // Opsional: naskah lama belum punya.
+  label: z.string().max(24).optional().describe('Label bab 2-3 kata KAPITAL yang tampil kecil di kiri atas sepanjang video, seperti nama segmen, mis. "POST-IT ORIGIN" atau "INSIDE A RICE COOKER". Bukan judul, tanpa angka.'),
   musik: z.enum(MUSIK).describe('Musik latar, pilih yang paling cocok dengan emosi utama cerita: ceria (penemuan, kabar baik), misteri (rahasia, kejadian aneh), santai (cerita sehari-hari, kebiasaan), epik (sejarah besar, kerajaan, angka raksasa, luar angkasa), lucu (kejadian konyol, kebetulan kocak), haru (kisah manusia, pengorbanan, inspiratif), tegang (bahaya, bencana, nyaris celaka)'),
   adegan: z.array(Adegan).min(4).max(8),
+  // Opsional: hanya untuk cerita yang memang punya satu besaran yang berubah.
+  meter: Meter.optional().describe('Isi HANYA kalau cerita punya satu besaran yang berubah dari adegan ke adegan dan semua nilainya dari riset. Kalau tidak ada, jangan diisi'),
   pertanyaan: z.string().max(60).describe('Pertanyaan pendek (maks 8 kata) di kartu penutup untuk memancing komentar, terkait cerita, mudah dijawab, mis. "Would you have kept the glue?" atau "What should we explain next?"'),
 })
 export type Naskah = z.infer<typeof Naskah>

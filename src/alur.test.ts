@@ -11,6 +11,8 @@ process.env.DASHBOARD_PASSWORD = 'sandi-tes'
 const { db, ambil } = await import('./db.ts')
 const { rekrut, aturStatus, ubahTugas } = await import('./tim.ts')
 const { pasangLogin } = await import('./masuk.ts')
+const { cekAngkaLayar } = await import('./konsisten.ts')
+const { contoh } = await import('../remotion/contoh.ts')
 const express = (await import('express')).default
 
 const rupa = { gaya: { rambut: 'pendek' }, warna: { h: '#000000', s: '#000000', t: '#000000', p: '#000000', o: '#000000' } } as const
@@ -41,6 +43,19 @@ test('pengedit paket melepas video ke Meja Bos', () => {
   const v = videoDi(id, '{"judul":"x"}')
   aturStatus(id, 'istirahat')
   assert.equal(ambil(v)?.tahap, 'bos')
+})
+
+test('meter dan penanda: angka harus dari narasi/riset, jumlah nilai = jumlah adegan', () => {
+  const riset = 'Spencer Silver at 3M, 1968 1973 1974 1980, 150 countries, page 214'
+  const naskah = structuredClone(contoh.naskah)
+  assert.deepEqual(cekAngkaLayar(naskah, riset), [])
+  naskah.meter!.nilai[2] = 1975
+  naskah.adegan[0].penanda = ['99 TRIES!']
+  const masalah = cekAngkaLayar(naskah, riset)
+  assert.ok(masalah.some((m) => m.includes('"1975" di meter.nilai')))
+  assert.ok(masalah.some((m) => m.includes('"99" di penanda')))
+  naskah.meter!.status.pop()
+  assert.ok(cekAngkaLayar(naskah, riset).some((m) => m.startsWith('meter: nilai dan status')))
 })
 
 test('login: cookie sah lolos, cookie diubah dan sandi salah ditolak', async () => {

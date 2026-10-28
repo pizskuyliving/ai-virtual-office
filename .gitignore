@@ -1,6 +1,7 @@
 node_modules/
 .env
 rahasia/
+referensi/
 data/
 out/
 remotion/public/audio/

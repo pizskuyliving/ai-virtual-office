@@ -6,12 +6,12 @@ import { volumeMusik } from './musik'
 import { Penutup, Watermark } from './Penutup'
 import { jadwalPeraga, Peraga, type EfekPeraga } from './Peraga'
 import { Tokoh } from './Tokoh'
-import type { Adegan, Kata, PropsShort } from './tipe'
+import { PENUTUP_DETIK, type Adegan, type Kata, type PropsShort } from './tipe'
 import type { z } from 'zod'
 
-// Gaya tipografi: teks besar adalah visual utamanya. Kata-kata muncul baris demi baris tepat saat
-// diucapkan, alat peraga UI di tengah, latar satu warna, tokoh kita kecil di pojok sebagai narator,
-// caption mini di bawah, dan efek suara kecil sekitar satu per detik.
+// Gaya tipografi: judul adegan utuh di atas (langsung terbaca, seperti HUD video explainer), alat peraga
+// di tengah, latar satu warna dengan vignette, tokoh kita kecil di pojok sebagai narator, subtitle tebal
+// di tengah bawah yang mengikuti suara, dan adegan terakhir jadi kartu payoff (sinar + konfeti).
 
 type A = z.infer<typeof Adegan>
 const jepit = { extrapolateLeft: 'clamp', extrapolateRight: 'clamp' } as const
@@ -24,6 +24,13 @@ const MAKS_TINGGI_TEKS = 520
 /** Peraga menempel di bawah blok teks, tapi tetap di antara dua batas ini supaya tidak menabrak avatar. */
 /** Avatar + caption mini di bawah, masih di atas area judul/tombol Shorts (sekitar 1660 ke bawah). */
 const AVATAR_ATAS = 1410
+/** Subtitle di tengah, di antara peraga (paling bawah ~1220) dan avatar. */
+const SUBTITLE_ATAS = 1240
+const KUNING = '#FFD43B'
+/** Dengan meter: judul dibatasi lebih pendek, meter di bawahnya, peraga sedikit mengecil di bawah meter. */
+const MAKS_TEKS_METER = 360
+const METER_ATAS = 630
+const PERAGA_METER = 830
 const PERAGA_MIN = 560
 const PERAGA_MAKS = 740
 const KELUAR = 7
@@ -43,7 +50,7 @@ type Baris = { token: Token[]; besar: boolean; ukuran: number; kecil: number }
 /** Tinggi satu baris termasuk jarak ke baris berikutnya (ruang untuk denyut kata yang ditekankan). */
 const tinggiBaris = (b: { besar: boolean; ukuran: number; kecil: number }) => (b.besar ? Math.max(b.ukuran * 1.1, b.kecil * 1.2) : b.kecil * 1.25)
 
-function susunBaris(layar: string[]): Baris[] {
+function susunBaris(layar: string[], maksTinggi: number): Baris[] {
   const baris = layar.map((l) => {
     const token = l
       .split(/\s+/)
@@ -63,32 +70,8 @@ function susunBaris(layar: string[]): Baris[] {
     return { token, besar: hurufBesar > 0, ukuran, kecil }
   })
   const tinggi = baris.reduce((n, b) => n + tinggiBaris(b), 0)
-  const skala = tinggi > MAKS_TINGGI_TEKS ? MAKS_TINGGI_TEKS / tinggi : 1
+  const skala = tinggi > maksTinggi ? maksTinggi / tinggi : 1
   return baris.map((b) => ({ ...b, ukuran: Math.round(b.ukuran * skala), kecil: Math.round(b.kecil * Math.max(0.85, skala)) }))
-}
-
-/** Frame (relatif adegan) saat kata pertama tiap baris diucapkan. Kalau tidak ketemu, dibagi rata. */
-function waktuBaris(baris: Baris[], kata: Kata[], dari: number, fps: number, lama: number, palingAwal: number) {
-  let j = 0
-  let lalu = -99
-  return baris.map((b, i) => {
-    const cari = bersih(b.token[0]?.teks ?? '')
-    let f: number | null = null
-    for (let k = j; k < kata.length && cari; k++) {
-      const w = bersih(kata[k].kata)
-      if (w === cari || (cari.length > 3 && w.startsWith(cari.slice(0, 4)))) {
-        f = Math.round(kata[k].mulai * fps) - dari
-        j = k + 1
-        break
-      }
-    }
-    if (f === null) f = Math.round((i / baris.length) * lama * 0.55) + 4
-    // baris pertama langsung tampil di awal adegan supaya layar tidak pernah kosong
-    if (i === 0) f = Math.min(f, 3)
-    f = Math.max(f, lalu + 5, palingAwal)
-    lalu = f
-    return f
-  })
 }
 
 /** Frame saat kata yang ditekankan diucapkan, untuk denyut kecil di kata itu. */
@@ -113,14 +96,15 @@ function rencanakan(naskah: PropsShort['naskah'], kata: Kata[], fps: number, tot
     i += jumlah
     const kunci = `${naskah.judul}|${n}`
     const reaksi = n === reaksiKe ? REAKSI[Math.floor(random(`${kunci}r`) * REAKSI.length)] : null
-    const baris = susunBaris(a.layar?.length ? a.layar : [a.teks_layar ?? ''])
+    const baris = susunBaris(a.layar?.length ? a.layar : [a.teks_layar ?? ''], naskah.meter ? MAKS_TEKS_METER : MAKS_TINGGI_TEKS)
     // Adegan pertama (hook): semua tulisan, peraga, dan foto sudah utuh di frame 0. Di feed Shorts orang
     // memutuskan menggeser dalam 1 detik pertama, jadi frame awal harus langsung terbaca tanpa suara.
     // Animasi dimulai "sebelum" video (frame negatif) supaya di frame 0 semuanya sudah di tempatnya.
-    const mulaiBaris = n === 0 ? baris.map(() => SUDAH_TAMPIL) : waktuBaris(baris, kataIni, dari, fps, lama, reaksi ? LAMA_REAKSI - 2 : 0)
-    // Adegan lain: peraga dan foto muncul bersama baris kedua, tapi paling lambat 1 detik setelah adegan mulai
-    // supaya bagian tengah layar tidak kosong lama saat narasi adegan panjang.
-    const mulaiPeraga = n === 0 ? SUDAH_TAMPIL - 10 : Math.min(Math.max(mulaiBaris[1] ?? 12, 10), 30, Math.max(10, lama - 40))
+    // Adegan lain: judul utuh langsung masuk (beruntun 4 frame) lalu peraga, jadi layar tidak pernah setengah kosong.
+    // Waktu per kata sudah dibawa subtitle; judul cukup berdenyut di kata *bintang* saat diucapkan.
+    const awal = reaksi ? LAMA_REAKSI - 2 : 0
+    const mulaiBaris = baris.map((_, b) => (n === 0 ? SUDAH_TAMPIL : awal + b * 4))
+    const mulaiPeraga = n === 0 ? SUDAH_TAMPIL - 10 : awal + 8
     return { a, n, foto: gambar?.[n] ?? null, dari, lama, kata: kataIni, baris, mulaiBaris, mulaiPeraga, reaksi, sapu: n > 0 && !reaksi && n % 3 === 0, kunci }
   })
 }
@@ -136,15 +120,19 @@ export const Tipografi = ({ naskah, audio, kata, durasi, gambar, channel }: Prop
   return (
     <AbsoluteFill style={{ backgroundColor: p.latar, overflow: 'hidden' }}>
       <Kisi p={p} />
+      {/* Vignette: tepi lebih gelap, mata tertarik ke tengah. */}
+      <AbsoluteFill style={{ background: 'radial-gradient(ellipse 80% 70% at 50% 45%, transparent 55%, rgba(0,0,0,0.3) 100%)' }} />
       {rencana.map((r) => (
         <Sequence key={r.n} from={r.dari} durationInFrames={r.lama}>
-          <Layar r={r} p={p} terakhir={r.n === rencana.length - 1} />
-          <SuaraLayar r={r} />
+          <Layar r={r} p={p} terakhir={r.n === rencana.length - 1} meter={Boolean(naskah.meter)} nilaiMeter={naskah.meter?.nilai[r.n]} />
+          <SuaraLayar r={r} terakhir={r.n === rencana.length - 1} />
         </Sequence>
       ))}
       <Narator naskah={naskah} rencana={rencana} kata={kata} p={p} />
-      <CaptionMini kata={kata} p={p} />
+      <Subtitle kata={kata} />
       <Watermark total={total} />
+      {naskah.label ? <Kicker teks={naskah.label} p={p} total={total} /> : null}
+      {naskah.meter ? <MeterBerjalan meter={naskah.meter} rencana={rencana} p={p} total={total} /> : null}
       <Penutup total={total} pertanyaan={naskah.pertanyaan} handle={channel?.handle ?? '@brainbites60s'} w={p} />
       <div style={{ position: 'absolute', left: 0, top: 0, height: 12, width: `${(frame / Math.max(1, total)) * 100}%`, background: p.aksen }} />
       {audio ? <Audio src={staticFile(audio)} /> : null}
@@ -166,15 +154,10 @@ const Kisi = ({ p }: { p: Palet }) => (
   </svg>
 )
 
-const Layar = ({ r, p, terakhir }: { r: Rencana; p: Palet; terakhir: boolean }) => {
+const Layar = ({ r, p, terakhir, meter, nilaiMeter }: { r: Rencana; p: Palet; terakhir: boolean; meter: boolean; nilaiMeter?: number }) => {
   const frame = useCurrentFrame()
   const { fps } = useVideoConfig()
   const keluar = terakhir ? 0 : halus(interpolate(frame, [r.lama - KELUAR, r.lama], [0, 1], jepit))
-  const raksasa = (r.a.teks_layar || r.baris.flatMap((b) => b.token.map((t) => t.teks)).join(' '))
-    .split(/\s+/)
-    .reduce((a, k) => (k.length > a.length ? k : a), '')
-    .replace(/[^A-Za-z0-9']/g, '')
-    .toUpperCase()
 
   let y = ATAS_TEKS
   const posisi = r.baris.map((b) => {
@@ -182,12 +165,15 @@ const Layar = ({ r, p, terakhir }: { r: Rencana; p: Palet; terakhir: boolean }) 
     y += tinggiBaris(b)
     return atas
   })
-  const atasPeraga = Math.min(PERAGA_MAKS, Math.max(PERAGA_MIN, y + 50))
+  const atasPeraga = meter ? PERAGA_METER : Math.min(PERAGA_MAKS, Math.max(PERAGA_MIN, y + 50))
+  // Kotak peraga di layar (900x480 sebelum diskala), dipakai juga oleh penanda untuk menunjuk isinya.
+  const skala = r.foto ? 0.68 : meter ? 0.8 : 1
+  const kiriPeraga = r.foto ? 30 : (1080 - 900 * skala) / 2
+  const kotak = { x: kiriPeraga, y: atasPeraga, w: 900 * skala, h: 480 * skala }
 
   return (
     <AbsoluteFill>
-      {/* kata raksasa samar di latar, bergeser pelan */}
-      <div style={{ position: 'absolute', left: 40 - frame * 0.6, top: 820, fontFamily: 'Anton', fontSize: 430, lineHeight: 1, color: p.tinta, opacity: 0.07 * (1 - keluar), whiteSpace: 'nowrap', letterSpacing: 6 }}>{raksasa}</div>
+      {terakhir ? <Sorak p={p} kunci={r.kunci} pusat={atasPeraga + 240} /> : null}
 
       {/* Kamera tidak pernah diam: zoom pelan ke arah yang bergantian tiap adegan. */}
       <AbsoluteFill style={{ transform: `translateY(${-70 * keluar}px) scale(${1 + 0.045 * Math.min(1, frame / Math.max(1, r.lama))})`, transformOrigin: r.n % 2 ? '30% 40%' : '70% 45%', opacity: 1 - keluar }}>
@@ -195,18 +181,23 @@ const Layar = ({ r, p, terakhir }: { r: Rencana; p: Palet; terakhir: boolean }) 
           <BarisTeks key={i} b={b} atas={posisi[i]} mulai={r.mulaiBaris[i]} p={p} r={r} fps={fps} />
         ))}
         {/* Ada foto: peraga mengecil ke kiri atas, foto di kanan bawah, saling menumpuk seperti kolase. */}
-        <div style={{ position: 'absolute', left: r.foto ? 30 : 90, top: atasPeraga, transform: r.foto ? 'scale(0.68)' : undefined, transformOrigin: 'left top' }}>
+        <div style={{ position: 'absolute', left: kiriPeraga, top: atasPeraga, transform: skala !== 1 ? `scale(${skala})` : undefined, transformOrigin: 'left top' }}>
           <Sequence from={r.mulaiPeraga} layout="none">
             <Peraga jenis={r.a.peraga ?? 'ikon'} isi={r.a.peraga_isi ?? ''} emoji={r.a.properti} p={p} kunci={r.kunci} />
           </Sequence>
         </div>
         {r.foto ? (
           <Sequence from={r.mulaiPeraga + 8} layout="none">
-            <KartuFoto src={r.foto} atas={atasPeraga + 150} miring={r.n % 2 ? -3.5 : 3.5} p={p} />
+            <KartuFoto src={r.foto} atas={atasPeraga + (meter ? 40 : 110)} miring={r.n % 2 ? -3.5 : 3.5} p={p} />
           </Sequence>
         ) : null}
-        <IkonMelayang ikon={r.a.ikon ?? []} atas={atasPeraga} adaFoto={Boolean(r.foto)} mulai={r.mulaiPeraga + 4} kunci={r.kunci} />
-        {labelTahun(r.a) ? <Tahun teks={labelTahun(r.a)} p={p} mulai={r.n === 0 ? SUDAH_TAMPIL : Math.max(4, (r.reaksi ? LAMA_REAKSI : 0) + 4)} /> : null}
+        {(r.a.penanda ?? []).slice(0, 2).map((t, i) => (
+          <Sequence key={i} from={r.mulaiPeraga + 14 + i * 10} layout="none">
+            <Penanda teks={t} ke={i} kotak={kotak} p={p} />
+          </Sequence>
+        ))}
+        {/* Label tahun disembunyikan kalau meter sudah menampilkan tahun yang sama. */}
+        {labelTahun(r.a) && Number(labelTahun(r.a)) !== nilaiMeter ? <Tahun teks={labelTahun(r.a)} p={p} mulai={r.n === 0 ? SUDAH_TAMPIL : Math.max(4, (r.reaksi ? LAMA_REAKSI : 0) + 4)} /> : null}
       </AbsoluteFill>
 
       {r.sapu ? <Sapuan p={p} /> : null}
@@ -268,7 +259,7 @@ const KartuFoto = ({ src, atas, miring, p }: { src: string; atas: number; miring
   const zoom = 1.04 + frame * 0.0012
   return (
     <div style={{ position: 'absolute', right: 46, top: atas, width: 480, padding: '18px 18px 0', background: '#FFFFFF', borderRadius: 10, boxShadow: '0 18px 0 rgba(0,0,0,0.22)', border: `5px solid ${p.nama === 'hitam' ? '#F2F2F2' : '#151515'}`, transform: `translateX(${(1 - m) * 620}px) rotate(${miring * m + (1 - m) * 14}deg)` }}>
-      <div style={{ width: '100%', height: 340, overflow: 'hidden', borderRadius: 4, background: '#DDD' }}>
+      <div style={{ width: '100%', height: 300, overflow: 'hidden', borderRadius: 4, background: '#DDD' }}>
         <Img src={staticFile(src)} style={{ width: '100%', height: '100%', objectFit: 'cover', transform: `scale(${zoom})` }} />
       </div>
       <div style={{ height: 50, display: 'flex', alignItems: 'center', fontFamily: 'JetBrains Mono', fontWeight: 700, fontSize: 20, color: '#555', letterSpacing: 1 }}>{/foto|\/wm\d/.test(src) ? 'REAL PHOTO' : 'AI ILLUSTRATION'}</div>
@@ -276,27 +267,104 @@ const KartuFoto = ({ src, atas, miring, p }: { src: string; atas: number; miring
   )
 }
 
-/** 1-3 emoji kecil yang muncul bergantian lalu melayang naik-turun di ruang kosong. */
-const IkonMelayang = ({ ikon, atas, adaFoto, mulai, kunci }: { ikon: string[]; atas: number; adaFoto: boolean; mulai: number; kunci: string }) => {
+/** Adegan terakhir = kartu payoff: sinar berputar pelan di belakang peraga dan konfeti jatuh. */
+const WARNA_KONFETI = ['#FFD43B', '#4DD4FF', '#7CFF6B', '#FF7AC6', '#FF5A36']
+const Sorak = ({ p, kunci, pusat }: { p: Palet; kunci: string; pusat: number }) => {
+  const frame = useCurrentFrame()
+  const muncul = interpolate(frame, [0, 10], [0, 1], jepit)
+  return (
+    <AbsoluteFill>
+      <div style={{ position: 'absolute', left: 540 - 1300, top: pusat - 1300, width: 2600, height: 2600, borderRadius: '50%', opacity: 0.28 * muncul, background: `repeating-conic-gradient(${p.aksen} 0deg 8deg, transparent 8deg 22.5deg)`, transform: `rotate(${frame * 0.25}deg)` }} />
+      {Array.from({ length: 70 }, (_, i) => {
+        const acak = (s: string) => random(`${kunci}k${i}${s}`)
+        const y = -60 - acak('y') * 700 + frame * (9 + acak('v') * 8)
+        if (y > 1960) return null
+        return <div key={i} style={{ position: 'absolute', left: acak('x') * 1080 + Math.sin(frame / 9 + i) * 24, top: y, width: 22, height: 12, borderRadius: 2, background: WARNA_KONFETI[i % WARNA_KONFETI.length], transform: `rotate(${acak('r') * 360 + frame * (4 + acak('s') * 6)}deg)` }} />
+      })}
+    </AbsoluteFill>
+  )
+}
+
+/**
+ * Pil label dengan garis putus-putus ke isi peraga ("MAGNET", "PEGAS" di video referensi).
+ * Penanda pertama di kiri bawah menunjuk ke kiri atas peraga, yang kedua di kanan atas menunjuk ke kanan bawah.
+ */
+type Kotak = { x: number; y: number; w: number; h: number }
+const Penanda = ({ teks, ke, kotak, p }: { teks: string; ke: number; kotak: Kotak; p: Palet }) => {
   const frame = useCurrentFrame()
   const { fps } = useVideoConfig()
-  // Tempat kosong berbeda tergantung ada foto atau tidak (lihat susunan di Layar).
-  const tempat = adaFoto
-    ? [{ x: 90, y: atas + 380 }, { x: 300, y: atas + 500 }, { x: 900, y: atas - 80 }]
-    : [{ x: 120, y: atas + 530 }, { x: 860, y: atas + 560 }, { x: 900, y: atas - 80 }]
+  const m = spring({ frame, fps, config: { damping: 11, stiffness: 190 } })
+  const garis = interpolate(frame, [4, 14], [0, 1], jepit)
+  const lebar = teks.length * 19 + 48
+  const pil = ke === 0 ? { x: kotak.x + 10, y: kotak.y + kotak.h * 0.72 } : { x: kotak.x + kotak.w - lebar - 10, y: kotak.y - 10 }
+  const tuju = ke === 0 ? { x: kotak.x + kotak.w * 0.3, y: kotak.y + kotak.h * 0.35 } : { x: kotak.x + kotak.w * 0.68, y: kotak.y + kotak.h * 0.55 }
+  const dari = { x: pil.x + lebar / 2, y: ke === 0 ? pil.y : pil.y + 52 }
+  const ujung = { x: dari.x + (tuju.x - dari.x) * garis, y: dari.y + (tuju.y - dari.y) * garis }
+  const awas = teks.trim().endsWith('!')
   return (
     <>
-      {ikon.slice(0, 3).map((e, i) => {
-        const m = spring({ frame: frame - mulai - i * 7, fps, config: { damping: 9, stiffness: 170 } })
-        const ayun = Math.sin((frame + i * 20) / 14) * 12
-        const putar = (random(`${kunci}i${i}`) - 0.5) * 30
-        return (
-          <div key={i} style={{ position: 'absolute', left: tempat[i].x, top: tempat[i].y + ayun, fontSize: i === 2 ? 80 : 110, lineHeight: 1, transform: `scale(${m}) rotate(${putar + Math.sin(frame / 20 + i) * 6}deg)`, filter: 'drop-shadow(0 8px 0 rgba(0,0,0,0.18))' }}>
-            {e}
-          </div>
-        )
-      })}
+      <svg width={1080} height={1920} style={{ position: 'absolute', inset: 0, overflow: 'visible' }}>
+        <line x1={dari.x} y1={dari.y} x2={ujung.x} y2={ujung.y} stroke="#151515" strokeWidth={5} strokeDasharray="4 10" strokeLinecap="round" />
+        <circle cx={tuju.x} cy={tuju.y} r={11 * interpolate(frame, [12, 18], [0, 1], jepit)} fill={awas ? p.aksen : KUNING} stroke="#151515" strokeWidth={5} />
+      </svg>
+      <div style={{ position: 'absolute', left: pil.x, top: pil.y, width: lebar, height: 52, display: 'flex', alignItems: 'center', justifyContent: 'center', borderRadius: 99, background: awas ? p.aksen : '#FFFFFF', color: awas ? p.tintaAksen : '#151515', border: '5px solid #151515', fontFamily: 'Montserrat', fontWeight: 900, fontSize: 26, letterSpacing: 1, whiteSpace: 'nowrap', transform: `scale(${m})`, boxShadow: '0 6px 0 rgba(0,0,0,0.25)' }}>
+        {teks.toUpperCase()}
+      </div>
     </>
+  )
+}
+
+/**
+ * Meter berjalan lintas adegan (seperti suhu panci di video referensi): di awal tiap adegan angkanya
+ * menghitung dari nilai adegan sebelumnya ke nilai baru, bar ikut, dan chip status berganti sambil memantul.
+ */
+const MeterBerjalan = ({ meter, rencana, p, total }: { meter: NonNullable<PropsShort['naskah']['meter']>; rencana: Rencana[]; p: Palet; total: number }) => {
+  const frame = useCurrentFrame()
+  const { fps } = useVideoConfig()
+  const ke = Math.max(0, rencana.findLastIndex((r) => frame >= r.dari))
+  const r = rencana[ke]
+  const tujuan = meter.nilai[ke] ?? meter.nilai.at(-1) ?? 0
+  const asal = ke === 0 ? tujuan : (meter.nilai[ke - 1] ?? tujuan)
+  const t = halus(interpolate(frame - r.dari - (r.reaksi ? LAMA_REAKSI : 0), [0, Math.min(45, Math.max(15, r.lama * 0.5))], [0, 1], jepit))
+  const nilai = asal + (tujuan - asal) * t
+  const desimal = Math.max(0, ...meter.nilai.map((v) => (String(v).split('.')[1] ?? '').length))
+  // Tanpa pemisah ribuan di bawah 10.000, supaya tahun tetap tertulis 1968, bukan 1,968.
+  const maks = Math.max(1, ...meter.nilai.map(Math.abs))
+  const teks = nilai.toLocaleString('en-US', { minimumFractionDigits: desimal, maximumFractionDigits: desimal, useGrouping: maks >= 10000 })
+  // Bar dari nilai terkecil ke terbesar di video ini (tahun 1968-1980 tetap terlihat bergerak), minimal 8% supaya tidak hilang.
+  const bawah = Math.min(...meter.nilai)
+  const atas = Math.max(...meter.nilai)
+  const isiBar = atas === bawah ? 1 : 0.08 + 0.92 * Math.max(0, Math.min(1, (nilai - bawah) / (atas - bawah)))
+  const status = meter.status[ke] ?? ''
+  const pantul = ke === 0 ? 1 : spring({ frame: frame - r.dari, fps, config: { damping: 9, stiffness: 200 } })
+  const habis = total - Math.round(PENUTUP_DETIK * fps)
+  const opasitas = interpolate(frame, [habis - 4, habis], [1, 0], jepit)
+  const awas = status.trim().endsWith('!')
+  return (
+    <div style={{ position: 'absolute', left: KIRI, right: KIRI, top: METER_ATAS, opacity: opasitas, color: p.tinta }}>
+      <div style={{ fontFamily: 'Montserrat', fontWeight: 900, fontSize: 26, letterSpacing: 3, opacity: 0.7 }}>{meter.label.toUpperCase()}</div>
+      <div style={{ display: 'flex', alignItems: 'center', gap: 18, height: 116 }}>
+        <span style={{ fontFamily: 'JetBrains Mono', fontWeight: 700, fontSize: 104, lineHeight: 1, color: awas ? p.aksen : p.tinta }}>{teks}</span>
+        <span style={{ fontFamily: 'Montserrat', fontWeight: 900, fontSize: 36, alignSelf: 'flex-end', marginBottom: 18 }}>{meter.satuan}</span>
+        <span style={{ marginLeft: 'auto', padding: '8px 22px', borderRadius: 99, background: awas ? p.aksen : p.tinta, color: awas ? p.tintaAksen : p.latar, fontFamily: 'Montserrat', fontWeight: 900, fontSize: 28, letterSpacing: 2, transform: `scale(${pantul})` }}>{status.toUpperCase()}</span>
+      </div>
+      <div style={{ height: 16, borderRadius: 99, background: p.tinta, opacity: 0.15 }} />
+      <div style={{ marginTop: -16, height: 16, borderRadius: 99, background: p.aksen, width: `${isiBar * 100}%` }} />
+    </div>
+  )
+}
+
+/** Label bab di samping logo sepanjang video ("● POST-IT ORIGIN"), hilang saat kartu penutup. */
+const Kicker = ({ teks, p, total }: { teks: string; p: Palet; total: number }) => {
+  const frame = useCurrentFrame()
+  const { fps } = useVideoConfig()
+  const habis = total - Math.round(PENUTUP_DETIK * fps)
+  const opasitas = interpolate(frame, [habis - 4, habis], [0.8, 0], jepit)
+  return (
+    <div style={{ position: 'absolute', left: 184, top: 74, display: 'flex', alignItems: 'center', gap: 14, fontFamily: 'Montserrat', fontWeight: 900, fontSize: 30, letterSpacing: 3, color: p.tinta, opacity: opasitas, whiteSpace: 'nowrap' }}>
+      <span style={{ width: 16, height: 16, borderRadius: 99, background: p.aksen }} />
+      {teks.toUpperCase()}
+    </div>
   )
 }
 
@@ -361,9 +429,12 @@ const Narator = ({ naskah, rencana, kata, p }: { naskah: PropsShort['naskah']; r
   )
 }
 
-/** Subtitle: 3 kata sekaligus, huruf tebal besar, kata yang sedang diucapkan disorot. Potongan baru memantul masuk. */
+/**
+ * Subtitle di tengah: 3 kata sekaligus, KAPITAL tebal dengan garis tepi gelap (terbaca di latar warna apa pun),
+ * kata yang sedang diucapkan kuning. Potongan baru memantul masuk.
+ */
 const PER_POTONG = 3
-const CaptionMini = ({ kata, p }: { kata: Kata[]; p: Palet }) => {
+const Subtitle = ({ kata }: { kata: Kata[] }) => {
   const frame = useCurrentFrame()
   const { fps } = useVideoConfig()
   const t = frame / fps
@@ -372,13 +443,12 @@ const CaptionMini = ({ kata, p }: { kata: Kata[]; p: Palet }) => {
   if (terakhir < 0) return null
   const awal = Math.floor(terakhir / PER_POTONG) * PER_POTONG
   const masuk = spring({ frame: frame - Math.round(kata[awal].mulai * fps), fps, config: { damping: 12, stiffness: 220 } })
-  const gelap = p.nama === 'krem'
   return (
-    <div style={{ position: 'absolute', left: 300, width: 640, top: AVATAR_ATAS + 46, display: 'flex', flexWrap: 'wrap', gap: '6px 10px', alignItems: 'center', transform: `scale(${0.85 + 0.15 * masuk})`, transformOrigin: 'left center' }}>
+    <div style={{ position: 'absolute', left: 50, right: 50, top: SUBTITLE_ATAS, display: 'flex', flexWrap: 'wrap', justifyContent: 'center', gap: '0 24px', transform: `scale(${0.8 + 0.2 * masuk})` }}>
       {kata.slice(awal, awal + PER_POTONG).map((k, i) => {
         const sedang = awal + i === aktif
         return (
-          <span key={i} style={{ padding: '4px 14px', borderRadius: 12, fontFamily: 'Poppins', fontWeight: 600, fontSize: 58, lineHeight: 1.15, background: sedang ? p.aksen : gelap ? 'rgba(0,0,0,0.08)' : 'rgba(0,0,0,0.3)', color: sedang ? p.tintaAksen : p.tinta, opacity: awal + i > terakhir ? 0.5 : 1, transform: sedang ? 'translateY(-4px)' : undefined }}>
+          <span key={i} style={{ fontFamily: 'Montserrat', fontWeight: 900, fontSize: 76, lineHeight: 1.15, textTransform: 'uppercase', color: sedang ? KUNING : '#FFFFFF', WebkitTextStroke: '14px #151515', paintOrder: 'stroke fill', textShadow: '0 7px 0 rgba(0,0,0,0.35)', opacity: awal + i > terakhir ? 0.55 : 1, transform: sedang ? 'translateY(-5px)' : undefined, display: 'inline-block' }}>
             {k.kata.replace(/[.,!?;:]+$/, '')}
           </span>
         )
@@ -388,7 +458,7 @@ const CaptionMini = ({ kata, p }: { kata: Kata[]; p: Palet }) => {
 }
 
 /** Efek suara adegan: tiap baris muncul, kejadian di alat peraga, sapuan, dan kartu reaksi. */
-const SuaraLayar = ({ r }: { r: Rencana }) => {
+const SuaraLayar = ({ r, terakhir }: { r: Rencana; terakhir: boolean }) => {
   const efek: EfekPeraga[] = [
     ...r.baris.map((b, i) => ({ frame: r.mulaiBaris[i], sfx: b.besar ? 'pop' : 'swipe', volume: b.besar ? 0.24 : 0.16 })),
     ...jadwalPeraga(r.a.peraga ?? 'ikon', r.a.peraga_isi ?? '').map((e) => ({ ...e, frame: e.frame + r.mulaiPeraga })),
@@ -397,6 +467,8 @@ const SuaraLayar = ({ r }: { r: Rencana }) => {
     // Hook: satu hentakan di frame 0 (efek baris dan peraga adegan ini terjadi sebelum video mulai).
     ...(r.n === 0 ? [{ frame: 0, sfx: 'pop', volume: 0.3 }] : []),
     ...(r.reaksi ? [{ frame: 0, sfx: 'boom', volume: 0.5 }, { frame: LAMA_REAKSI - 5, sfx: 'whoosh', volume: 0.35 }] : []),
+    ...(terakhir ? [{ frame: 2, sfx: 'kilau', volume: 0.35 }] : []),
+    ...(r.a.penanda ?? []).slice(0, 2).map((_, i) => ({ frame: r.mulaiPeraga + 14 + i * 10, sfx: 'tik', volume: 0.25 })),
   ].filter((e) => e.frame >= 0 && e.frame < r.lama)
   return (
     <>

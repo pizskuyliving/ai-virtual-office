@@ -53,6 +53,8 @@ export function cekAngkaLayar(n: Naskah, riset: string): string[] {
     const tampil = [
       ...(a.layar ?? []).map((t) => ({ di: 'layar', t })),
       { di: 'peraga_isi', t: a.peraga_isi ?? '' },
+      ...(a.penanda ?? []).map((t) => ({ di: 'penanda', t })),
+      ...(n.meter ? [{ di: 'meter.nilai', t: String(n.meter.nilai[i] ?? '') }] : []),
     ]
     for (const { di, t } of tampil) {
       for (const x of angkaDi(t)) {
@@ -60,5 +62,12 @@ export function cekAngkaLayar(n: Naskah, riset: string): string[] {
       }
     }
   })
+  const m = n.meter
+  if (m) {
+    if (m.nilai.length !== n.adegan.length || m.status.length !== n.adegan.length) masalah.push(`meter: nilai dan status harus tepat ${n.adegan.length} (satu per adegan)`)
+    for (const x of angkaDi(`${m.label} ${m.satuan} ${m.status.join(' ')}`)) {
+      if (!dariRiset.has(x)) masalah.push(`meter: angka "${x}" di label/satuan/status tidak ada di riset`)
+    }
+  }
   return masalah
 }
