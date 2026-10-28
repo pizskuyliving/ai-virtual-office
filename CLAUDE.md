@@ -1,0 +1,45 @@
+# AI Virtual Office (Brain Bites Facts)
+
+Pipeline YouTube Shorts otomatis untuk channel **Brain Bites Facts** (@brainbites60s, konten bahasa Inggris, target global).
+Pemilik: Pizskuy. Kode, komentar, dan pesan commit memakai Bahasa Indonesia.
+
+## Alur kerja
+- Edit di laptop (folder ini) → commit → `git push origin main` → di server jalankan `sudo office-update`.
+- Server: VPS `/opt/ai-virtual-office`, service `ai-virtual-office`, dashboard https://bytex-office.duckdns.org.
+- Server hanya untuk baca log. Jangan mengedit file di sana. Deploy key server tetap read-only. File satpam tetap milik root.
+- Cek tipe sebelum commit: `npx tsc --noEmit -p .`
+
+## Susunan
+- `src/server.ts`: dashboard Express + orchestrator. Tahap: riset → naskah → suara → ilustrasi → animasi → qc → paket → bos → youtube → cekyt → sosmed (`src/orchestrator.ts`).
+- `src/agen/`: satu agen per tahap. Format cerita: `naskah-cerita.ts` (Sekar) dan `pelukis.ts` (Laras, menggambar SVG per shot).
+- `src/claude.ts`: `tanyaClaude` dengan `CLAUDE_MODE=cli` (`claude -p`, login Pro/Max) atau `api`. Effort per panggilan: `EFFORT_NASKAH` dan `EFFORT_PELUKIS` bawaannya high.
+- `remotion/cerita/`: komposisi `Cerita` 1080x1920 @30fps.
+  - `Cerita.tsx`: garis waktu, HUD, subtitle, layar tebakan, penghitung.
+  - `Lukisan.tsx`: menggerakkan SVG Pelukis lewat atribut data-masuk, data-kata, data-hilang, data-gerak, data-pusat.
+  - `Set.tsx` dan `Ruang.tsx`: set bawaan, hanya cadangan.
+  - `Boneka.tsx`: tokoh.
+- `src/pustaka-suara.ts`: efek dan musik (Freesound + ElevenLabs).
+- `src/agen/dua-suara.ts`: suara tokoh dalam kutipan.
+- `src/agen/retensi.ts`: YouTube Analytics.
+- Render uji di laptop/server: `npx remotion render remotion/index.ts Cerita out.mp4 --props=props.json --public-dir=remotion/public --gl=angle`
+
+## Aturan pemilik (wajib)
+- **Aset:** jangan membuat latar atau aset gambar buatan tangan di renderer. Agen (Pelukis) yang menggambar aset baru untuk setiap video, supaya tiap video berbeda. Perbaiki prompt dan kosakata animasi Pelukis, bukan menambah gambar jadi.
+- **Durasi:** maksimal 90 detik total, termasuk jeda tebakan dan penutup. Ini batas, bukan target.
+- **Fakta:** hanya dari riset bersumber (minimal 2 situs). QC memeriksa ulang.
+- **Referensi:** tiru tekniknya saja, jangan konten atau merek dari video referensi (Lembur, TikTok dll).
+- **Kunci dan rahasia:** jangan pernah meminta atau menulis rahasia (.env, `rahasia/`, token DuckDNS, client secret, kunci SSH). Pemilik mengetiknya sendiri di server.
+- **Layanan yang tidak dipakai:** fal.ai tidak dipakai. Image/video generation dilewati. YouTube Audio Library tidak boleh di-scrape.
+- **Bos:** setiap video tetap disetujui Bos di dashboard sebelum tayang.
+- **Commit:** author `Pizskuy <pizskuyliving@gmail.com>`. Jangan menulis nama atau versi model di file repo.
+
+## Status terakhir (28 Okt 2026)
+- Format aktif adalah cerita pilihan: hook, cerita, keputusan, jawaban, twist.
+- Setiap shot sekarang digambar oleh Pelukis dari kolom `visual` naskah. Kolom `angka` menampilkan penghitung besar.
+- Sudah diuji 3 shot dan berhasil (sekitar 4,5 menit untuk menggambar 3 shot).
+- Belum diuji di produksi:
+  - video penuh dari Pelukis;
+  - tombol efek dan musik ElevenLabs di Pustaka;
+  - analitik setelah YouTube disambung ulang;
+  - dua suara dalam pemakaian nyata.
+- Dashboard punya tombol "Tarik & buat ulang" untuk video terjadwal: video dihapus dari YouTube lalu naskahnya dibuat ulang. Tombol ini tidak memakai jatah ide.
