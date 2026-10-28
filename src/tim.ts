@@ -132,9 +132,10 @@ export function rekrut(data: z.infer<typeof Rekrut>) {
 export function ubahTugas(id: string, data: Pick<z.infer<typeof Rekrut>, 'peran' | 'tugas' | 'ubah'>) {
   const p = rekrutan().find((x) => x.id === id)
   if (!p) throw new Error('Rekrutan tidak ada')
+  // Lepas dulu, selagi jenis tugas lama masih tersimpan: tujuan video ditentukan dari situ.
+  lepasVideo(id)
   // Tugas berubah = harus uji coba lagi sebelum bekerja di video sungguhan.
   db.prepare("UPDATE profil SET peran = ?, tugas = ?, ubah = ?, status = 'uji', uji = NULL WHERE id = ?").run(data.peran, data.tugas, data.ubah, id)
-  lepasVideo(id)
 }
 
 export function aturStatus(id: string, status: 'aktif' | 'istirahat') {
@@ -178,13 +179,19 @@ export function tahapBerikut(dari: string, ke: string) {
   return ke
 }
 
-/** Video yang menunggu rekrutan yang tidak aktif lagi langsung lanjut: belum ada paket = ke Suara, sudah ada = ke Meja Bos. */
+/**
+ * Video yang menunggu rekrutan yang tidak aktif lagi langsung lanjut ke tujuan rekrutan itu (pengedit naskah = Suara).
+ * Bukan dari ada/tidaknya paket: video yang ditolak atau ditarik masih menyimpan paket lama.
+ */
 export function lepasVideo(id?: string) {
-  const aktif = new Set(rekrutan('aktif').map((r) => r.id))
+  const semua = rekrutan()
+  const aktif = new Set(semua.filter((r) => r.status === 'aktif').map((r) => r.id))
   const rows = db.prepare("SELECT id, tahap, paket FROM video WHERE tahap LIKE 'rekrut%' AND status != 'jalan'").all() as { id: number; tahap: string; paket: string | null }[]
   for (const v of rows) {
     if (id ? v.tahap !== id : aktif.has(v.tahap)) continue
-    db.prepare("UPDATE video SET tahap = ?, status = 'antri' WHERE id = ?").run(v.paket ? 'bos' : 'suara', v.id)
+    const r = semua.find((x) => x.id === v.tahap)
+    const ke = (r?.ubah && UBAH[r.ubah].sebelum) || (v.paket ? 'bos' : 'suara')
+    db.prepare("UPDATE video SET tahap = ?, status = 'antri' WHERE id = ?").run(ke, v.id)
   }
 }
 

@@ -58,7 +58,10 @@ async function jalankanPekerja(tahap: string) {
       catat(v.id, p.nama, `gagal ${tahap} (percobaan ${coba}): ${pesan}`)
       await jeda(15000)
     } finally {
-      setAgen(p.nama, tahap, 'istirahat', null)
+      // Satu nama bisa memegang dua tahap (Sekar: naskah + paket, Yoga: youtube + cekyt): istirahat hanya kalau tahap lainnya juga diam.
+      const milik = Object.keys(PEKERJA).filter((t) => PEKERJA[t].nama === p.nama)
+      const lain = db.prepare(`SELECT id FROM video WHERE status = 'jalan' AND tahap IN (${milik.map(() => '?').join(', ')}) LIMIT 1`).get(...milik) as { id: number } | undefined
+      setAgen(p.nama, tahap, lain ? 'bekerja' : 'istirahat', lain?.id ?? null)
     }
   }
 }

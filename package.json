@@ -2,19 +2,20 @@
   "name": "ai-virtual-office",
   "private": true,
   "type": "module",
-  "engines": { "node": ">=22.13" },
+  "engines": {
+    "node": ">=22.13"
+  },
   "scripts": {
     "start": "tsx --env-file=.env src/server.ts",
     "tambah": "tsx --env-file=.env src/tambah.ts",
-    "login-youtube": "tsx --env-file=.env src/login-youtube.ts",
     "repliz-akun": "tsx --env-file=.env src/repliz-akun.ts",
     "preview": "remotion studio remotion/index.ts --public-dir=remotion/public",
     "cek": "tsc --noEmit",
+    "tes": "tsx --test src/alur.test.ts",
     "satpam": "node deploy/satpam/buat-settings.mjs kantor/satpam.settings.json"
   },
   "dependencies": {
     "@anthropic-ai/sdk": "0.135.0",
-    "@google-cloud/local-auth": "3.0.1",
     "@remotion/bundler": "4.0.536",
     "@remotion/cli": "4.0.536",
     "@remotion/renderer": "4.0.536",

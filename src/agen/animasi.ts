@@ -38,7 +38,12 @@ export async function agenAnimasi(v: Video) {
   const gambar = cerita ? [] : ((inputProps as PropsShort).gambar ?? [])
 
   const serveUrl = await ambilBundle()
-  // Bundle dibuat sekali; audio baru disalin ke folder public di dalam bundle itu.
+  // Bundle dibuat sekali; file baru (audio, musik, gambar) disalin ke folder public di dalam bundle itu.
+  const salin = (f: string) => {
+    const tujuan = join(serveUrl, 'public', f)
+    mkdirSync(dirname(tujuan), { recursive: true })
+    copyFileSync(join('remotion/public', f), tujuan)
+  }
   if (v.audio_path) {
     // Narasi dari sebelum olah suara ada (Render ulang video lama): olah sekarang, tanpa membuat suara baru.
     try {
@@ -46,9 +51,7 @@ export async function agenAnimasi(v: Video) {
     } catch (e) {
       catat(v.id, 'Bayu', `olah suara dilewati: ${e instanceof Error ? e.message.slice(0, 200) : e}`)
     }
-    const tujuan = join(serveUrl, 'public', v.audio_path)
-    mkdirSync(dirname(tujuan), { recursive: true })
-    copyFileSync(join('remotion/public', v.audio_path), tujuan)
+    salin(v.audio_path)
   }
   // Musik bertema dibuat saat dibutuhkan, jadi belum ada di bundle: salin juga.
   // Rekaman pustaka (Freesound, musik unggahan Bos) juga disalin, hanya yang dipakai video ini.
@@ -57,20 +60,10 @@ export async function agenAnimasi(v: Video) {
     const pilihan = pilihSuara(v.id, naskah.musik, temaDari(naskah))
     p.suara = pilihan.suara
     p.musik = pilihan.musik
-    const salin = [...Object.values(pilihan.suara), pilihan.musik ?? siapkanMusik(naskah.musik, temaDari(naskah))]
-    for (const f of salin) {
-      const tujuan = join(serveUrl, 'public', f)
-      mkdirSync(dirname(tujuan), { recursive: true })
-      copyFileSync(join('remotion/public', f), tujuan)
-    }
+    for (const f of [...Object.values(pilihan.suara), pilihan.musik ?? siapkanMusik(naskah.musik, temaDari(naskah))]) salin(f)
   }
   // Gambar dari Ilustrator juga disalin ke bundle, sama seperti audio.
-  for (const g of gambar) {
-    if (!g) continue
-    const tujuan = join(serveUrl, 'public', g)
-    mkdirSync(dirname(tujuan), { recursive: true })
-    copyFileSync(join('remotion/public', g), tujuan)
-  }
+  for (const g of gambar) if (g) salin(g)
   // Mode grafis 'angle' merender gambar vektor ~20x lebih cepat daripada 'swangle' di CPU tanpa GPU.
   // Kalau gagal di server tertentu, ulangi sekali dengan 'swangle' (atau atur RENDER_GL di .env).
   const gl = (process.env.RENDER_GL || 'angle') as 'angle' | 'swangle'

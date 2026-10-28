@@ -449,6 +449,7 @@ export function fileMusik(emosi: string, nama: string) {
 }
 
 export function hapusMusik(emosi: string, nama: string) {
+  if (!(MUSIK as readonly string[]).includes(emosi)) throw new Error('emosi tidak dikenal')
   const n = amanNama(nama)
   rmSync(join(FOLDER, 'musik', emosi, `${n}.wav`), { force: true })
   rmSync(join(ASLI_MUSIK, emosi, `${n}.mp3`), { force: true })

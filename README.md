@@ -25,7 +25,6 @@ src/
   db.ts             SQLite (data/studio.db): tabel video, agen, log
   agen/*.ts         satu file per agen
   tambah.ts         tambah ide dari terminal
-  login-youtube.ts  login Google sekali, simpan token
   studio.ts         alat kerja manajer (dipanggil lewat kantor/bin/studio)
   gaya.ts           aturan gaya dari revisi Bos (data/aturan-gaya.md)
 kantor/

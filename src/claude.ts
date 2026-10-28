@@ -1,6 +1,6 @@
 import Anthropic from '@anthropic-ai/sdk'
 import { spawn } from 'node:child_process'
-import { mkdtempSync } from 'node:fs'
+import { mkdtempSync, rmSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { z } from 'zod'
@@ -75,15 +75,16 @@ async function lewatCliSekali(t: Tanya<z.ZodType>, skema: Record<string, unknown
 
   const keluaran = await new Promise<string>((selesai, gagal) => {
     // Prompt lewat stdin, bukan argumen: aman dari masalah tanda kutip di Windows.
-    const p = spawn(process.env.CLAUDE_BIN || 'claude', args, { cwd: folder, shell: false })
+    // Batas 20 menit: claude yang macet (jaringan, login habis) dimatikan, lalu orchestrator mencoba ulang.
+    const p = spawn(process.env.CLAUDE_BIN || 'claude', args, { cwd: folder, shell: false, timeout: 20 * 60_000 })
     let out = ''
     let err = ''
     p.stdout.on('data', (d) => (out += d))
     p.stderr.on('data', (d) => (err += d))
     p.on('error', gagal)
-    p.on('close', (kode) => (kode === 0 ? selesai(out) : gagal(new Error(`claude keluar dengan kode ${kode}: ${err.slice(0, 500)}`))))
+    p.on('close', (kode, sinyal) => (kode === 0 ? selesai(out) : gagal(new Error(`claude keluar dengan kode ${kode ?? sinyal}: ${err.slice(0, 500)}`))))
     p.stdin.end(t.pesan)
-  })
+  }).finally(() => rmSync(folder, { recursive: true, force: true }))
   const hasil = JSON.parse(keluaran)
   if (hasil.is_error) throw new Error(`claude -p gagal: ${String(hasil.result).slice(0, 500)}`)
   return hasil.structured_output ?? ambilJson(hasil.result)

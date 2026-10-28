@@ -8,7 +8,9 @@ export async function agenAnalis() {
   if (!rows.length) return
   const total = () => (db.prepare('SELECT COALESCE(SUM(views), 0) AS n FROM video').get() as { n: number }).n
   const sebelum = total()
-  setAgen('Tari', 'analis', 'bekerja', null)
+  // Tari juga memegang QC: jangan timpa keadaannya selagi QC jalan.
+  const qcJalan = () => !!db.prepare("SELECT 1 FROM video WHERE tahap = 'qc' AND status = 'jalan'").get()
+  if (!qcJalan()) setAgen('Tari', 'analis', 'bekerja', null)
   try {
     for (let i = 0; i < rows.length; i += 50) {
       const potong = rows.slice(i, i + 50)
@@ -23,6 +25,6 @@ export async function agenAnalis() {
   } catch (e) {
     catat(null, 'Tari', `gagal ambil views: ${e}`)
   } finally {
-    setAgen('Tari', 'analis', 'istirahat', null)
+    if (!qcJalan()) setAgen('Tari', 'analis', 'istirahat', null)
   }
 }
