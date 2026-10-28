@@ -3,10 +3,12 @@ import { db, catat, type Video } from '../db.ts'
 import type { Naskah } from '../../remotion/tipe.ts'
 import { miripTeks } from '../kemiripan.ts'
 import { adalahCerita } from '../format.ts'
-import { buatLukisan } from './pelukis.ts'
+import { buatLukisan, buatLukisanBedah } from './pelukis.ts'
+import type { Lukisan } from '../../remotion/cerita/tipe.ts'
 import { cariFoto, cloudflareAktif, gambarCloudflare, unduh } from '../foto.ts'
 
-// Agen Ilustrator: satu gambar per adegan.
+// Agen Ilustrator: satu gambar per adegan. Bedah Topik: digambar Pelukis (SVG baru per video, lihat pelukis.ts).
+// Tipografi, dan cadangan Bedah Topik untuk adegan yang gagal digambar:
 // - Tanpa FAL_KEY (default): foto asli gratis, dicari berurutan (lihat src/foto.ts): Wikimedia, NASA atau
 //   The Met sesuai jenis foto, lalu Pexels. Kalau semua kosong: gambar AI gratis Cloudflare (kalau key-nya ada).
 //   Kredit foto disimpan dan ditempel di deskripsi YouTube.
@@ -65,16 +67,26 @@ export async function agenIlustrator(v: Video) {
     catat(v.id, 'Laras', `menggambar ${jadi} dari ${lukisan.length} adegan baru`)
     return { gambar: JSON.stringify(lukisan), tahap: 'animasi' }
   }
+  // Bedah Topik: Pelukis menggambar ilustrasi baru per adegan, jadi tiap video punya aset sendiri.
+  // Foto hanya cadangan untuk adegan yang gagal digambar. Tipografi biasa: foto untuk semua adegan.
+  const bedah = naskah.format === 'bedah'
+  const lukisan = bedah ? await buatLukisanBedah(v, naskah) : naskah.adegan.map(() => null)
+  if (bedah) catat(v.id, 'Laras', `menggambar ${lukisan.filter(Boolean).length} dari ${lukisan.length} adegan baru`)
   const pakaiFal = Boolean(process.env.FAL_KEY)
   mkdirSync('remotion/public/gambar', { recursive: true })
   const dipakai = new Set<number>()
   const fotoDipakai = new Set<string>()
-  const hasil: (string | null)[] = []
+  const hasil: (string | Lukisan | null)[] = []
   const kredit = new Set<string>()
   let baru = 0
   let ulang = 0
 
   for (const [i, a] of naskah.adegan.entries()) {
+    const gambarPelukis = lukisan[i]
+    if (gambarPelukis) {
+      hasil.push(gambarPelukis)
+      continue
+    }
     // Kunci pustaka dibedakan supaya foto Wikimedia tidak tertukar dengan gambar fal.ai.
     const kueri = (pakaiFal ? a.ilustrasi : a.foto)?.trim() ?? ''
     if (!kueri) {
@@ -128,6 +140,6 @@ export async function agenIlustrator(v: Video) {
       hasil.push(null)
     }
   }
-  catat(v.id, 'Laras', `${baru} gambar baru, ${ulang} dipakai ulang dari pustaka (${pakaiFal ? 'fal.ai' : 'foto gratis'})`)
+  if (baru + ulang) catat(v.id, 'Laras', `cadangan: ${baru} gambar baru, ${ulang} dipakai ulang dari pustaka (${pakaiFal ? 'fal.ai' : 'foto gratis'})`)
   return { gambar: JSON.stringify(hasil), kredit: kredit.size ? JSON.stringify([...kredit]) : null, tahap: 'animasi' }
 }

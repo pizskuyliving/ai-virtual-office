@@ -1,4 +1,5 @@
 import { z } from 'zod'
+import type { Lukisan } from './cerita/tipe'
 
 // Daftar ini adalah "kostum dan panggung" yang sudah digambar di remotion/Adegan.tsx.
 // Penulis naskah hanya boleh memilih dari sini, supaya animasi bisa dibuat otomatis.
@@ -32,7 +33,7 @@ export const Adegan = z.strictObject({
     .array(z.string().max(18))
     .max(2)
     .optional()
-    .describe('Biasanya kosong. Paling banyak di 2 adegan per video: 1 label KAPITAL pendek yang menamai apa yang terlihat di foto adegan ini, mis. "SCARASSON CAVE". Hanya label pertama yang tampil'),
+    .describe('0-2 label KAPITAL pendek yang menamai bagian penting di gambar adegan ini, mis. "MAGNET". Dipakai Pelukis sebagai label bergaris penunjuk (atau stiker di foto cadangan)'),
   // Tidak ditampilkan lagi (emoji melayang dibuang dari gaya tipografi); tetap diterima supaya naskah lama lolos validasi.
   ikon: z.array(z.string()).max(3).optional().describe('Kosongkan'),
   latar: z.enum(LATAR),
@@ -40,7 +41,7 @@ export const Adegan = z.strictObject({
   suasana: z.enum(SUASANA).describe('Rasa adegan ini: kejutan (fakta mengejutkan), misteri, serius, lucu, tenang, atau senang'),
   properti: z.string().describe('Satu benda penting di adegan, ditulis sebagai 1 emoji, mis. 🧲'),
   tahun: z.string().describe('Tahun kejadian, mis. 1941, atau kosong'),
-  ilustrasi: z.string().describe('Dalam bahasa Inggris: tempat, era, benda, dan suasana untuk gambar latar adegan ini. Tanpa orang, tanpa tulisan. Contoh: 1940s radar laboratory, glowing vacuum tubes, warm evening light'),
+  ilustrasi: z.string().describe('Arahan gambar untuk Pelukis (bahasa Inggris): objek utama video ini di adegan ini (utuh, dibelah, diperbesar, dibandingkan, atau berubah keadaan), dan apa yang bergerak saat narasi diucapkan. Contoh: cutaway of the rice cooker, inner pot with boiling water, magnet thermostat under the pot glowing'),
 })
 
 /** Satu besaran yang berubah sepanjang video (suhu, tahun, jumlah), tampil sebagai angka berjalan di bawah judul. */
@@ -53,6 +54,8 @@ export const Meter = z.strictObject({
 
 export const Naskah = z.strictObject({
   judul: z.string(),
+  // Diisi kode, bukan AI: 'bedah' = format Bedah Topik (ilustrasi Pelukis), kosong = tipografi.
+  format: z.literal('bedah').optional().describe('Diisi sistem, jangan diisi'),
   // Opsional: naskah lama belum punya.
   label: z.string().max(24).optional().describe('Label bab 2-3 kata KAPITAL yang tampil kecil di kiri atas sepanjang video, seperti nama segmen, mis. "POST-IT ORIGIN" atau "INSIDE A RICE COOKER". Bukan judul, tanpa angka.'),
   musik: z.enum(MUSIK).describe('Musik latar, pilih yang paling cocok dengan emosi utama cerita: ceria (penemuan, kabar baik), misteri (rahasia, kejadian aneh), santai (cerita sehari-hari, kebiasaan), epik (sejarah besar, kerajaan, angka raksasa, luar angkasa), lucu (kejadian konyol, kebetulan kocak), haru (kisah manusia, pengorbanan, inspiratif), tegang (bahaya, bencana, nyaris celaka)'),
@@ -74,8 +77,11 @@ export type PropsShort = {
   audio: string | null
   kata: Kata[]
   durasi: number
-  /** Gambar per adegan dari agen Ilustrator (path di remotion/public), null = tanpa gambar. Gaya tipografi: kartu foto; gaya kartun: latar. */
-  gambar?: (string | null)[]
+  /**
+   * Gambar per adegan dari agen Ilustrator: ilustrasi Pelukis (objek), foto cadangan (path di remotion/public), atau null.
+   * Gaya tipografi: ilustrasi penuh atau kartu foto; gaya kartun (naskah lama): foto sebagai latar.
+   */
+  gambar?: (string | Lukisan | null)[]
   /** Nama dan handle channel untuk kartu penutup. */
   channel?: { nama: string; handle: string }
 }

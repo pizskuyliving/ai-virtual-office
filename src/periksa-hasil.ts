@@ -95,7 +95,7 @@ export async function periksaVisual(v: Video): Promise<HasilVisual> {
     const frame = readdirSync(folder).filter((f) => f.endsWith('.jpg')).sort().map((f) => join(folder, f))
     const foto: { adegan: number; path: string }[] = adalahCerita(naskah)
       ? []
-      : ((v.gambar ? JSON.parse(v.gambar) : []) as (string | null)[]).flatMap((g, i) => (g && existsSync(`remotion/public/${g}`) ? [{ adegan: i + 1, path: `remotion/public/${g}` }] : []))
+      : ((v.gambar ? JSON.parse(v.gambar) : []) as unknown[]).flatMap((g, i) => (typeof g === 'string' && existsSync(`remotion/public/${g}`) ? [{ adegan: i + 1, path: `remotion/public/${g}` }] : []))
     const narasi = narasiDari(naskah)
     const daftarFoto = foto.map((f, i) => `g${frame.length + i + 1} = foto adegan ${f.adegan}. Narasi adegan itu: "${narasi[f.adegan - 1] ?? ''}"`).join('\n')
     return await tanyaClaude({

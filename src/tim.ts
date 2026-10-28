@@ -253,6 +253,9 @@ export async function kerjakan(r: Pekerja, v: Video | null): Promise<HasilKerja>
       skema: z.strictObject({ naskah: Naskah, alasan: Alasan }),
     })
     const baru = hasil.naskah
+    // Tanda format milik kode, bukan rekrutan: naskah Bedah Topik tetap Bedah Topik.
+    if (lama.format) baru.format = lama.format
+    else delete baru.format
     const masalah = cekAngkaLayar(baru, v.riset ?? '')
     if (masalah.length) throw new Error(`Angka di layar tidak cocok: ${masalah.join('; ')}`)
     rapikanTahun(baru)

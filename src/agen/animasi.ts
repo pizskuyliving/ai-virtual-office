@@ -62,8 +62,8 @@ export async function agenAnimasi(v: Video) {
     p.musik = pilihan.musik
     for (const f of [...Object.values(pilihan.suara), pilihan.musik ?? siapkanMusik(naskah.musik, temaDari(naskah))]) salin(f)
   }
-  // Gambar dari Ilustrator juga disalin ke bundle, sama seperti audio.
-  for (const g of gambar) if (g) salin(g)
+  // Foto dari Ilustrator juga disalin ke bundle, sama seperti audio (ilustrasi Pelukis sudah berupa SVG di props).
+  for (const g of gambar) if (typeof g === 'string') salin(g)
   // Mode grafis 'angle' merender gambar vektor ~20x lebih cepat daripada 'swangle' di CPU tanpa GPU.
   // Kalau gagal di server tertentu, ulangi sekali dengan 'swangle' (atau atur RENDER_GL di .env).
   const gl = (process.env.RENDER_GL || 'angle') as 'angle' | 'swangle'

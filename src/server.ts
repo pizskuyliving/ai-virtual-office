@@ -7,7 +7,7 @@ import { cekTandaMedia, hapusJadwal } from './repliz.ts'
 import { obrolan, ringkasanKantor } from './kantor.ts'
 import { pasangLogin } from './masuk.ts'
 import { daftarJadwal, ubahJadwal, UbahJadwal, jalankanJadwal, mulaiJadwal } from './jadwal.ts'
-import { aturFormat, FORMAT, formatAktif, type Format } from './format.ts'
+import { aturFormat, FORMAT, formatAktif, NAMA_FORMAT, type Format } from './format.ts'
 import { buatEfekElevenLabs, buatMusikElevenLabs, fileEfek, fileMusik, hapusEfek, hapusMusik, isiPustaka, simpanMusik, statusPustaka } from './pustaka-suara.ts'
 import { ambilAnalitik, galatAnalitik } from './agen/retensi.ts'
 import { klienAda, klienYoutube, youtubeSiap, urlSambung, terimaKode, putuskan, infoChannel, alamatKembali } from './youtube.ts'
@@ -120,7 +120,7 @@ app.post('/api/format', (req, res) =>
     const f = String(req.body.format) as Format
     if (!FORMAT.includes(f)) throw new Error('format tidak dikenal')
     aturFormat(f)
-    catat(null, 'Bos', `format video baru: ${f === 'cerita' ? 'cerita pilihan' : 'tipografi'}`)
+    catat(null, 'Bos', `format video baru: ${NAMA_FORMAT[f]}`)
     return { format: formatAktif() }
   }),
 )

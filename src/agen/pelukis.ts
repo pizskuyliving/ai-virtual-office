@@ -2,8 +2,9 @@ import { z } from 'zod'
 import { catat, type Video } from '../db.ts'
 import { tanyaClaude } from '../claude.ts'
 import type { Lukisan, NaskahCerita } from '../../remotion/cerita/tipe.ts'
+import type { Naskah } from '../../remotion/tipe.ts'
 
-// Agen Pelukis (Laras): menggambar adegan SVG baru untuk setiap shot format cerita, sesuai topik dan arahan
+// Agen Pelukis (Laras): menggambar adegan SVG baru untuk setiap shot (format cerita) atau adegan (format explainer), sesuai topik dan arahan
 // visual dari naskah. Tidak ada pustaka gambar jadi: setiap video mendapat latar dan benda yang digambar
 // khusus untuknya. Lapisan diberi tanda animasi (data-masuk, data-kata, data-gerak) yang dijalankan
 // remotion/cerita/Lukisan.tsx. Shot yang gagal digambar memakai set bawaan sebagai cadangan.
@@ -11,15 +12,24 @@ import type { Lukisan, NaskahCerita } from '../../remotion/cerita/tipe.ts'
 const PER_PANGGILAN = Number(process.env.PELUKIS_PER_PANGGILAN || 3)
 const MAKS_HURUF = 30_000
 
-const GAYA = `Kamu Pelukis channel YouTube Shorts "Brain Bites Facts". Gambar setiap shot sebagai SVG ilustrasi vektor datar (flat vector explainer) yang menjelaskan isi narasi secara visual, seperti simulasi atau diagram hidup.
+// Bagian khusus format: zona yang tertutup teks, tokoh, dan keragaman latar.
+const ZONA_CERITA = `ZONA AMAN: y 0-600 dipakai teks HUD/kartu fakta dan y 1440-1620 dipakai subtitle, jadi di zona itu hanya latar (langit, dinding, lantai), tanpa benda penting atau label. Benda utama di y 640-1420, besar dan jelas di tengah.
+TOKOH: kalau shot punya tokoh, sisakan ruang kosong di tengah bawah untuk tokoh kartun channel (setinggi ~520 px, kaki di garis lantai) dan isi "lantai" dengan y garis lantai itu (1450-1650). Benda utama boleh di kiri/kanan atau di atas tokoh. Shot tanpa tokoh: benda utama memenuhi tengah.
+LATAR: latar dan palet HARUS berbeda di tiap shot dan tiap topik; jangan selalu ruangan dengan dinding + lantai yang sama.`
+
+const zonaExplainer = (atas: number) => `FORMAT EXPLAINER (video "bedah" atau simulasi): satu objek utama dari topik berlanjut antar shot seperti simulasi hidup. Shot berikutnya memperbesar bagian dalamnya, memotongnya (cutaway) sampai mekanismenya terlihat, membandingkan ukurannya, atau menunjukkan perubahan keadaannya (panas, penuh, rusak, bergerak). Contoh: rice cooker utuh -> dibelah, terlihat panci, air, dan magnet di bawahnya -> zoom ke magnet yang lepas.
+ZONA AMAN: y 0-${atas} tertutup judul (hanya latar polos atau bertekstur halus, tanpa benda atau label), y 1420-1920 tertutup narator dan subtitle (hanya lantai atau latar). Objek utama besar di y ${atas + 40}-1380, lebar 700-960, di tengah. Label dan benda penting minimal 70 px dari tepi kiri dan kanan kanvas (kamera sedikit memperbesar gambar).
+TANPA TOKOH manusia (narator channel sudah tampil sendiri). Isi "lantai" dengan 1560.
+LATAR: satu tempat khas topik ini (dapur, dasar laut, permukaan planet, dalam mesin, lab), konsisten selama video kecuali cerita pindah tempat. Jangan memakai ruangan polos krem generik; tiap video harus terasa berbeda dari video lain.`
+
+const GAYA = (zona: string) => `Kamu Pelukis channel YouTube Shorts "Brain Bites Facts". Gambar setiap shot sebagai SVG ilustrasi vektor datar (flat vector explainer) yang menjelaskan isi narasi secara visual, seperti simulasi atau diagram hidup.
 
 KANVAS: <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1080 1920">. Isi seluruh kanvas (latar penuh, tidak transparan).
-ZONA AMAN: y 0-600 dipakai teks HUD/kartu fakta dan y 1440-1620 dipakai subtitle, jadi di zona itu hanya latar (langit, dinding, lantai), tanpa benda penting atau label. Benda utama di y 640-1420, besar dan jelas di tengah.
-TOKOH: kalau shot punya tokoh, sisakan ruang kosong di tengah bawah untuk tokoh kartun channel (setinggi ~520 px, kaki di garis lantai) dan isi "lantai" dengan y garis lantai itu (1450-1650). Benda utama boleh di kiri/kanan atau di atas tokoh. Shot tanpa tokoh: benda utama memenuhi tengah.
+${zona}
 
 GAYA GAMBAR:
 - Datar dan bersih, garis luar tinta #2A2320 tebal 5-7 pada benda utama, bayangan lembut (elips gelap opacity 0.2), sorotan putih tipis. Gradien linear/radial boleh untuk langit, air, cahaya.
-- Warna kaya dan sesuai suasana: biru tua malam untuk angkasa, krem hangat untuk dapur, hijau mint untuk rumah sakit, dll. Latar dan palet HARUS berbeda di tiap shot dan tiap topik; jangan selalu ruangan dengan dinding + lantai yang sama. Pakai tempat nyata dari cerita (dek kapal, permukaan Mars, potongan melintang tanah, dalam pembuluh darah, meja laboratorium, peta kota, dalam mesin) atau latar diagram polos bertekstur.
+- Warna kaya dan sesuai suasana: biru tua malam untuk angkasa, krem hangat untuk dapur, hijau mint untuk rumah sakit, dll. Pakai tempat nyata dari cerita (dek kapal, permukaan Mars, potongan melintang tanah, dalam pembuluh darah, meja laboratorium, peta kota, dalam mesin) atau latar diagram polos bertekstur.
 - Gambarkan BENDA dari topik dengan detail yang bisa dikenali (bentuk khas, bagian-bagian), bukan emoji. Komposisi seperti video explainer: perbandingan ukuran, timbangan, akuarium, potongan melintang dengan bagian dalam terlihat, grafik batang, peta dengan rute, garis waktu, sebelum/sesudah.
 - Maksimal 3 label: kapsul putih (rect rx besar, garis tinta) berisi teks KAPITAL bahasa Inggris, font-family="Montserrat" font-weight="900" ukuran 30-44, dengan garis penunjuk tipis ke bendanya. Angka dan nama di label harus dari narasi.
 - Teks hanya untuk label; jangan menulis ulang narasi.
@@ -77,22 +87,30 @@ const daftarKata = (narasi: string) =>
     .map((w, i) => `${i}:${w}`)
     .join(' ')
 
-export async function buatLukisan(v: Video, naskah: NaskahCerita): Promise<(Lukisan | null)[]> {
-  const hasil: (Lukisan | null)[] = naskah.shot.map(() => null)
-  const ringkas = naskah.shot.map((s, i) => `${i}. [${s.peran}] ${s.narasi}`).join('\n')
+export function buatLukisan(v: Video, naskah: NaskahCerita): Promise<(Lukisan | null)[]> {
+  const tugas = naskah.shot.map((s, i) => {
+    const tokoh = s.tokoh.length ? `ada ${s.tokoh.length} tokoh (${s.tokoh.map((t) => `${t.id === 'kamu' ? 'you' : t.id} di ${t.posisi}`).join(', ')}), sisakan ruang` : 'tanpa tokoh'
+    return `SHOT ${i} (${s.peran}, ${tokoh}${s.angka ? `, penghitung angka "${s.angka.label}" tampil di y 330-800: kosongkan area itu dari benda` : ''})\nKata bernomor: ${daftarKata(s.narasi)}\nArahan visual: ${s.visual || `gambarkan isi narasi ini di tempat ${s.set}${s.set === 'alam' || s.set === 'angkasa' ? ` (${s.varian})` : ''}, waktu ${s.waktu}, cuaca ${s.cuaca}`}`
+  })
+  const konteks = `Video: ${naskah.judul}\nEra: ${naskah.era}. Tema: ${naskah.tema}.\n\nSeluruh cerita (untuk konteks):\n${naskah.shot.map((s, i) => `${i}. [${s.peran}] ${s.narasi}`).join('\n')}`
+  return lukis(v, GAYA(ZONA_CERITA), konteks, tugas, 'masing-masing dengan latar berbeda')
+}
+
+/** Format Bedah Topik: satu ilustrasi per adegan, objek utama berlanjut antar adegan. */
+export function buatLukisanBedah(v: Video, naskah: Naskah): Promise<(Lukisan | null)[]> {
+  const tugas = naskah.adegan.map((a, i) => `SHOT ${i}\nKata bernomor: ${daftarKata(a.narasi)}\nArahan visual: ${a.ilustrasi?.trim() || `gambarkan isi narasi ini sebagai simulasi atau diagram hidup`}${a.penanda?.length ? `\nLabel yang boleh dipakai: ${a.penanda.join(', ')}` : ''}`)
+  const konteks = `Video: ${naskah.judul}\n\nSeluruh narasi (untuk konteks):\n${naskah.adegan.map((a, i) => `${i}. ${a.narasi}`).join('\n')}`
+  return lukis(v, GAYA(zonaExplainer(naskah.meter ? 820 : 700)), konteks, tugas, 'dengan objek utama dan latar yang berlanjut')
+}
+
+async function lukis(v: Video, sistem: string, konteks: string, tugas: string[], catatan: string): Promise<(Lukisan | null)[]> {
+  const hasil: (Lukisan | null)[] = tugas.map(() => null)
   const effort = (process.env.EFFORT_PELUKIS || 'high') as 'medium' | 'high'
-  for (let awal = 0; awal < naskah.shot.length; awal += PER_PANGGILAN) {
-    const nomor = naskah.shot.map((_, i) => i).slice(awal, awal + PER_PANGGILAN)
-    const tugas = nomor
-      .map((i) => {
-        const s = naskah.shot[i]
-        const tokoh = s.tokoh.length ? `ada ${s.tokoh.length} tokoh (${s.tokoh.map((t) => `${t.id === 'kamu' ? 'you' : t.id} di ${t.posisi}`).join(', ')}), sisakan ruang` : 'tanpa tokoh'
-        return `SHOT ${i} (${s.peran}, ${tokoh}${s.angka ? `, penghitung angka "${s.angka.label}" tampil di y 330-800: kosongkan area itu dari benda` : ''})\nKata bernomor: ${daftarKata(s.narasi)}\nArahan visual: ${s.visual || `gambarkan isi narasi ini di tempat ${s.set}${s.set === 'alam' || s.set === 'angkasa' ? ` (${s.varian})` : ''}, waktu ${s.waktu}, cuaca ${s.cuaca}`}`
-      })
-      .join('\n\n')
-    const pesan = `Video: ${naskah.judul}\nEra: ${naskah.era}. Tema: ${naskah.tema}.\n\nSeluruh cerita (untuk konteks):\n${ringkas}\n\nGambar shot berikut, satu SVG per shot, masing-masing dengan latar berbeda:\n\n${tugas}`
+  for (let awal = 0; awal < tugas.length; awal += PER_PANGGILAN) {
+    const nomor = tugas.map((_, i) => i).slice(awal, awal + PER_PANGGILAN)
+    const pesan = `${konteks}\n\nGambar shot berikut, satu SVG per shot, ${catatan}:\n\n${nomor.map((i) => tugas[i]).join('\n\n')}`
     try {
-      const r = await tanyaClaude({ sistem: GAYA, pesan, skema: Hasil, effort })
+      const r = await tanyaClaude({ sistem, pesan, skema: Hasil, effort })
       for (const a of r.adegan) {
         if (!nomor.includes(a.shot)) continue
         const svg = bersihkanSvg(a.svg, `v${v.id}s${a.shot}`)

@@ -64,14 +64,15 @@ export async function agenQC(v: Video) {
   // 5. Visual: Claude melihat frame video dan foto tiap adegan.
   try {
     const vis = await periksaVisual(v)
-    const gambar: (string | null)[] = v.gambar ? JSON.parse(v.gambar) : []
-    const salahFoto = [...new Set(vis.foto_tidak_nyambung)].filter((n) => gambar[n - 1])
+    // Slot gambar: path foto (teks), ilustrasi Pelukis (objek), atau null. Yang dinilai "foto" hanya path foto.
+    const gambar: unknown[] = v.gambar ? JSON.parse(v.gambar) : []
+    const salahFoto = [...new Set(vis.foto_tidak_nyambung)].filter((n) => typeof gambar[n - 1] === 'string')
     const kepanjangan = vis.masalah.filter((m) => m.jenis === 'teks_kepanjangan')
     if (salahFoto.length && bisaUlang) {
       // Cari ulang dengan kata kunci sama hampir pasti mengembalikan foto yang sama: foto dibuang, adegan memakai peraga saja.
-      for (const n of salahFoto) db.prepare('UPDATE gambar SET ditolak = 1 WHERE path = ?').run(gambar[n - 1])
+      for (const n of salahFoto) db.prepare('UPDATE gambar SET ditolak = 1 WHERE path = ?').run(gambar[n - 1] as string)
       for (const n of salahFoto) gambar[n - 1] = null
-      const sisa = gambar.filter((g): g is string => Boolean(g))
+      const sisa = gambar.filter((g): g is string => typeof g === 'string')
       const kredit = sisa.length ? (db.prepare(`SELECT DISTINCT kredit FROM gambar WHERE kredit IS NOT NULL AND path IN (${sisa.map(() => '?').join(', ')})`).all(...sisa) as { kredit: string }[]).map((k) => k.kredit) : []
       return { tahap: 'animasi', revisi: v.revisi + 1, gambar: JSON.stringify(gambar), kredit: kredit.length ? JSON.stringify(kredit) : null, catatan: `QC visual: foto adegan ${salahFoto.join(', ')} tidak nyambung dengan narasinya, dibuang dan dirender ulang tanpa foto itu.` }
     }

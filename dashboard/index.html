@@ -199,6 +199,7 @@
         <div class="atur" style="margin-top:8px">
           <button class="px-tombol saklar" id="format-cerita" onclick="aturFormat('cerita')" title="Penonton jadi tokoh, tebakan A/B, jawaban dari fakta">Cerita pilihan</button>
           <button class="px-tombol saklar" id="format-tipografi" onclick="aturFormat('tipografi')" title="Teks kinetik + foto asli">Tipografi</button>
+          <button class="px-tombol saklar" id="format-bedah" onclick="aturFormat('bedah')" title="Objek topik digambar baru tiap video, dibelah dan diperbesar seperti simulasi">Bedah Topik</button>
         </div>
       </section>
       <section class="blok px-kotak jadwal" id="pustaka">
@@ -580,8 +581,8 @@ async function jalankanJadwal(nama) {
 async function muatFormat() {
   const { format } = await api('/api/format')
   if (!format) return
-  document.getElementById('formatStatus').textContent = format === 'cerita' ? 'Cerita' : 'Tipografi'
-  for (const f of ['cerita', 'tipografi']) document.getElementById('format-' + f).classList.toggle('nyala', f === format)
+  document.getElementById('formatStatus').textContent = { cerita: 'Cerita', tipografi: 'Tipografi', bedah: 'Bedah Topik' }[format] ?? format
+  for (const f of ['cerita', 'tipografi', 'bedah']) document.getElementById('format-' + f).classList.toggle('nyala', f === format)
 }
 async function aturFormat(format) {
   await api('/api/format', { format })

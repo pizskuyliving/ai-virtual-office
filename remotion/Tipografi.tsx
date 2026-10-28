@@ -8,10 +8,14 @@ import { jadwalPeraga, Peraga, type EfekPeraga } from './Peraga'
 import { Tokoh } from './Tokoh'
 import { PENUTUP_DETIK, type Adegan, type Kata, type PropsShort } from './tipe'
 import type { z } from 'zod'
+import { AdeganLukisan } from './cerita/Lukisan'
+import type { Lukisan } from './cerita/tipe'
 
 // Gaya tipografi: judul adegan utuh di atas (langsung terbaca, seperti HUD video explainer), alat peraga
 // di tengah, latar satu warna dengan vignette, tokoh kita kecil di pojok sebagai narator, subtitle tebal
 // di tengah bawah yang mengikuti suara, dan adegan terakhir jadi kartu payoff (sinar + konfeti).
+// Format Bedah Topik memakai komponen yang sama: adegan yang punya ilustrasi Pelukis menampilkannya selebar layar
+// menggantikan peraga dan foto.
 
 type A = z.infer<typeof Adegan>
 const jepit = { extrapolateLeft: 'clamp', extrapolateRight: 'clamp' } as const
@@ -84,7 +88,7 @@ function waktuKata(teks: string, kata: Kata[], dari: number, fps: number) {
 }
 
 /** tukar = frame (relatif adegan) saat foto menggantikan peraga; null = adegan tanpa foto. */
-type Rencana = { a: A; n: number; foto: string | null; tukar: number | null; penanda: string | null; dari: number; lama: number; kata: Kata[]; baris: Baris[]; mulaiBaris: number[]; mulaiPeraga: number; reaksi: string | null; sapu: boolean; kunci: string }
+type Rencana = { a: A; n: number; foto: string | null; lukisan: Lukisan | null; tukar: number | null; penanda: string | null; dari: number; lama: number; kata: Kata[]; baris: Baris[]; mulaiBaris: number[]; mulaiPeraga: number; reaksi: string | null; sapu: boolean; kunci: string }
 
 function rencanakan(naskah: PropsShort['naskah'], kata: Kata[], fps: number, total: number, gambar: PropsShort['gambar']): Rencana[] {
   const mulai = waktuAdegan(naskah.adegan, kata)
@@ -93,7 +97,7 @@ function rencanakan(naskah: PropsShort['naskah'], kata: Kata[], fps: number, tot
   // Penanda dipakai seperlunya: hanya untuk menamai isi foto, paling banyak 2 adegan per video dan tidak berurutan.
   const adaPenanda = new Set<number>()
   naskah.adegan.forEach((a, n) => {
-    if (adaPenanda.size < 2 && a.penanda?.[0] && gambar?.[n] && !adaPenanda.has(n - 1)) adaPenanda.add(n)
+    if (adaPenanda.size < 2 && a.penanda?.[0] && typeof gambar?.[n] === 'string' && !adaPenanda.has(n - 1)) adaPenanda.add(n)
   })
   let i = 0
   return naskah.adegan.map((a, n) => {
@@ -116,12 +120,15 @@ function rencanakan(naskah: PropsShort['naskah'], kata: Kata[], fps: number, tot
     // antara adegan lama yang memudar dan adegan baru.
     const mulaiBaris = baris.map((_, b) => (n === 0 ? SUDAH_TAMPIL : awal - 6 + b * 3))
     const mulaiPeraga = n === 0 ? SUDAH_TAMPIL - 10 : awal + 2
-    const foto = gambar?.[n] ?? null
+    // Slot gambar: ilustrasi Pelukis (objek) jadi visual utama; foto (path) hanya cadangan.
+    const slot = gambar?.[n] ?? null
+    const lukisan = slot && typeof slot === 'object' ? slot : null
+    const foto = typeof slot === 'string' ? slot : null
     // Foto menggantikan peraga di sekitar pertengahan adegan (0,8-2,5 detik setelah peraga muncul).
     // Adegan pendek (< 2 detik): langsung foto, supaya peraga tidak hanya berkedip.
     const sisa = lama - Math.max(0, mulaiPeraga)
     const tukar = !foto ? null : sisa < 60 ? mulaiPeraga : Math.max(0, mulaiPeraga) + Math.round(Math.min(75, Math.max(24, sisa * 0.45)))
-    return { a, n, foto, tukar, penanda: adaPenanda.has(n) ? (a.penanda?.[0] ?? null) : null, dari, lama, kata: kataIni, baris, mulaiBaris, mulaiPeraga, reaksi, sapu: n > 0 && !reaksi && n % 3 === 0, kunci }
+    return { a, n, foto, lukisan, tukar, penanda: adaPenanda.has(n) ? (a.penanda?.[0] ?? null) : null, dari, lama, kata: kataIni, baris, mulaiBaris, mulaiPeraga, reaksi, sapu: n > 0 && !reaksi && n % 3 === 0, kunci }
   })
 }
 
@@ -182,7 +189,8 @@ const Layar = ({ r, p, terakhir, meter, nilaiMeter }: { r: Rencana; p: Palet; te
     y += tinggiBaris(b)
     return atas
   })
-  const { kotak, foto } = tataTengah(meter ? ZONA_METER : Math.max(ZONA_MIN, y + 40), Boolean(r.foto))
+  const atasZona = meter ? ZONA_METER : Math.max(ZONA_MIN, y + 40)
+  const { kotak, foto } = tataTengah(atasZona, Boolean(r.foto))
   const skala = kotak.w / 900
   // Ada foto: peraga tampil dulu, lalu mengecil dan memudar saat foto masuk di tempat yang sama.
   const adaPeraga = r.tukar === null || r.tukar > r.mulaiPeraga
@@ -194,14 +202,15 @@ const Layar = ({ r, p, terakhir, meter, nilaiMeter }: { r: Rencana; p: Palet; te
 
   return (
     <AbsoluteFill>
-      {terakhir ? <Sorak p={p} kunci={r.kunci} pusat={kotak.y + kotak.h / 2} /> : null}
+      {r.lukisan ? <Ilustrasi lukisan={r.lukisan} r={r} atas={atasZona} keluar={keluar} /> : null}
+      {terakhir ? <Sorak p={p} kunci={r.kunci} pusat={kotak.y + kotak.h / 2} samar={Boolean(r.lukisan)} /> : null}
 
       {/* Kamera tidak pernah diam: zoom pelan ke arah yang bergantian tiap adegan. */}
       <AbsoluteFill style={{ transform: `translateY(${-70 * keluar}px) scale(${1 + 0.045 * Math.min(1, frame / Math.max(1, r.lama))})`, transformOrigin: r.n % 2 ? '30% 40%' : '70% 45%', opacity: 1 - keluar }}>
         {r.baris.map((b, i) => (
           <BarisTeks key={i} b={b} atas={posisi[i]} mulai={r.mulaiBaris[i]} p={p} r={r} fps={fps} />
         ))}
-        {adaPeraga && pergi < 1 ? (
+        {!r.lukisan && adaPeraga && pergi < 1 ? (
           <div style={{ position: 'absolute', left: kotak.x, top: kotak.y, width: kotak.w, height: kotak.h, opacity: 1 - pergi, transform: `scale(${1 - 0.12 * pergi})` }}>
             <div style={{ transform: `scale(${skala})`, transformOrigin: 'left top' }}>
               <Sequence from={r.mulaiPeraga} layout="none">
@@ -299,14 +308,34 @@ const KartuFoto = ({ src, kotak, miring, p }: { src: string; kotak: Kotak; mirin
   )
 }
 
+/**
+ * Ilustrasi Pelukis untuk adegan ini, selebar layar. Bagian atas (judul) dan bawah (narator, subtitle) dipudarkan
+ * ke warna latar palet, supaya tulisan tetap terbaca di atas gambar apa pun. Kamera mendorong pelan ke titik fokus Pelukis.
+ */
+const Ilustrasi = ({ lukisan, r, atas, keluar }: { lukisan: Lukisan; r: Rencana; atas: number; keluar: number }) => {
+  const frame = useCurrentFrame()
+  const { fps } = useVideoConfig()
+  // Zoom kecil saja: lebih dari ~1,08 mendorong label di tepi gambar keluar layar.
+  const zoom = 1 + (Math.max(1.02, Math.min(1.08, lukisan.kamera?.zoom ?? 1.05)) - 1) * halus(Math.min(1, frame / Math.max(1, r.lama)))
+  const masker = `linear-gradient(to bottom, transparent ${atas - 140}px, black ${atas}px, black 1360px, transparent 1450px)`
+  return (
+    <AbsoluteFill style={{ opacity: (r.n === 0 ? 1 : Math.min(1, frame / 6)) * (1 - keluar), WebkitMaskImage: masker, maskImage: masker }}>
+      <svg viewBox="0 0 1080 1920" width={1080} height={1920} style={{ transform: `scale(${zoom})`, transformOrigin: `${lukisan.kamera?.x ?? 540}px ${lukisan.kamera?.y ?? 1000}px` }}>
+        <AdeganLukisan lukisan={lukisan} t={frame / fps} waktuKata={r.kata.map((k) => k.mulai - r.dari / fps)} nomor={r.n} />
+      </svg>
+    </AbsoluteFill>
+  )
+}
+
 /** Adegan terakhir = kartu payoff: sinar berputar pelan di belakang peraga dan konfeti jatuh. */
 const WARNA_KONFETI = ['#FFD43B', '#4DD4FF', '#7CFF6B', '#FF7AC6', '#FF5A36']
-const Sorak = ({ p, kunci, pusat }: { p: Palet; kunci: string; pusat: number }) => {
+/** samar = di atas ilustrasi Pelukis: sinar tipis supaya gambarnya tetap terbaca. */
+const Sorak = ({ p, kunci, pusat, samar }: { p: Palet; kunci: string; pusat: number; samar: boolean }) => {
   const frame = useCurrentFrame()
   const muncul = interpolate(frame, [0, 10], [0, 1], jepit)
   return (
     <AbsoluteFill>
-      <div style={{ position: 'absolute', left: 540 - 1300, top: pusat - 1300, width: 2600, height: 2600, borderRadius: '50%', opacity: 0.28 * muncul, background: `repeating-conic-gradient(${p.aksen} 0deg 8deg, transparent 8deg 22.5deg)`, transform: `rotate(${frame * 0.25}deg)` }} />
+      <div style={{ position: 'absolute', left: 540 - 1300, top: pusat - 1300, width: 2600, height: 2600, borderRadius: '50%', opacity: (samar ? 0.1 : 0.28) * muncul, background: `repeating-conic-gradient(${p.aksen} 0deg 8deg, transparent 8deg 22.5deg)`, transform: `rotate(${frame * 0.25}deg)` }} />
       {Array.from({ length: 70 }, (_, i) => {
         const acak = (s: string) => random(`${kunci}k${i}${s}`)
         const y = -60 - acak('y') * 700 + frame * (9 + acak('v') * 8)
@@ -497,7 +526,7 @@ const SuaraLayar = ({ r, terakhir }: { r: Rencana; terakhir: boolean }) => {
     // Satu sapuan lembut saat judul baru masuk (dulu satu pop per baris = 3 pop beruntun tiap adegan).
     ...(r.n > 0 ? [{ frame: r.mulaiBaris[0], sfx: 'swipe', volume: 0.16 }] : []),
     // Efek peraga hanya selama peraga masih tampil (sebelum digantikan foto).
-    ...jadwalPeraga(r.a.peraga ?? 'ikon', r.a.peraga_isi ?? '').map((e) => ({ ...e, frame: e.frame + r.mulaiPeraga })).filter((e) => r.tukar === null || e.frame < r.tukar),
+    ...(r.lukisan ? [] : jadwalPeraga(r.a.peraga ?? 'ikon', r.a.peraga_isi ?? '').map((e) => ({ ...e, frame: e.frame + r.mulaiPeraga })).filter((e) => r.tukar === null || e.frame < r.tukar)),
     ...(r.tukar !== null ? [{ frame: r.tukar, sfx: 'swipe', volume: 0.18 }] : []),
     ...(r.sapu ? [{ frame: 0, sfx: 'whoosh', volume: 0.4 }] : []),
     // Hook: satu hentakan di frame 0 (efek baris dan peraga adegan ini terjadi sebelum video mulai).

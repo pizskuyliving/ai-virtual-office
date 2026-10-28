@@ -51,7 +51,7 @@ export const Kartun = ({ naskah, audio, kata, durasi, gambar, channel }: PropsSh
         const potongan = buatPotongan(lama, `${naskah.judul}|${n}`, a.pose, n)
         return (
           <Sequence key={n} from={dari} durationInFrames={lama}>
-            <Panggung adegan={a} gambar={gambar?.[n] ?? null} gaya={gaya} g={gaya.adegan[n]} n={n} kata={kata} dari={dari} potongan={potongan} />
+            <Panggung adegan={a} gambar={typeof gambar?.[n] === 'string' ? (gambar[n] as string) : null} gaya={gaya} g={gaya.adegan[n]} n={n} kata={kata} dari={dari} potongan={potongan} />
             <EfekSuara adegan={a} g={gaya.adegan[n]} n={n} potongan={potongan} />
           </Sequence>
         )

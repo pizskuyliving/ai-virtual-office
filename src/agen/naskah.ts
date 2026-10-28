@@ -14,8 +14,10 @@ const MAKS_KATA = 80
 
 export async function agenNaskah(v: Video) {
   // Revisi naskah lama tetap di formatnya sendiri; naskah baru mengikuti format pilihan Bos di dashboard.
-  const cerita = v.naskah ? adalahCerita(JSON.parse(v.naskah)) : formatAktif() === 'cerita'
-  if (cerita) return agenNaskahCerita(v)
+  const lama = v.naskah ? JSON.parse(v.naskah) : null
+  const format = lama ? (adalahCerita(lama) ? 'cerita' : lama.format === 'bedah' ? 'bedah' : 'tipografi') : formatAktif()
+  if (format === 'cerita') return agenNaskahCerita(v)
+  const bedah = format === 'bedah'
   const sebelumnya = ringkasanUntukNaskah(videoSebelumnya(v.id))
   const sistem = [
       'Kamu penulis naskah YouTube Shorts yang santai, jelas, dan bikin penasaran.',
@@ -36,8 +38,7 @@ export async function agenNaskah(v: Video) {
       'Isi foto tiap adegan dengan kata kunci pencarian foto asli di Wikimedia Commons (bahasa Inggris, 2-4 kata, benda/tempat/penemuan nyata yang disebut di adegan itu, bukan konsep abstrak). Untuk kejadian sejarah, tambahkan era agar fotonya sezaman, mis. "1870s telephone", "Pittsburgh 1880s", bukan foto modern. Pilih foto_jenis sesuai isinya. Kolom ikon tidak dipakai, kosongkan.',
       'Isi label dengan nama segmen 2-3 kata KAPITAL (maks 24 huruf) yang tampil sepanjang video di kiri atas, mis. "POST-IT ORIGIN". Judul tiap adegan (layar) harus bisa dibaca utuh sendiri dalam 1 detik, karena ditampilkan sekaligus di awal adegan, sedangkan narasi kata per kata sudah tampil sebagai subtitle.',
       'Meter (opsional, seperti suhu panci yang terus naik di video explainer): isi hanya kalau ceritanya punya SATU besaran yang berubah sepanjang video, mis. suhu, tahun, jumlah orang. nilai = tepat satu angka per adegan dan setiap angka harus disebut di narasi adegan itu atau ada di riset; status = tepat satu keadaan per adegan, 1-2 kata KAPITAL. Kalau tidak ada besaran seperti itu, jangan isi meter sama sekali.',
-      'Penanda (opsional, pakai seperlunya): biarkan kosong di sebagian besar adegan. Isi paling banyak di 2 adegan yang tidak berurutan, dengan 1 label KAPITAL pendek yang menamai apa yang terlihat di foto adegan itu (tempat, benda, atau orang), mis. "SCARASSON CAVE", "SPENCER SILVER". Label tampil sebagai stiker di sudut foto. Angka di penanda juga harus dari narasi atau riset.',
-      'Isi ilustrasi tiap adegan dengan deskripsi gambar latar yang spesifik untuk cerita ini (tempat, era, benda), dalam bahasa Inggris, tanpa orang dan tanpa tulisan.',
+      ...(bedah ? BEDAH : TIPOGRAFI),
       sebelumnya && `\nVideo sebelumnya. Jangan memakai pembuka, struktur, atau urutan latar yang mirip:\n${sebelumnya}`,
       bacaGaya() && `\nAturan gaya dari Bos (wajib diikuti):\n${bacaGaya()}`,
     ].filter(Boolean).join('\n')
@@ -52,6 +53,9 @@ export async function agenNaskah(v: Video) {
     masalah = cekAngkaLayar(naskah, v.riset ?? '')
     if (masalah.length) throw new Error(`Angka di layar tidak cocok dengan narasi/riset: ${masalah.join('; ')}`)
   }
+  // Tanda format diisi kode: Ilustrator memanggil Pelukis hanya untuk naskah Bedah Topik.
+  if (bedah) naskah.format = 'bedah'
+  else delete naskah.format
   const tahun = rapikanTahun(naskah)
   if (tahun.length) catat(v.id, 'Sekar', `label tahun dirapikan: ${tahun.join('; ')}`)
   // Dicek di kode, bukan dipercaya begitu saja: naskah terlalu panjang = video lewat 60 detik.
@@ -59,3 +63,16 @@ export async function agenNaskah(v: Video) {
   if (jumlah > MAKS_KATA) throw new Error(`Naskah ${jumlah} kata, maksimal ${MAKS_KATA}. Tulis ulang lebih ringkas.`)
   return { naskah: JSON.stringify(naskah), catatan: null, tahap: 'suara' }
 }
+
+// Arahan khusus format. Tipografi: foto asli di kartu, penanda sebagai stiker foto.
+const TIPOGRAFI = [
+  'Penanda (opsional, pakai seperlunya): biarkan kosong di sebagian besar adegan. Isi paling banyak di 2 adegan yang tidak berurutan, dengan 1 label KAPITAL pendek yang menamai apa yang terlihat di foto adegan itu (tempat, benda, atau orang), mis. "SCARASSON CAVE", "SPENCER SILVER". Label tampil sebagai stiker di sudut foto. Angka di penanda juga harus dari narasi atau riset.',
+  'Isi ilustrasi tiap adegan dengan deskripsi gambar latar yang spesifik untuk cerita ini (tempat, era, benda), dalam bahasa Inggris, tanpa orang dan tanpa tulisan.',
+]
+
+// Bedah Topik: Pelukis menggambar objek topik per adegan; peraga dan foto hanya cadangan kalau gambar gagal.
+const BEDAH = [
+  'FORMAT BEDAH TOPIK: video membedah satu objek atau fenomena dari topik seperti simulasi hidup, mis. rice cooker dibelah sampai terlihat cara kerjanya. Pilih topik yang punya mekanisme, proses, atau perbandingan yang bisa digambar. Peraga dan foto tetap diisi sebagai cadangan.',
+  'Penanda (opsional, pakai seperlunya): 0-2 label KAPITAL pendek yang menamai bagian penting di gambar adegan itu, mis. "MAGNET", "INNER POT", "100°C LIMIT". Pelukis menaruhnya sebagai label dengan garis penunjuk ke bagiannya. Kosongkan kalau gambarnya sudah jelas. Angka di penanda juga harus dari narasi atau riset.',
+  'Isi ilustrasi tiap adegan dengan arahan gambar untuk Pelukis (bahasa Inggris), yang menggambar ilustrasi explainer baru khusus video ini. Pilih SATU objek utama dari topik yang berlanjut di semua adegan seperti simulasi: adegan 1 objek utuh, lalu dibelah (cutaway) supaya mekanismenya terlihat, diperbesar ke bagian penting, dibandingkan ukurannya, atau berubah keadaan (mendidih, retak, penuh). Tulis apa yang tampil dan apa yang berubah atau bergerak saat narasi diucapkan, mis. "cutaway of the rice cooker: inner pot with boiling water, heating plate below, small magnet thermostat under the pot glowing as it heats". Tempatnya khas topik ini, bukan ruangan polos.',
+]
