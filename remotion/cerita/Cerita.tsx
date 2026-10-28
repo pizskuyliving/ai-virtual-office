@@ -416,10 +416,13 @@ function StempelJawaban({ naskah, t }: { naskah: NaskahCerita; t: number }) {
 /** File suasana per set dan cuaca (dibuat di src/audio-sintetis.ts). */
 const SISIPAN = 0.85
 
-/** Shot ini dibuka dengan close-up benda? Hanya saat bendanya baru muncul dan shotnya cukup panjang. */
-function adaSisipan(naskah: NaskahCerita, n: number, lama: number, iJawaban: number) {
+/**
+ * Shot ini dibuka dengan close-up benda? Hanya saat bendanya baru muncul dan shotnya cukup panjang.
+ * Shot yang digambar Pelukis tidak memakai sisipan emoji: gaya gambarnya bertabrakan dengan ilustrasi Pelukis.
+ */
+function adaSisipan(naskah: NaskahCerita, n: number, lama: number, iJawaban: number, lukisan?: (Lukisan | null)[] | null) {
   const s = naskah.shot[n]
-  return !!s.benda && n !== 0 && n !== iJawaban && lama >= 2.4 && s.benda !== naskah.shot[n - 1]?.benda
+  return !lukisan?.[n] && !!s.benda && n !== 0 && n !== iJawaban && lama >= 2.4 && s.benda !== naskah.shot[n - 1]?.benda
 }
 
 function suasanaSuara(shot: Shot) {
@@ -464,7 +467,11 @@ export const Cerita = ({ naskah, kata: kataAsli, audio, handle, suara, musik, lu
   const tHud = detik - w.batas[iHud].mulai
   const dalamJeda = w.iKeputusan >= 0 && detik >= w.potong && detik < w.potong + w.jeda
   const iJawaban = naskah.shot.findIndex((s, n) => n > w.iKeputusan && s.peran === 'jawaban')
-  const sisipan = adaSisipan(naskah, ditampilkan, lama, iJawaban)
+  const sisipan = adaSisipan(naskah, ditampilkan, lama, iJawaban, lukisan)
+  // Pergantian shot: gambar shot sebelumnya memudar di atas shot baru (silang), bukan potong keras.
+  const SILANG = 0.3
+  const iLalu = ditampilkan - 1
+  const silangLalu = iLalu >= 0 && !sisipan && t < SILANG && !dalamJeda ? 1 - halus(t / SILANG) : 0
   const tutupSisipan = sisipan && t < SISIPAN
   // Kilat krem singkat saat pindah tempat, menutupi potongan antar-latar.
   const sebelumnya = naskah.shot[ditampilkan - 1]
@@ -524,8 +531,13 @@ export const Cerita = ({ naskah, kata: kataAsli, audio, handle, suara, musik, lu
   return (
     <AbsoluteFill style={{ backgroundColor: '#1A1512' }}>
       <Panggung naskah={naskah} i={ditampilkan} t={t} lama={lama} frame={frame} kataShot={kataShot} tMasuk={sisipan ? t - SISIPAN : t} lukisan={lukisan?.[ditampilkan]} />
+      {silangLalu > 0 ? (
+        <AbsoluteFill style={{ opacity: silangLalu }}>
+          <Panggung naskah={naskah} i={iLalu} t={detik - w.batas[iLalu].mulai} lama={w.batas[iLalu].selesai - w.batas[iLalu].mulai} frame={frame} kataShot={w.kata.filter((k) => k.shot === iLalu).map((k) => ({ ...k, mulai: k.mulai - w.batas[iLalu].mulai, selesai: k.selesai - w.batas[iLalu].mulai }))} tMasuk={detik - w.batas[iLalu].mulai} lukisan={lukisan?.[iLalu]} />
+        </AbsoluteFill>
+      ) : null}
       {sisipan && t < SISIPAN ? <SisipanBenda benda={shot.benda!} t={t} frame={frame} /> : null}
-      {gantiSet && kilat > 0 ? <AbsoluteFill style={{ backgroundColor: '#FFF6E0', opacity: kilat }} /> : null}
+      {gantiSet && kilat > 0 && sisipan ? <AbsoluteFill style={{ backgroundColor: '#FFF6E0', opacity: kilat }} /> : null}
       {ditampilkan === 0 && naskah.hook_layar ? <Hook teks={naskah.hook_layar} t={t} lama={lama} /> : null}
       {hud && !dalamJeda && ditampilkan !== 0 && !tutupSisipan ? <Hud hud={hud} t={tHud} /> : null}
       {hud && ditampilkan === 0 && t > lama * 0.4 ? <Hud hud={hud} t={t - lama * 0.4} /> : null}
@@ -574,7 +586,7 @@ export const Cerita = ({ naskah, kata: kataAsli, audio, handle, suara, musik, lu
           <Sequence key={n} from={dari} durationInFrames={sampai - dari} layout="none">
             {efek ? <Audio src={sf(efek)} volume={efek === 'whoosh' || efek.startsWith('tr-') ? 0.3 : 0.5} /> : null}
             {s.hud && (n === 0 || JSON.stringify(s.hud) !== JSON.stringify(naskah.shot[n - 1]?.hud)) ? <Audio src={sf('ketik')} volume={0.14} /> : null}
-            {adaSisipan(naskah, n, bt.selesai - bt.mulai, iJawaban) ? (
+            {adaSisipan(naskah, n, bt.selesai - bt.mulai, iJawaban, lukisan) ? (
               <>
                 <Audio src={sf('pop')} volume={0.4} />
                 <Sequence from={Math.round(SISIPAN * fps) - 3} layout="none"><Audio src={sf('swipe')} volume={0.2} /></Sequence>

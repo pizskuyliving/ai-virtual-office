@@ -147,7 +147,7 @@ export const Tipografi = ({ naskah, audio, kata, durasi, gambar, channel }: Prop
       <AbsoluteFill style={{ background: 'radial-gradient(ellipse 80% 70% at 50% 45%, transparent 55%, rgba(0,0,0,0.3) 100%)' }} />
       {rencana.map((r) => (
         <Sequence key={r.n} from={r.dari} durationInFrames={r.lama}>
-          <Layar r={r} p={p} terakhir={r.n === rencana.length - 1} meter={Boolean(naskah.meter)} nilaiMeter={naskah.meter?.nilai[r.n]} />
+          <Layar r={r} sebelum={rencana[r.n - 1]} p={p} terakhir={r.n === rencana.length - 1} meter={Boolean(naskah.meter)} nilaiMeter={naskah.meter?.nilai[r.n]} />
           <SuaraLayar r={r} terakhir={r.n === rencana.length - 1} />
         </Sequence>
       ))}
@@ -178,7 +178,7 @@ const Kisi = ({ p }: { p: Palet }) => (
   </svg>
 )
 
-const Layar = ({ r, p, terakhir, meter, nilaiMeter }: { r: Rencana; p: Palet; terakhir: boolean; meter: boolean; nilaiMeter?: number }) => {
+const Layar = ({ r, sebelum, p, terakhir, meter, nilaiMeter }: { r: Rencana; sebelum?: Rencana; p: Palet; terakhir: boolean; meter: boolean; nilaiMeter?: number }) => {
   const frame = useCurrentFrame()
   const { fps } = useVideoConfig()
   const keluar = terakhir ? 0 : halus(interpolate(frame, [r.lama - KELUAR, r.lama], [0, 1], jepit))
@@ -202,7 +202,9 @@ const Layar = ({ r, p, terakhir, meter, nilaiMeter }: { r: Rencana; p: Palet; te
 
   return (
     <AbsoluteFill>
-      {r.lukisan ? <Ilustrasi lukisan={r.lukisan} r={r} atas={atasZona} keluar={keluar} /> : null}
+      {/* Gambar adegan sebelumnya tetap di bawah selama gambar baru memudar masuk: silang, tanpa kedip ke latar polos. */}
+      {r.lukisan && sebelum?.lukisan && frame < SILANG ? <Ilustrasi lukisan={sebelum.lukisan} r={sebelum} atas={atasZona} geser={sebelum.lama} /> : null}
+      {r.lukisan ? <Ilustrasi lukisan={r.lukisan} r={r} atas={atasZona} geser={0} masuk={Boolean(sebelum?.lukisan)} /> : null}
       {terakhir ? <Sorak p={p} kunci={r.kunci} pusat={kotak.y + kotak.h / 2} samar={Boolean(r.lukisan)} /> : null}
 
       {/* Kamera tidak pernah diam: zoom pelan ke arah yang bergantian tiap adegan. */}
@@ -315,14 +317,15 @@ const KartuFoto = ({ src, kotak, miring, p }: { src: string; kotak: Kotak; mirin
  * Supaya judul, narator, dan subtitle tetap terbaca, tepi atas dan bawah hanya diberi gradasi gelap tipis.
  * Kamera mendorong pelan ke titik fokus Pelukis.
  */
-const Ilustrasi = ({ lukisan, r, atas, keluar }: { lukisan: Lukisan; r: Rencana; atas: number; keluar: number }) => {
-  const frame = useCurrentFrame()
+const SILANG = 9
+const Ilustrasi = ({ lukisan, r, atas, geser, masuk = false }: { lukisan: Lukisan; r: Rencana; atas: number; geser: number; masuk?: boolean }) => {
+  const frame = useCurrentFrame() + geser
   const { fps } = useVideoConfig()
   // Zoom kecil saja: lebih dari ~1,08 mendorong label di tepi gambar keluar layar.
   const zoom = 1 + (Math.max(1.02, Math.min(1.08, lukisan.kamera?.zoom ?? 1.05)) - 1) * halus(Math.min(1, frame / Math.max(1, r.lama)))
   const gelap = `linear-gradient(to bottom, rgba(0,0,0,0.55) 0px, rgba(0,0,0,0.3) ${atas - 120}px, transparent ${atas + 40}px, transparent 1300px, rgba(0,0,0,0.6) 1920px)`
   return (
-    <AbsoluteFill style={{ opacity: (r.n === 0 ? 1 : Math.min(1, frame / 6)) * (1 - keluar) }}>
+    <AbsoluteFill style={{ opacity: r.n === 0 || geser ? 1 : halus(Math.min(1, frame / (masuk ? SILANG : 6))) }}>
       <svg viewBox="0 0 1080 1920" width={1080} height={1920} style={{ transform: `scale(${zoom})`, transformOrigin: `${lukisan.kamera?.x ?? 540}px ${lukisan.kamera?.y ?? 1000}px` }}>
         <AdeganLukisan lukisan={lukisan} t={frame / fps} waktuKata={r.kata.map((k) => k.mulai - r.dari / fps)} nomor={r.n} />
       </svg>
@@ -339,8 +342,8 @@ const Sorak = ({ p, kunci, pusat, samar }: { p: Palet; kunci: string; pusat: num
   const muncul = interpolate(frame, [0, 10], [0, 1], jepit)
   return (
     <AbsoluteFill>
-      <div style={{ position: 'absolute', left: 540 - 1300, top: pusat - 1300, width: 2600, height: 2600, borderRadius: '50%', opacity: (samar ? 0.1 : 0.28) * muncul, background: `repeating-conic-gradient(${p.aksen} 0deg 8deg, transparent 8deg 22.5deg)`, transform: `rotate(${frame * 0.25}deg)` }} />
-      {Array.from({ length: 70 }, (_, i) => {
+      <div style={{ position: 'absolute', left: 540 - 1300, top: pusat - 1300, width: 2600, height: 2600, borderRadius: '50%', opacity: (samar ? 0.08 : 0.16) * muncul, background: `repeating-conic-gradient(${p.aksen} 0deg 8deg, transparent 8deg 22.5deg)`, transform: `rotate(${frame * 0.15}deg)`, WebkitMaskImage: 'radial-gradient(circle, black 8%, transparent 32%)', maskImage: 'radial-gradient(circle, black 8%, transparent 32%)' }} />
+      {Array.from({ length: 34 }, (_, i) => {
         const acak = (s: string) => random(`${kunci}k${i}${s}`)
         const y = -60 - acak('y') * 700 + frame * (9 + acak('v') * 8)
         if (y > 1960) return null
@@ -405,7 +408,9 @@ const MeterBerjalan = ({ meter, rencana, p, total, terang }: { meter: NonNullabl
   const status = meter.status[ke] ?? ''
   const pantul = ke === 0 ? 1 : spring({ frame: frame - r.dari, fps, config: { damping: 9, stiffness: 200 } })
   const habis = total - Math.round(PENUTUP_DETIK * fps)
-  const opasitas = interpolate(frame, [habis - 4, habis], [1, 0], jepit)
+  // Meter tidak boleh menimpa kartu reaksi yang menutup layar ("WILD."): sembunyi selama kartu tampil.
+  const tutupReaksi = r.reaksi ? interpolate(frame - r.dari, [0, 3, LAMA_REAKSI - 4, LAMA_REAKSI], [1, 0, 0, 1], jepit) : 1
+  const opasitas = interpolate(frame, [habis - 4, habis], [1, 0], jepit) * tutupReaksi
   const awas = status.trim().endsWith('!')
   // Di atas ilustrasi penuh layar: panel gelap tembus pandang dengan tulisan putih supaya tetap terbaca.
   const tinta = terang ? '#FFFFFF' : p.tinta

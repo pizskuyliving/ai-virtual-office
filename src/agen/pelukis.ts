@@ -14,7 +14,7 @@ const MAKS_HURUF = 30_000
 
 // Bagian khusus format: zona yang tertutup teks, tokoh, dan keragaman latar.
 const ZONA_CERITA = `ZONA AMAN: y 0-600 dipakai teks HUD/kartu fakta dan y 1440-1620 dipakai subtitle, jadi di zona itu hanya latar (langit, dinding, lantai), tanpa benda penting atau label. Benda utama di y 640-1420, besar dan jelas di tengah.
-TOKOH: kalau shot punya tokoh, sisakan ruang kosong di tengah bawah untuk tokoh kartun channel (setinggi ~520 px, kaki di garis lantai) dan isi "lantai" dengan y garis lantai itu (1450-1650). Benda utama boleh di kiri/kanan atau di atas tokoh. Shot tanpa tokoh: benda utama memenuhi tengah.
+TOKOH: kalau shot punya tokoh, isi "lantai" dengan y garis lantai (1450-1650) dan kosongkan kotak tokoh kartun channel: x 330-750, y (lantai - 560) sampai lantai. Di kotak itu hanya latar dan lantai, JANGAN ada benda utama, label, panah, atau angka, karena tokoh berdiri di depannya dan akan menutupinya. Benda utama di kiri/kanan kotak itu atau di atasnya (y 640 sampai lantai - 600). Shot tanpa tokoh: benda utama memenuhi tengah.
 LATAR: latar dan palet HARUS berbeda di tiap shot dan tiap topik; jangan selalu ruangan dengan dinding + lantai yang sama.`
 
 const zonaExplainer = (atas: number) => `FORMAT EXPLAINER (video "bedah" atau simulasi): satu objek utama dari topik berlanjut antar shot seperti simulasi hidup. Shot berikutnya memperbesar bagian dalamnya, memotongnya (cutaway) sampai mekanismenya terlihat, membandingkan ukurannya, atau menunjukkan perubahan keadaannya (panas, penuh, rusak, bergerak). Contoh: rice cooker utuh -> dibelah, terlihat panci, air, dan magnet di bawahnya -> zoom ke magnet yang lepas.
@@ -26,6 +26,7 @@ const GAYA = (zona: string) => `Kamu Pelukis channel YouTube Shorts "Brain Bites
 
 KANVAS: <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1080 1920">. Isi seluruh kanvas (latar penuh, tidak transparan).
 ${zona}
+TIDAK BERTUMPUK: label tidak menimpa benda lain atau label lain, dan dua lapisan yang muncul bergantian di tempat yang sama harus memakai data-hilang supaya yang lama hilang dulu.
 
 GAYA GAMBAR:
 - Datar dan bersih, garis luar tinta #2A2320 tebal 5-7 pada benda utama, bayangan lembut (elips gelap opacity 0.2), sorotan putih tipis. Gradien linear/radial boleh untuk langit, air, cahaya.
