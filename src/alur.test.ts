@@ -13,6 +13,7 @@ const { rekrut, aturStatus, ubahTugas } = await import('./tim.ts')
 const { pasangLogin } = await import('./masuk.ts')
 const { cekAngkaLayar } = await import('./konsisten.ts')
 const { contoh } = await import('../remotion/contoh.ts')
+const { nilaiSuara, masalahSuara } = await import('./periksa-hasil.ts')
 const express = (await import('express')).default
 
 const rupa = { gaya: { rambut: 'pendek' }, warna: { h: '#000000', s: '#000000', t: '#000000', p: '#000000', o: '#000000' } } as const
@@ -56,6 +57,25 @@ test('meter dan penanda: angka harus dari narasi/riset, jumlah nilai = jumlah ad
   assert.ok(masalah.some((m) => m.includes('"99" di penanda')))
   naskah.meter!.status.pop()
   assert.ok(cekAngkaLayar(naskah, riset).some((m) => m.startsWith('meter: nilai dan status')))
+})
+
+test('QC suara: musik terlalu keras dan narasi hilang ketahuan, campuran yang pas lolos', () => {
+  // 8 detik, kata di 1-2 s dan 3-4 s, kartu penutup sesudahnya. Nada 440 Hz dengan amplitudo berbeda per bagian.
+  const rate = 8000
+  const kata = [{ mulai: 1, selesai: 2 }, { mulai: 3, selesai: 4 }]
+  const buat = (bicara: number, jeda: number, penutup: number) =>
+    Float32Array.from({ length: rate * 8 }, (_, i) => {
+      const t = i / rate
+      const a = t > 4.3 ? penutup : kata.some((k) => t >= k.mulai && t <= k.selesai) ? bicara : jeda
+      return a * Math.sin(2 * Math.PI * 440 * t)
+    })
+  const keras = masalahSuara(nilaiSuara(buat(0.1, 0.05, 0.12), rate, kata), false)
+  assert.ok(keras.some((m) => m.pesan.startsWith('musik di jeda')))
+  assert.ok(keras.some((m) => m.pesan.startsWith('kartu penutup')))
+  assert.deepEqual(masalahSuara(nilaiSuara(buat(0.1, 0.01, 0.02), rate, kata), false), [])
+  // Format cerita sengaja memakai suasana di jeda: hanya penutup yang dinilai.
+  assert.deepEqual(masalahSuara(nilaiSuara(buat(0.1, 0.05, 0.02), rate, kata), true), [])
+  assert.equal(masalahSuara(nilaiSuara(buat(0.001, 0.01, 0.02), rate, kata), false)[0].ke, 'suara')
 })
 
 test('login: cookie sah lolos, cookie diubah dan sandi salah ditolak', async () => {

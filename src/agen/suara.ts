@@ -7,7 +7,7 @@ import { adalahCerita, narasiDari, type NaskahApaPun } from '../format.ts'
 import { BAHASA } from '../bahasa.ts'
 import { olahNarasi } from '../olah-suara.ts'
 import { catat } from '../db.ts'
-import { bagiSuara, buatDuaSuara } from './dua-suara.ts'
+import { bagiSuara, buatDuaSuara, gayaSuara, MODEL_SUARA } from './dua-suara.ts'
 
 type Alignment = {
   characters: string[]
@@ -54,7 +54,7 @@ export async function agenSuara(v: Video) {
   const r = await fetch(`${process.env.ELEVENLABS_BASE_URL || 'https://api.elevenlabs.io'}/v1/text-to-speech/${process.env.ELEVENLABS_VOICE_ID}/with-timestamps`, {
     method: 'POST',
     headers: { 'xi-api-key': process.env.ELEVENLABS_API_KEY || '', 'Content-Type': 'application/json' },
-    body: JSON.stringify({ text: teks, model_id: process.env.ELEVENLABS_MODEL || 'eleven_multilingual_v2' }),
+    body: JSON.stringify({ text: teks, model_id: MODEL_SUARA, voice_settings: gayaSuara(MODEL_SUARA) }),
   })
   if (!r.ok) {
     const isi = await r.text()
@@ -135,7 +135,7 @@ async function suaraFal(v: Video, teks: string) {
   const r = await fetch(`${process.env.FAL_BASE_URL || 'https://fal.run'}/${model}`, {
     method: 'POST',
     headers: { Authorization: `Key ${process.env.FAL_KEY}`, 'Content-Type': 'application/json' },
-    body: JSON.stringify({ text: teks, voice: process.env.FAL_SUARA || 'Rachel', timestamps: true, language_code: BAHASA }),
+    body: JSON.stringify({ text: teks, voice: process.env.FAL_SUARA || 'Rachel', timestamps: true, language_code: BAHASA, ...gayaSuara(model) }),
     signal: AbortSignal.timeout(180_000),
   })
   if (!r.ok) throw new Error(`fal.ai suara ${r.status}: ${(await r.text()).slice(0, 300)}`)

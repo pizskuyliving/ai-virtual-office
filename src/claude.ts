@@ -1,8 +1,8 @@
 import Anthropic from '@anthropic-ai/sdk'
 import { spawn } from 'node:child_process'
-import { mkdtempSync, rmSync } from 'node:fs'
+import { copyFileSync, mkdtempSync, readFileSync, rmSync } from 'node:fs'
 import { tmpdir } from 'node:os'
-import { join } from 'node:path'
+import { extname, join } from 'node:path'
 import { z } from 'zod'
 
 // Dua cara memanggil Claude, dipilih lewat CLAUDE_MODE di .env:
@@ -18,7 +18,12 @@ type Tanya<T extends z.ZodType> = {
   webSearch?: boolean
   /** Tingkat usaha berpikir. Bawaan medium; Naskah dan Pelukis memakai high (lihat .env EFFORT_*). */
   effort?: 'low' | 'medium' | 'high' | 'xhigh' | 'max'
+  /** File gambar (jpg/png) yang ikut dilihat Claude, urut sesuai yang disebut di pesan sebagai g1, g2, ... */
+  gambar?: string[]
 }
+
+const jenisGambar = (f: string) => (/\.png$/i.test(f) ? ('image/png' as const) : ('image/jpeg' as const))
+const namaGambar = (f: string, i: number) => `g${i + 1}${extname(f).toLowerCase() || '.jpg'}`
 
 /** Minta jawaban JSON yang sesuai skema zod. Gagal validasi = lempar error, orchestrator akan mencoba ulang. */
 export async function tanyaClaude<T extends z.ZodType>(t: Tanya<T>): Promise<z.infer<T>> {
@@ -42,7 +47,20 @@ async function lewatApi(t: Tanya<z.ZodType>, skema: Record<string, unknown>) {
     output_config: t.webSearch ? { effort: t.effort ?? 'medium' } : { effort: t.effort ?? 'medium', format: { type: 'json_schema', schema: skema } },
     tools: t.webSearch ? [{ type: 'web_search_20260209', name: 'web_search', max_uses: 10 }] : undefined,
     system: t.webSearch ? `${t.sistem}\n\nBalas akhir HANYA dengan satu objek JSON sesuai skema ini:\n${JSON.stringify(skema)}` : t.sistem,
-    messages: [{ role: 'user', content: t.pesan }],
+    messages: [
+      {
+        role: 'user',
+        content: t.gambar?.length
+          ? [
+              ...t.gambar.flatMap((f, i) => [
+                { type: 'text' as const, text: `g${i + 1}:` },
+                { type: 'image' as const, source: { type: 'base64' as const, media_type: jenisGambar(f), data: readFileSync(f).toString('base64') } },
+              ]),
+              { type: 'text' as const, text: t.pesan },
+            ]
+          : t.pesan,
+      },
+    ],
   })
   const res = await stream.finalMessage()
   if (res.stop_reason === 'refusal') throw new Error('Claude menolak permintaan ini')
@@ -70,8 +88,12 @@ async function lewatCliSekali(t: Tanya<z.ZodType>, skema: Record<string, unknown
   const folder = mkdtempSync(join(tmpdir(), 'studio-'))
   const args = ['-p', '--output-format', 'json', '--json-schema', JSON.stringify(skema), '--append-system-prompt', t.sistem]
   if (process.env.CLAUDE_CLI_MODEL) args.push('--model', process.env.CLAUDE_CLI_MODEL)
-  if (t.webSearch) args.push('--allowedTools', 'WebSearch', 'WebFetch')
+  // Gambar disalin ke folder kerja sebagai g1.jpg, g2.jpg, ... lalu dibaca Claude Code dengan alat Read.
+  t.gambar?.forEach((f, i) => copyFileSync(f, join(folder, namaGambar(f, i))))
+  const alat = [...(t.webSearch ? ['WebSearch', 'WebFetch'] : []), ...(t.gambar?.length ? ['Read'] : [])]
+  if (alat.length) args.push('--allowedTools', ...alat)
   if (t.effort && !cliTanpaEffort) args.push('--effort', t.effort)
+  const pesan = t.gambar?.length ? `Baca dan lihat dulu semua gambar ini dengan alat Read: ${t.gambar.map(namaGambar).join(', ')}.\n\n${t.pesan}` : t.pesan
 
   const keluaran = await new Promise<string>((selesai, gagal) => {
     // Prompt lewat stdin, bukan argumen: aman dari masalah tanda kutip di Windows.
@@ -83,7 +105,7 @@ async function lewatCliSekali(t: Tanya<z.ZodType>, skema: Record<string, unknown
     p.stderr.on('data', (d) => (err += d))
     p.on('error', gagal)
     p.on('close', (kode, sinyal) => (kode === 0 ? selesai(out) : gagal(new Error(`claude keluar dengan kode ${kode ?? sinyal}: ${err.slice(0, 500)}`))))
-    p.stdin.end(t.pesan)
+    p.stdin.end(pesan)
   }).finally(() => rmSync(folder, { recursive: true, force: true }))
   const hasil = JSON.parse(keluaran)
   if (hasil.is_error) throw new Error(`claude -p gagal: ${String(hasil.result).slice(0, 500)}`)

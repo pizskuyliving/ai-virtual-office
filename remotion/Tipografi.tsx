@@ -36,6 +36,7 @@ const MAKS_TEKS_METER = 360
 const METER_ATAS = 630
 const ZONA_METER = 830
 const KELUAR = 5
+const FOTO_MASUK = 4
 const LAMA_REAKSI = 24
 /** Frame mulai animasi untuk elemen yang harus sudah utuh di frame 0 (animasi selesai sebelum video mulai). */
 const SUDAH_TAMPIL = -30
@@ -185,7 +186,8 @@ const Layar = ({ r, p, terakhir, meter, nilaiMeter }: { r: Rencana; p: Palet; te
   const skala = kotak.w / 900
   // Ada foto: peraga tampil dulu, lalu mengecil dan memudar saat foto masuk di tempat yang sama.
   const adaPeraga = r.tukar === null || r.tukar > r.mulaiPeraga
-  const pergi = r.tukar === null ? 0 : interpolate(frame, [r.tukar - 2, r.tukar + 8], [0, 1], jepit)
+  // Peraga sudah hilang sebelum kartu foto masuk (FOTO_MASUK frame kemudian), supaya keduanya tidak sempat bertumpuk.
+  const pergi = r.tukar === null ? 0 : interpolate(frame, [r.tukar - 4, r.tukar + 4], [0, 1], jepit)
   const tahun = labelTahun(r.a)
   // Label tahun hanya kalau tahunnya belum terbaca di judul atau di meter.
   const tampilTahun = tahun && !(r.a.layar ?? []).join(' ').includes(tahun) && Number(tahun) !== nilaiMeter
@@ -209,7 +211,7 @@ const Layar = ({ r, p, terakhir, meter, nilaiMeter }: { r: Rencana; p: Palet; te
           </div>
         ) : null}
         {r.foto && foto && r.tukar !== null ? (
-          <Sequence from={r.tukar} layout="none">
+          <Sequence from={r.tukar + FOTO_MASUK} layout="none">
             <KartuFoto src={r.foto} kotak={foto} miring={r.n % 2 ? -2 : 2} p={p} />
           </Sequence>
         ) : null}
@@ -281,14 +283,14 @@ function labelTahun(a: A) {
   return diLayar.length && !diLayar.includes(t) ? (diLayar[0] ?? t) : t
 }
 
-/** Foto asli topik (Wikimedia) dalam bingkai putih, meluncur dari kanan lalu zoom pelan di dalam bingkai. */
+/** Foto asli topik (Wikimedia) dalam bingkai putih, muncul di tempatnya (naik dan membesar) lalu zoom pelan di dalam bingkai. */
 const KartuFoto = ({ src, kotak, miring, p }: { src: string; kotak: Kotak; miring: number; p: Palet }) => {
   const frame = useCurrentFrame()
   const { fps } = useVideoConfig()
   const m = spring({ frame, fps, config: { damping: 13, stiffness: 120 } })
   const zoom = 1.04 + frame * 0.0012
   return (
-    <div style={{ position: 'absolute', left: kotak.x, top: kotak.y, width: kotak.w, padding: '18px 18px 0', background: '#FFFFFF', borderRadius: 10, boxShadow: '0 18px 0 rgba(0,0,0,0.22)', border: `5px solid ${p.nama === 'hitam' ? '#F2F2F2' : '#151515'}`, transform: `translateX(${(1 - m) * 620}px) rotate(${miring * m + (1 - m) * 14}deg)` }}>
+    <div style={{ position: 'absolute', left: kotak.x, top: kotak.y, width: kotak.w, padding: '18px 18px 0', background: '#FFFFFF', borderRadius: 10, boxShadow: '0 18px 0 rgba(0,0,0,0.22)', border: `5px solid ${p.nama === 'hitam' ? '#F2F2F2' : '#151515'}`, opacity: Math.min(1, m * 1.5), transform: `translateY(${(1 - m) * 90}px) scale(${0.88 + 0.12 * m}) rotate(${miring * m}deg)` }}>
       <div style={{ width: '100%', height: kotak.h - 78, overflow: 'hidden', borderRadius: 4, background: '#DDD' }}>
         <Img src={staticFile(src)} style={{ width: '100%', height: '100%', objectFit: 'cover', transform: `scale(${zoom})` }} />
       </div>

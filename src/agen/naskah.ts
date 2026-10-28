@@ -2,7 +2,7 @@ import { tanyaClaude } from '../claude.ts'
 import { catat, type Video } from '../db.ts'
 import { LATAR, Naskah, PERAGA, POSE } from '../../remotion/tipe.ts'
 import { bacaGaya } from '../gaya.ts'
-import { aturanBahasa, aturanTema } from '../bahasa.ts'
+import { aturanBahasa, aturanNarasi, aturanTema } from '../bahasa.ts'
 import { ringkasanUntukNaskah, videoSebelumnya } from '../kemiripan.ts'
 import { cekAngkaLayar, rapikanTahun } from '../konsisten.ts'
 import { adalahCerita, formatAktif } from '../format.ts'
@@ -20,6 +20,7 @@ export async function agenNaskah(v: Video) {
   const sistem = [
       'Kamu penulis naskah YouTube Shorts yang santai, jelas, dan bikin penasaran.',
       aturanBahasa(),
+      aturanNarasi(),
       aturanTema(),
       'Panjang: total narasi 55-75 kata (hitung!), 4-5 adegan, tiap narasi 1-2 kalimat pendek. Buang detail yang tidak membuat penasaran (tanggal lengkap, nama kota, nama orang sampingan) kecuali itu inti kejutannya.',
       'Hook (adegan 1, maksimal 10 kata, selesai dalam 2-3 detik): langsung berisi kontras atau klaim paling mengejutkan dari riset, bukan pengantar. Contoh pola: "X wanted A. We got B because of Y." atau "Z was never meant to exist." Diam-diam tulis 3 hook, pilih yang paling bikin orang berhenti scroll. Baris layar pertama adegan 1 harus kata kunci KAPITAL besar, bukan kata penghubung. Seluruh tulisan layar adegan 1 tampil utuh sejak frame pertama dan dibaca orang TANPA suara sebelum memutuskan menggeser: susun barisnya sebagai satu klaim lengkap yang bikin penasaran (mis. "you say HELLO / because of *EDISON*"), bukan potongan kalimat. Jangan buka dengan tahun, nama orang yang tidak dikenal, atau kata pengantar seperti In/So/Did you know.',

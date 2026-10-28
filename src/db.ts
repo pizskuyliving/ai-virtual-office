@@ -59,7 +59,10 @@ db.exec(`
   );
 `)
 // Kredit foto (lisensi CC) per gambar, ditempel ke deskripsi video.
-if (!(db.prepare('PRAGMA table_info(gambar)').all() as { name: string }[]).some((k) => k.name === 'kredit')) db.exec('ALTER TABLE gambar ADD COLUMN kredit TEXT')
+const kolomGambar = (db.prepare('PRAGMA table_info(gambar)').all() as { name: string }[]).map((k) => k.name)
+if (!kolomGambar.includes('kredit')) db.exec('ALTER TABLE gambar ADD COLUMN kredit TEXT')
+// Foto yang dinilai QC tidak nyambung dengan narasinya: tidak dipakai ulang dari pustaka.
+if (!kolomGambar.includes('ditolak')) db.exec('ALTER TABLE gambar ADD COLUMN ditolak INTEGER')
 
 export type Video = {
   id: number

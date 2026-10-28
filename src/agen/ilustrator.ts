@@ -23,7 +23,7 @@ const JEDA_PAKAI_ULANG = 5
 type Baris = { id: number; prompt: string; path: string; terakhir_video: number | null; kredit: string | null }
 
 function cariGambarLama(prompt: string, videoId: number, sudahDipakai: Set<number>) {
-  const semua = db.prepare('SELECT id, prompt, path, terakhir_video, kredit FROM gambar ORDER BY id DESC LIMIT 500').all() as Baris[]
+  const semua = db.prepare('SELECT id, prompt, path, terakhir_video, kredit FROM gambar WHERE ditolak IS NULL ORDER BY id DESC LIMIT 500').all() as Baris[]
   let terbaik: Baris | undefined
   let skor = 0
   for (const g of semua) {

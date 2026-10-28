@@ -7,6 +7,10 @@ export const aturanBahasa = () =>
     ? 'BAHASA KONTEN: tulis semua narasi, teks layar, judul, deskripsi, dan tag dalam American English yang natural dan santai, untuk penonton AS dan global. Jangan pakai kata atau rujukan yang hanya dimengerti orang Indonesia. Tahun dan angka pakai format internasional.'
     : 'BAHASA KONTEN: tulis semua narasi, teks layar, judul, deskripsi, dan tag dalam bahasa Indonesia yang santai dan jelas.'
 
+/** Narasi dibaca ElevenLabs: intonasinya mengikuti tanda baca dan susunan kalimat, jadi naskah ditulis untuk diucapkan. */
+export const aturanNarasi = () =>
+  'NARASI UNTUK DIUCAPKAN (supaya suara narator hidup, tidak datar): tulis seperti orang bercerita langsung ke teman, bukan membacakan artikel. Variasikan panjang kalimat: kalimat sangat pendek untuk hentakan ("He failed."), kalimat lebih panjang untuk membangun rasa penasaran. Tanda baca adalah arahan suara: koma untuk jeda napas, tanda tanya untuk nada bertanya yang naik, titik-titik yang menempel di kata (mis. "and then...") untuk jeda tegang sebelum twist, tanda seru paling banyak sekali untuk momen paling mengejutkan. Jangan menulis kata HURUF KAPITAL, tanda pisah, simbol, atau singkatan di narasi (tulis "percent", bukan "%"), karena dibaca aneh oleh pengisi suara.'
+
 // Tema channel. "Taukah Kamu": fakta nyata yang mengejutkan dari sains, sejarah, penemuan, alam, tubuh manusia, dan benda sehari-hari.
 export const CHANNEL_NAMA = process.env.CHANNEL_NAMA || 'Brain Bites Facts'
 // Nama yang diucapkan di narasi (lebih pendek, enak didengar).

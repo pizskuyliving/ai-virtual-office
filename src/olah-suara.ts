@@ -9,10 +9,11 @@ import { aturRms, batasLembut, biquad, kompresor, type Stereo } from './dsp.ts'
 
 const RATE = 44100
 
-/** ffmpeg yang ikut terpasang bersama Remotion, jadi tidak perlu dipasang terpisah di server. */
+/** ffmpeg yang ikut terpasang bersama Remotion, jadi tidak perlu dipasang terpisah di server (Linux) maupun laptop (Windows). */
 function lokasiFfmpeg() {
-  const folder = dirname(createRequire(import.meta.url).resolve('@remotion/compositor-linux-x64-gnu/package.json'))
-  const ffmpeg = join(folder, 'ffmpeg')
+  const windows = process.platform === 'win32'
+  const folder = dirname(createRequire(import.meta.url).resolve(`@remotion/compositor-${windows ? 'win32-x64-msvc' : 'linux-x64-gnu'}/package.json`))
+  const ffmpeg = join(folder, windows ? 'ffmpeg.exe' : 'ffmpeg')
   if (!existsSync(ffmpeg)) throw new Error('ffmpeg Remotion tidak ditemukan')
   return { ffmpeg, env: { ...process.env, LD_LIBRARY_PATH: folder } }
 }

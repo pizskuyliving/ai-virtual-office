@@ -52,6 +52,13 @@ export function bagiSuara(n: NaskahCerita, narator: string): Bagian[] | null {
 
 type Alignment = Parameters<typeof hurufKeKata>[0]
 
+/**
+ * Setelan suara ekspresif untuk narator cerita: stability lebih rendah = intonasi lebih bervariasi (bawaan ElevenLabs
+ * 0,5 terdengar datar untuk Shorts), style menambah penekanan. Model v3 memakai setelannya sendiri (stability hanya 0/0,5/1).
+ */
+export const gayaSuara = (model: string) => (model.includes('v3') ? undefined : { stability: 0.35, similarity_boost: 0.8, style: 0.3, use_speaker_boost: true })
+export const MODEL_SUARA = process.env.ELEVENLABS_MODEL || 'eleven_multilingual_v2'
+
 /** Buat semua bagian, sambung jadi satu mp3, dan kembalikan waktu kata gabungan. */
 export async function buatDuaSuara(bagian: Bagian[], file: string): Promise<Kata[]> {
   const RATE = 44100
@@ -66,7 +73,8 @@ export async function buatDuaSuara(bagian: Bagian[], file: string): Promise<Kata
       headers: { 'xi-api-key': process.env.ELEVENLABS_API_KEY || '', 'Content-Type': 'application/json' },
       body: JSON.stringify({
         text: b.teks,
-        model_id: process.env.ELEVENLABS_MODEL || 'eleven_multilingual_v2',
+        model_id: MODEL_SUARA,
+        voice_settings: gayaSuara(MODEL_SUARA),
         // Konteks kalimat sebelum/sesudah supaya intonasi tiap bagian tetap menyambung.
         previous_text: bagian[i - 1]?.teks,
         next_text: bagian[i + 1]?.teks,

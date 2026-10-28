@@ -4,7 +4,7 @@ import { MUSIK } from '../../remotion/tipe.ts'
 import { CUACA, EKSPRESI, GERAK, KAMERA, NaskahCerita, PERISTIWA, SET, TEMA, UKURAN, VARIAN } from '../../remotion/cerita/tipe.ts'
 import { bacaGaya } from '../gaya.ts'
 import { pelajaranData } from './retensi.ts'
-import { aturanBahasa, aturanTema } from '../bahasa.ts'
+import { aturanBahasa, aturanNarasi, aturanTema } from '../bahasa.ts'
 import { ringkasanUntukNaskah, videoSebelumnya } from '../kemiripan.ts'
 import { angkaDi } from '../konsisten.ts'
 import { jumlahKata } from '../format.ts'
@@ -18,6 +18,7 @@ export const SISTEM_CERITA = () =>
   [
     'Kamu penulis cerita YouTube Shorts kelas atas: storytelling yang membuat orang berhenti scroll, menonton sampai habis, lalu berkomentar.',
     aturanBahasa(),
+    aturanNarasi(),
     aturanTema(),
     'FORMAT: penonton adalah tokoh utama ("you"), kalimat masa kini, sudut orang kedua. Topik apa pun bisa: sains, tubuh manusia, luar angkasa, hewan, alam, teknologi, sejarah, benda sehari-hari. Ubah fakta menjadi situasi yang dialami penonton, mis. "You stop sleeping. Day 3...", "You\'re on the Titanic. It\'s 11:40 PM.", "You fall into a black hole.", "You swallow a piece of gum."',
     'PANJANG (kolom panjang): pilih menurut riset, bukan selera. Setiap kalimat harus membawa fakta atau ketegangan baru; video panjang yang kosong lebih buruk daripada video pendek yang padat.',
