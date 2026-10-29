@@ -3,17 +3,45 @@ import { catat, type Video } from '../db.ts'
 import { LATAR, Naskah, PERAGA, POSE } from '../../remotion/tipe.ts'
 import { bacaGaya } from '../gaya.ts'
 import { aturanBahasa, aturanNarasi, aturanTema } from '../bahasa.ts'
-import { ringkasanUntukNaskah, videoSebelumnya } from '../kemiripan.ts'
+import { cekKemiripan, ringkasanUntukNaskah, videoSebelumnya } from '../kemiripan.ts'
 import { cekAngkaLayar, rapikanTahun } from '../konsisten.ts'
 import { adalahCerita, formatVideo } from '../format.ts'
 import { agenNaskahCerita } from './naskah-cerita.ts'
+import { bisaUlang, periksaIsi, ulang } from './qc.ts'
 
 // Durasi video 60-90 detik (keputusan Bos 28 Okt 2026): sekitar 140-175 kata narasi ditambah kartu penutup.
 // Durasi sebenarnya dicek lagi di tahap Suara setelah narasi dibacakan.
 const MIN_KATA = 130
 const MAKS_KATA = 185
 
+// Tulis ulang di tahap ini kalau cek isi menolak. Lebih murah daripada ditolak QC akhir setelah suara dan gambar jadi.
+const MAKS_TULIS_ULANG = 2
+
+/**
+ * Sekar menulis naskah, lalu Tari langsung memeriksanya (kemiripan di kode, fakta dan mutu oleh Claude) sebelum
+ * Suara dan Pelukis bekerja. Naskah yang ditolak ditulis ulang di sini, jadi suara dan gambar hanya dibuat sekali.
+ */
 export async function agenNaskah(v: Video) {
+  let hasil = await tulisNaskah(v)
+  for (let i = 0; ; i++) {
+    const temuan = cekKemiripan(v.topik, JSON.parse(hasil.naskah), videoSebelumnya(v.id)).filter((t) => t.jenis !== 'topik')
+    const p = temuan.length
+      ? { lolos: false, kembali_ke: 'naskah' as const, catatan: `kemiripan: ${temuan.map((t) => t.pesan).join(' ')}` }
+      : await periksaIsi(v, hasil.naskah)
+    if (p.lolos) return hasil
+    // Fakta riset yang salah tidak bisa diperbaiki penulis: kembali ke Raka selama jatahnya ada.
+    if (p.kembali_ke === 'riset') {
+      if (bisaUlang(v, 'isi')) return ulang(v, 'isi', { tahap: 'riset', revisi: v.revisi + 1, catatan: `QC: ${p.catatan}` })
+      return hasil
+    }
+    // Jatah habis: naskah diteruskan, QC akhir memakai hasil cek ini dan mencatatnya untuk Bos.
+    if (i >= MAKS_TULIS_ULANG) return hasil
+    catat(v.id, 'Sekar', `tulis ulang sebelum suara (${i + 1}/${MAKS_TULIS_ULANG}): ${p.catatan}`.slice(0, 600))
+    hasil = await tulisNaskah({ ...v, naskah: hasil.naskah, catatan: [v.catatan, `QC: ${p.catatan}`].filter(Boolean).join(' ') })
+  }
+}
+
+async function tulisNaskah(v: Video) {
   // Revisi naskah lama tetap di formatnya sendiri; naskah baru mengikuti format pilihan Bos di dashboard.
   const lama = v.naskah ? JSON.parse(v.naskah) : null
   const format = lama ? (adalahCerita(lama) ? 'cerita' : lama.format === 'bedah' ? 'bedah' : 'tipografi') : formatVideo(v)

@@ -1,3 +1,5 @@
+import { createHash } from 'node:crypto'
+import { mkdirSync, readFileSync, writeFileSync } from 'node:fs'
 import { z } from 'zod'
 import { catat, type Video } from '../db.ts'
 import { tanyaClaude } from '../claude.ts'
@@ -105,11 +107,29 @@ export function buatLukisanBedah(v: Video, naskah: Naskah): Promise<(Lukisan | n
   return lukis(v, GAYA(zonaExplainer(naskah.meter ? 820 : 700)), konteks, tugas, 'dengan objek utama dan latar yang berlanjut')
 }
 
+/**
+ * Gambar yang sudah jadi disimpan per video, dengan kunci isi tugasnya (gaya, konteks, dan arahan shot).
+ * Kalau tahap ini diulang tanpa naskah berubah (suara dibuat ulang, tombol Coba lagi, sebagian shot gagal),
+ * hanya shot yang belum punya gambar yang dimintakan ke Claude.
+ */
+const fileSimpanan = (id: number) => `data/lukisan/${id}.json`
+function bacaSimpanan(id: number): Record<string, Lukisan> {
+  try {
+    return JSON.parse(readFileSync(fileSimpanan(id), 'utf8'))
+  } catch {
+    return {}
+  }
+}
+
 async function lukis(v: Video, sistem: string, konteks: string, tugas: string[], catatan: string): Promise<(Lukisan | null)[]> {
-  const hasil: (Lukisan | null)[] = tugas.map(() => null)
+  const simpanan = bacaSimpanan(v.id)
+  const kunci = tugas.map((t) => createHash('sha1').update(`${sistem}\n${konteks}\n${catatan}\n${t}`).digest('hex').slice(0, 16))
+  const hasil: (Lukisan | null)[] = kunci.map((k) => simpanan[k] ?? null)
+  const sisa = tugas.map((_, i) => i).filter((i) => !hasil[i])
+  if (sisa.length < tugas.length) catat(v.id, 'Laras', `memakai ${tugas.length - sisa.length} gambar yang sudah jadi, menggambar ${sisa.length} shot`)
   const effort = (process.env.EFFORT_PELUKIS || 'high') as 'medium' | 'high'
-  for (let awal = 0; awal < tugas.length; awal += PER_PANGGILAN) {
-    const nomor = tugas.map((_, i) => i).slice(awal, awal + PER_PANGGILAN)
+  for (let awal = 0; awal < sisa.length; awal += PER_PANGGILAN) {
+    const nomor = sisa.slice(awal, awal + PER_PANGGILAN)
     const pesan = `${konteks}\n\nGambar shot berikut, satu SVG per shot, ${catatan}:\n\n${nomor.map((i) => tugas[i]).join('\n\n')}`
     try {
       const r = await tanyaClaude({ sistem, pesan, skema: Hasil, effort })
@@ -121,7 +141,11 @@ async function lukis(v: Video, sistem: string, konteks: string, tugas: string[],
           continue
         }
         hasil[a.shot] = { svg, lantai: a.lantai, kamera: { x: a.kamera.x, y: a.kamera.y, zoom: a.kamera.zoom } }
+        simpanan[kunci[a.shot]] = hasil[a.shot]!
       }
+      // Disimpan tiap kelompok, supaya kalau kuota habis di tengah jalan gambar yang sudah jadi tidak hilang.
+      mkdirSync('data/lukisan', { recursive: true })
+      writeFileSync(fileSimpanan(v.id), JSON.stringify(simpanan))
     } catch (e) {
       catat(v.id, 'Laras', `gagal menggambar shot ${nomor[0] + 1}-${nomor.at(-1)! + 1}: ${e instanceof Error ? e.message.slice(0, 200) : e}`)
     }

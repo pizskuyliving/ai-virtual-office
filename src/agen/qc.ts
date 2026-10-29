@@ -1,3 +1,4 @@
+import { createHash } from 'node:crypto'
 import { statSync } from 'node:fs'
 import { z } from 'zod'
 import { tanyaClaude } from '../claude.ts'
@@ -27,11 +28,43 @@ export function sudahUlang(id: number, jenis: JenisUlang) {
     .get(id, `ulang ${jenis}`, id) as { n: number }
   return r.n
 }
-const bisaUlang = (v: Video, jenis: JenisUlang) => sudahUlang(v.id, jenis) < BATAS_ULANG[jenis]
+export const bisaUlang = (v: Video, jenis: JenisUlang) => sudahUlang(v.id, jenis) < BATAS_ULANG[jenis]
 /** Catat kirim-balik lalu kembalikan hasil tahapnya. */
-function ulang<T>(v: Video, jenis: JenisUlang, hasil: T): T {
+export function ulang<T>(v: Video, jenis: JenisUlang, hasil: T): T {
   catat(v.id, 'Tari', `ulang ${jenis}`)
   return hasil
+}
+
+type HasilPenilaian = z.infer<typeof Penilaian>
+const SISTEM_ISI = 'Kamu editor QC YouTube Shorts sekaligus pemeriksa fakta. Cek setiap angka, tahun, nama, dan klaim di narasi dan teks layar terhadap riset; kalau ragu, buka URL sumbernya atau cari di web. Tolak (kembali_ke riset) jika fakta ternyata salah atau sumbernya lemah, dan tolak (kembali_ke naskah) jika naskah menambah detail yang tidak ada di riset, melebih-lebihkan, atau memakai mitos. Periksa juga konsistensi visual per adegan: tulisan layar, peraga_isi, dan label tahun harus cocok dengan narasi adegan yang sama (mis. label 1908 tapi layar menulis 1903 = tolak ke naskah). Tolak juga jika ada kalimat menyesatkan, hook-nya lemah, atau naskah tidak punya sudut/insight sendiri dan terasa seperti cetakan dari video sebelumnya. Tolak juga jika bahasanya tidak sesuai aturan ini: ' + aturanBahasa() + ' Untuk naskah format cerita (punya kolom shot, penonton jadi tokoh "you"): detail yang dibayangkan (apa yang dilihat atau dirasakan "you") boleh, tapi setiap klaim fakta, angka, kartu fakta, dan jawaban keputusan (keputusan.benar) harus didukung riset; tolak juga jika hook tidak langsung masuk ke situasi, keputusan tidak menggoda, atau twist bukan fakta baru. Jangan menolak karena selera gaya.'
+
+const sidikNaskah = (naskah: string) => createHash('sha1').update(naskah).digest('hex').slice(0, 12)
+
+/**
+ * Cek fakta dan mutu naskah (Claude dengan pencarian web). Dijalankan Sekar sebelum Suara: kalau naskah ditolak
+ * setelah suara dan semua gambar Pelukis jadi, semuanya harus dibuat ulang dan kuota Claude serta ElevenLabs habis dua kali.
+ * Hasilnya dicatat di log dengan sidik naskah supaya QC akhir tidak menilai naskah yang sama lagi.
+ */
+export async function periksaIsi(v: Video, naskah: string): Promise<HasilPenilaian> {
+  const p = await tanyaClaude({
+    sistem: SISTEM_ISI,
+    pesan: `Riset:\n${v.riset}\n\nNaskah:\n${naskah}\n\nVideo sebelumnya (jangan sampai terasa sama):\n${ringkasanUntukNaskah(videoSebelumnya(v.id)) || '-'}`,
+    skema: Penilaian,
+    webSearch: true,
+  })
+  catat(v.id, 'Tari', `cek isi ${sidikNaskah(naskah)} ${JSON.stringify(p)}`)
+  return p
+}
+
+/** Hasil cek isi yang sudah tercatat untuk naskah persis ini, atau null kalau belum pernah dicek. */
+function hasilCekIsi(id: number, naskah: string): HasilPenilaian | null {
+  const r = db.prepare("SELECT pesan FROM log WHERE video_id = ? AND agen = 'Tari' AND pesan LIKE ? ORDER BY id DESC LIMIT 1").get(id, `cek isi ${sidikNaskah(naskah)} %`) as { pesan: string } | undefined
+  if (!r) return null
+  try {
+    return Penilaian.parse(JSON.parse(r.pesan.slice(r.pesan.indexOf('{'))))
+  } catch {
+    return null
+  }
 }
 
 /**
@@ -65,16 +98,13 @@ export async function agenQC(v: Video) {
     catat(v.id, 'Tari', `cek suara dilewati: ${e instanceof Error ? e.message.slice(0, 160) : e}`)
   }
 
-  // 4. Pemeriksaan isi: fakta di naskah harus didukung riset.
-  // QC juga boleh membuka sumber untuk mengecek ulang angka, tahun, dan nama di naskah.
-  const p = await tanyaClaude({
-    sistem: 'Kamu editor QC YouTube Shorts sekaligus pemeriksa fakta. Cek setiap angka, tahun, nama, dan klaim di narasi dan teks layar terhadap riset; kalau ragu, buka URL sumbernya atau cari di web. Tolak (kembali_ke riset) jika fakta ternyata salah atau sumbernya lemah, dan tolak (kembali_ke naskah) jika naskah menambah detail yang tidak ada di riset, melebih-lebihkan, atau memakai mitos. Periksa juga konsistensi visual per adegan: tulisan layar, peraga_isi, dan label tahun harus cocok dengan narasi adegan yang sama (mis. label 1908 tapi layar menulis 1903 = tolak ke naskah). Tolak juga jika ada kalimat menyesatkan, hook-nya lemah, atau naskah tidak punya sudut/insight sendiri dan terasa seperti cetakan dari video sebelumnya. Tolak juga jika bahasanya tidak sesuai aturan ini: ' + aturanBahasa() + ' Untuk naskah format cerita (punya kolom shot, penonton jadi tokoh "you"): detail yang dibayangkan (apa yang dilihat atau dirasakan "you") boleh, tapi setiap klaim fakta, angka, kartu fakta, dan jawaban keputusan (keputusan.benar) harus didukung riset; tolak juga jika hook tidak langsung masuk ke situasi, keputusan tidak menggoda, atau twist bukan fakta baru. Jangan menolak karena selera gaya.',
-    pesan: `Riset:\n${v.riset}\n\nNaskah:\n${v.naskah}\n\nVideo sebelumnya (jangan sampai terasa sama):\n${ringkasanUntukNaskah(lain) || '-'}`,
-    skema: Penilaian,
-    webSearch: true,
-  })
+  // 4. Pemeriksaan isi: biasanya sudah dikerjakan Sekar sebelum Suara (lihat periksaIsi). Hasilnya dipakai ulang
+  // selama naskahnya sama, jadi kuota Claude tidak terpakai dua kali untuk naskah yang sama.
+  const cek = hasilCekIsi(v.id, v.naskah!)
+  const p = cek ?? (await periksaIsi(v, v.naskah!))
   if (!p.lolos) {
-    if (bisaUlang(v, 'isi')) return ulang(v, 'isi', { tahap: p.kembali_ke, revisi: v.revisi + 1, catatan: `QC: ${p.catatan}` })
+    // Naskah yang sudah gagal di cek awal tidak dikirim balik lagi: Sekar sudah menulis ulang sesuai jatahnya.
+    if (!cek && bisaUlang(v, 'isi')) return ulang(v, 'isi', { tahap: p.kembali_ke, revisi: v.revisi + 1, catatan: `QC: ${p.catatan}` })
     // Jangan berputar selamanya: setelah 2 kali tulis ulang, serahkan ke Bos dengan catatan QC.
     untukBos.unshift(`QC belum puas setelah ${sudahUlang(v.id, 'isi')} kali tulis ulang: ${p.catatan}`)
   }
