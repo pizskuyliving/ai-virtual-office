@@ -239,6 +239,7 @@
 </main>
 <script src="/kantor/karakter.js"></script>
 <script src="/api/tim.js"></script>
+<script src="/dialog.js"></script>
 <script>
 const TAHAP = ['riset', 'naskah', 'suara', 'ilustrasi', 'animasi', 'qc', 'paket', 'bos', 'youtube', 'cekyt', 'sosmed']
 const NAMA = { riset:'Riset', naskah:'Naskah', suara:'Suara', ilustrasi:'Gambar', animasi:'Animasi', qc:'QC', paket:'Paket', bos:'Bos', youtube:'YouTube', cekyt:'Cek ©', sosmed:'Sosmed' }
@@ -247,8 +248,9 @@ const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&':'&amp;', '<
 async function api(url, body) {
   const r = await fetch(url, body ? { method:'POST', headers:{ 'Content-Type':'application/json' }, body:JSON.stringify(body) } : undefined)
   if (r.status === 401) { location.href = '/masuk'; return {} }
-  if (!r.ok) alert((await r.json().catch(() => ({}))).error ?? r.statusText)
-  return r.json()
+  const isi = await r.json().catch(() => ({}))
+  if (!r.ok) kabar(isi.error ?? r.statusText)
+  return isi
 }
 
 const NAMA_FORMAT = { cerita: 'Cerita pilihan', tipografi: 'Tipografi', bedah: 'Bedah Topik' }
@@ -478,14 +480,18 @@ async function setujui(id) {
   muat()
 }
 async function tolak(id) {
-  const catatan = prompt('Apa yang harus diperbaiki?')
-  if (catatan === null) return
-  const jadikanAturan = confirm('Jadikan aturan gaya untuk semua video berikutnya?\n\nOK = ya, Cancel = hanya untuk video ini')
-  await api(`/api/video/${id}/tolak`, { catatan, jadikanAturan })
+  const j = await tanya({
+    judul: 'Tolak video ini?', jenis: 'tolak', ok: 'Tolak & tulis ulang',
+    pesan: 'Naskah ditulis ulang memakai catatanmu, lalu video dibuat lagi.',
+    isian: { label: 'Apa yang harus diperbaiki?', placeholder: 'Mis. label terpotong di tepi, hook kurang kuat', wajib: true },
+    centang: 'Jadikan aturan gaya untuk semua video berikutnya',
+  })
+  if (!j) return
+  await api(`/api/video/${id}/tolak`, { catatan: j.isi, jadikanAturan: j.centang })
   muat()
 }
 async function buang(id) {
-  if (!confirm('Buang video ini? Video tidak dibuat ulang dan hilang dari daftar.')) return
+  if (!(await yakin('Buang video ini?', 'Video tidak dibuat ulang dan hilang dari daftar.', { ok: 'Buang', jenis: 'tolak' }))) return
   await api(`/api/video/${id}/buang`, {})
   muat()
 }
@@ -505,15 +511,19 @@ function tutup() {
 }
 document.addEventListener('keydown', (e) => { if (e.key === 'Escape') tutup() })
 async function renderUlang(id) {
-  if (!confirm('Render ulang video ini dengan tampilan terbaru? Naskah dan suara tetap sama (tidak memakai kuota ElevenLabs).')) return
+  if (!(await yakin('Render ulang?', 'Video dirender ulang dengan tampilan terbaru. Naskah dan suara tetap sama, jadi tidak memakai kuota ElevenLabs.', { ok: 'Render ulang' }))) return
   await api(`/api/video/${id}/render-ulang`, {})
   muat()
 }
 async function tarik(id) {
-  if (!confirm('Tarik video ini? Video terjadwal dihapus dari YouTube (tidak bisa dikembalikan), lalu naskah, suara, dan animasinya dibuat ulang dengan versi terbaru. Tidak memakai jatah ide.')) return
-  const catatan = prompt('Catatan untuk penulis naskah (boleh kosong):') ?? ''
-  const r = await api(`/api/video/${id}/tarik`, { catatan })
-  if (r?.gagalSosmed) alert(`${r.gagalSosmed} jadwal Repliz gagal dihapus otomatis, hapus manual di Repliz.`)
+  const j = await tanya({
+    judul: 'Tarik video ini?', jenis: 'tolak', ok: 'Tarik & buat ulang',
+    pesan: 'Video terjadwal dihapus dari YouTube (tidak bisa dikembalikan), lalu naskah, suara, dan animasinya dibuat ulang dengan versi terbaru. Tidak memakai jatah ide.',
+    isian: { label: 'Catatan untuk penulis naskah (boleh kosong)' },
+  })
+  if (!j) return
+  const r = await api(`/api/video/${id}/tarik`, { catatan: j.isi })
+  if (r?.gagalSosmed) kabar(`${r.gagalSosmed} jadwal Repliz gagal dihapus otomatis. Hapus manual di Repliz.`, 'Perlu dicek')
   muat()
 }
 async function ulang(id) { await api(`/api/video/${id}/ulang`, {}); muat() }
@@ -550,7 +560,7 @@ async function muatYoutube() {
   }
 }
 async function putusYoutube() {
-  if (!confirm('Putuskan YouTube? Video berikutnya tidak akan diunggah sampai disambungkan lagi.')) return
+  if (!(await yakin('Putuskan YouTube?', 'Video berikutnya tidak akan diunggah sampai disambungkan lagi.', { ok: 'Putuskan', jenis: 'tolak' }))) return
   await api('/api/youtube/putus', {})
   muatYoutube()
 }
@@ -600,7 +610,8 @@ async function ubahJadwal(nama, isi) {
   muatJadwal(true)
 }
 async function jalankanJadwal(nama) {
-  if (!confirm('Jalankan sekarang? Ini memakai kuota Claude seperti jadwal biasa.')) return
+  const j = jadwalTerakhir ? JSON.parse(jadwalTerakhir).find((x) => x.nama === nama) : null
+  if (!(await yakin(`Jalankan ${j?.format ? `cari topik ${j.label}` : j?.label ?? 'jadwal'} sekarang?`, 'Ini memakai kuota Claude seperti jadwal biasa.', { ok: 'Jalankan' }))) return
   await api(`/api/jadwal/${nama}/jalan`, {})
   muatJadwal(true)
 }
@@ -645,7 +656,7 @@ function dengarEfek(slot, file) {
   pustakaAudio.play()
 }
 async function hapusEfek(slot, file) {
-  if (!confirm(`Hapus efek ini dari ${slot}?`)) return
+  if (!(await yakin('Hapus efek ini?', `Efek dihapus dari slot ${slot}.`, { ok: 'Hapus', jenis: 'tolak' }))) return
   await api('/api/pustaka/efek/hapus', { slot, file })
   muatPustaka()
 }
@@ -655,12 +666,12 @@ function dengarMusik(emosi, nama) {
   pustakaAudio.play()
 }
 async function buatMusikEl() {
-  if (!confirm('Buat 14 lagu latar dengan ElevenLabs (45 detik per lagu)? Ini memakai kredit ElevenLabs sekali saja; lagu yang sudah ada dilewati.')) return
+  if (!(await yakin('Buat musik latar?', '14 lagu latar dibuat dengan ElevenLabs (45 detik per lagu). Ini memakai kredit ElevenLabs sekali saja, lagu yang sudah ada dilewati.', { ok: 'Buat musik' }))) return
   await api('/api/pustaka/elevenlabs-musik', {})
   muatPustaka()
 }
 async function buatEl() {
-  if (!confirm('Buat efek suara dengan ElevenLabs? Ini memakai kredit ElevenLabs (sekali saja, slot yang sudah ada dilewati).')) return
+  if (!(await yakin('Buat efek suara?', 'Efek dibuat dengan ElevenLabs. Ini memakai kredit ElevenLabs sekali saja, slot yang sudah ada dilewati.', { ok: 'Buat efek' }))) return
   await api('/api/pustaka/elevenlabs', {})
   muatPustaka()
 }
@@ -671,16 +682,16 @@ async function isiPustaka() {
 async function unggahMusik() {
   const emosi = document.getElementById('musikEmosi').value
   const berkas = [...document.getElementById('musikFile').files]
-  if (!berkas.length) return alert('Pilih file mp3 dulu')
+  if (!berkas.length) return kabar('Pilih file mp3 dulu.', 'Belum ada file', 'utama')
   for (const f of berkas) {
     const r = await fetch(`/api/pustaka/musik/${emosi}`, { method:'POST', headers:{ 'Content-Type':'application/octet-stream', 'X-Nama': encodeURIComponent(f.name) }, body:f })
-    if (!r.ok) alert(`${f.name}: ${(await r.json().catch(() => ({}))).error ?? r.statusText}`)
+    if (!r.ok) await kabar(`${f.name}: ${(await r.json().catch(() => ({}))).error ?? r.statusText}`, 'Unggah gagal')
   }
   document.getElementById('musikFile').value = ''
   muatPustaka()
 }
 async function hapusMusik(emosi, nama) {
-  if (!confirm(`Hapus lagu ${nama}?`)) return
+  if (!(await yakin('Hapus lagu ini?', nama, { ok: 'Hapus', jenis: 'tolak' }))) return
   await api(`/api/pustaka/musik/${emosi}/${encodeURIComponent(nama)}/hapus`, {})
   muatPustaka()
 }

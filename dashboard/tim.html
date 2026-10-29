@@ -99,6 +99,7 @@
 
 <script src="/kantor/karakter.js"></script>
 <script src="/api/tim.js"></script>
+<script src="/dialog.js"></script>
 <script>
 const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&':'&amp;', '<':'&lt;', '>':'&gt;', '"':'&quot;', "'":'&#39;' }[c]))
 async function api(url, body) {
@@ -290,7 +291,7 @@ async function aksi(jenis) {
 }
 async function keluarkan() {
   const p = tim.find((x) => x.id === pilihan.id)
-  if (!confirm(`Keluarkan ${p.nama} dari tim? Video yang sedang menunggunya akan langsung lanjut.`)) return
+  if (!(await yakin(`Keluarkan ${p.nama} dari tim?`, 'Video yang sedang menunggunya akan langsung lanjut.', { ok: 'Keluarkan', jenis: 'tolak' }))) return
   try { await api(`/api/tim/${p.id}/pecat`, {}); await muat(); tutupPanel(); document.getElementById('uji').hidden = true } catch (e) { galat(e.message) }
 }
 
