@@ -18,6 +18,13 @@ export function formatAktif(): Format {
   return FORMAT.find((f) => f === r?.nilai) ?? 'cerita'
 }
 
+/** Format satu video: yang ditetapkan saat topiknya masuk (jadwal per format), atau format bawaan dashboard. */
+export function formatVideo(v: { format?: string | null }): Format {
+  return FORMAT.find((f) => f === v.format) ?? formatAktif()
+}
+
+export const adalahFormat = (x: unknown): x is Format => FORMAT.includes(x as Format)
+
 export function aturFormat(f: Format) {
   db.prepare("INSERT INTO setelan (kunci, nilai) VALUES ('format', ?) ON CONFLICT(kunci) DO UPDATE SET nilai = excluded.nilai").run(f)
 }

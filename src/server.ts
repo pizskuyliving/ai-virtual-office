@@ -47,7 +47,7 @@ app.use(express.static('dashboard'))
 app.use('/out', express.static('out'))
 
 app.get('/api/video', (_req, res) => {
-  res.json(db.prepare('SELECT id, topik, seri, tahap, status, paket, naskah, catatan, youtube_id, sosmed, publish_at, views, thumb_path, video_path, dibuat FROM video WHERE tahap != ? ORDER BY id DESC').all('dibuang'))
+  res.json(db.prepare('SELECT id, topik, seri, tahap, status, paket, naskah, catatan, youtube_id, sosmed, publish_at, views, thumb_path, video_path, dibuat, format FROM video WHERE tahap != ? ORDER BY id DESC').all('dibuang'))
 })
 
 app.get('/api/agen', (_req, res) => {

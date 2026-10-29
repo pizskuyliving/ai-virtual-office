@@ -1,17 +1,22 @@
 import { spawn } from 'node:child_process'
 import { z } from 'zod'
 import { db, catat, ideHariIni, MAKS_IDE_PER_HARI } from './db.ts'
+import { formatAktif, type Format } from './format.ts'
 
 // Jadwal otomatis para manajer, diatur dari dashboard (dulu lewat cron + JADWAL_OTOMATIS di .env).
 // Jam selalu WIB, apa pun zona waktu server. Tiap tugas menjalankan deploy/jadwal.sh <nama>
 // (Claude Code tanpa ditunggui, satpam tetap berjaga), paling banyak sekali sehari.
+// Cari topik punya jadwal sendiri per format: topiknya masuk antrean bertanda format itu.
 
-export const TUGAS = {
-  riset: { label: 'Cari topik baru', ket: 'Agen riset mencari topik dengan web search lalu memasukkannya ke antrean.', jam: '07:00', mingguan: false },
+type Tugas = { label: string; ket: string; jam: string; mingguan: boolean; manajer?: string; format?: Format }
+export const TUGAS: Record<string, Tugas> = {
+  'riset-cerita': { label: 'Cerita pilihan', ket: 'Topik yang bisa diceritakan dengan penonton sebagai tokoh dan tebakan A/B.', jam: '07:00', mingguan: false, manajer: 'riset', format: 'cerita' },
+  'riset-tipografi': { label: 'Tipografi', ket: 'Topik sejarah atau penemuan dengan foto asli yang kuat.', jam: '11:00', mingguan: false, manajer: 'riset', format: 'tipografi' },
+  'riset-bedah': { label: 'Bedah Topik', ket: 'Benda atau fenomena yang punya mekanisme untuk dibelah dan diperbesar.', jam: '15:00', mingguan: false, manajer: 'riset', format: 'bedah' },
   produksi: { label: 'Ringkasan harian', ket: 'Rangkuman video hari ini, yang gagal, dan satu usulan perbaikan.', jam: '20:00', mingguan: false },
   analis: { label: 'Laporan mingguan', ket: 'Analis membuat laporan performa mingguan.', jam: '09:00', mingguan: true },
-} as const
-export type NamaTugas = keyof typeof TUGAS
+}
+export type NamaTugas = string
 
 db.exec(`
   CREATE TABLE IF NOT EXISTS jadwal (
@@ -26,6 +31,12 @@ db.exec(`
 `)
 // Baris awal: ikut JADWAL_OTOMATIS lama di .env (kalau dulu menyala, tetap menyala).
 const awalAktif = /^(1|true|ya)$/i.test(process.env.JADWAL_OTOMATIS ?? '') ? 1 : 0
+// Jadwal "Cari topik baru" lama (satu untuk semua format) pindah ke format yang sedang aktif di dashboard.
+const lama = db.prepare("SELECT * FROM jadwal WHERE nama = 'riset'").get() as Baris | undefined
+if (lama) {
+  db.prepare('INSERT OR IGNORE INTO jadwal (nama, aktif, jam, jumlah, terakhir, hasil) VALUES (?, ?, ?, ?, ?, ?)').run(`riset-${formatAktif()}`, lama.aktif, lama.jam, lama.jumlah, lama.terakhir, lama.hasil)
+  db.prepare("DELETE FROM jadwal WHERE nama = 'riset'").run()
+}
 for (const [nama, t] of Object.entries(TUGAS)) {
   db.prepare('INSERT OR IGNORE INTO jadwal (nama, aktif, jam) VALUES (?, ?, ?)').run(nama, awalAktif, t.jam)
 }
@@ -51,13 +62,15 @@ function sekarangWib() {
   return { tanggal: `${b.year}-${b.month}-${b.day}`, jam: `${b.hour}:${b.minute}`, hari: ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'].indexOf(b.weekday) }
 }
 
+const namaLog = (t: Tugas) => (t.format ? `Cari topik ${t.label}` : t.label)
+
 const keMenit = (hhmm: string) => Number(hhmm.slice(0, 2)) * 60 + Number(hhmm.slice(3))
 
 export function daftarJadwal() {
   const baris = db.prepare('SELECT * FROM jadwal').all() as Baris[]
   return Object.entries(TUGAS).map(([nama, t]) => {
     const b = baris.find((x) => x.nama === nama)!
-    return { nama, label: t.label, ket: t.ket, mingguan: t.mingguan, aktif: !!b.aktif, jam: b.jam, hari: b.hari, jumlah: b.jumlah, ide: nama === 'riset' ? { hariIni: ideHariIni(), maks: MAKS_IDE_PER_HARI } : null, terakhir: b.terakhir, hasil: b.hasil, berjalan: berjalan.has(nama as NamaTugas) }
+    return { nama, label: t.label, ket: t.ket, mingguan: t.mingguan, format: t.format ?? null, aktif: !!b.aktif, jam: b.jam, hari: b.hari, jumlah: b.jumlah, ide: t.format ? { hariIni: ideHariIni(), maks: MAKS_IDE_PER_HARI } : null, terakhir: b.terakhir, hasil: b.hasil, berjalan: berjalan.has(nama) }
   })
 }
 
@@ -66,22 +79,28 @@ export function ubahJadwal(nama: string, ubah: z.infer<typeof UbahJadwal>) {
   for (const [k, v] of Object.entries(ubah)) {
     if (v !== undefined) db.prepare(`UPDATE jadwal SET ${k} = ? WHERE nama = ?`).run(typeof v === 'boolean' ? Number(v) : v, nama)
   }
-  const t = TUGAS[nama as NamaTugas]
-  if (ubah.aktif !== undefined) catat(null, 'Bos', `jadwal "${t.label}" ${ubah.aktif ? 'dinyalakan' : 'dimatikan'}`)
+  const t = TUGAS[nama]
+  if (ubah.aktif !== undefined) catat(null, 'Bos', `jadwal "${namaLog(t)}" ${ubah.aktif ? 'dinyalakan' : 'dimatikan'}`)
   return daftarJadwal()
 }
 
 export function jalankanJadwal(nama: string, oleh: 'jadwal' | 'manual') {
   if (!(nama in TUGAS)) throw new Error('jadwal tidak dikenal')
-  const n = nama as NamaTugas
+  const n = nama
+  const t = TUGAS[n]
   if (berjalan.has(n)) throw new Error('masih berjalan')
+  // Satu sesi riset sekaligus: dua format yang jadwalnya berdekatan bergantian, tidak berebut jatah ide.
+  if (t.manajer && [...berjalan].some((x) => TUGAS[x]?.manajer === t.manajer)) {
+    if (oleh === 'manual') throw new Error('Riset format lain masih berjalan, tunggu selesai.')
+    return
+  }
   // Jangan habiskan kuota Claude kalau topiknya pasti ditolak karena jatah ide hari ini sudah penuh.
-  if (n === 'riset' && ideHariIni() >= MAKS_IDE_PER_HARI) {
+  if (t.format && ideHariIni() >= MAKS_IDE_PER_HARI) {
     const ket = `jatah ide hari ini penuh (${ideHariIni()}/${MAKS_IDE_PER_HARI}), dibuka lagi 00:00 WIB`
     if (oleh === 'jadwal') {
       const { tanggal, jam } = sekarangWib()
       db.prepare('UPDATE jadwal SET terakhir = ?, hasil = ? WHERE nama = ?').run(`${tanggal} ${jam}`, `dilewati: ${ket}`, n)
-      catat(null, 'manajer', `${TUGAS[n].label} dilewati: ${ket}`)
+      catat(null, 'manajer', `${namaLog(t)} dilewati: ${ket}`)
       return
     }
     throw new Error(`Tidak dijalankan: ${ket}.`)
@@ -90,12 +109,12 @@ export function jalankanJadwal(nama: string, oleh: 'jadwal' | 'manual') {
   const { tanggal, jam } = sekarangWib()
   berjalan.add(n)
   db.prepare('UPDATE jadwal SET terakhir = ?, hasil = ? WHERE nama = ?').run(`${tanggal} ${jam}`, 'berjalan', n)
-  catat(null, 'manajer', `${TUGAS[n].label} mulai (${oleh === 'jadwal' ? 'terjadwal' : 'dijalankan Bos'})`)
-  const p = spawn('bash', ['deploy/jadwal.sh', n], { env: { ...process.env, JUMLAH_TOPIK: String(b.jumlah) }, stdio: 'ignore' })
+  catat(null, 'manajer', `${namaLog(t)} mulai (${oleh === 'jadwal' ? 'terjadwal' : 'dijalankan Bos'})`)
+  const p = spawn('bash', ['deploy/jadwal.sh', t.manajer ?? n], { env: { ...process.env, JUMLAH_TOPIK: String(b.jumlah), FORMAT_VIDEO: t.format ?? '' }, stdio: 'ignore' })
   const selesai = (ok: boolean, ket: string) => {
     berjalan.delete(n)
     db.prepare('UPDATE jadwal SET hasil = ? WHERE nama = ?').run(ok ? 'selesai' : `gagal: ${ket}`, n)
-    catat(null, 'manajer', `${TUGAS[n].label} ${ok ? 'selesai' : `gagal (${ket}), lihat kantor/laporan/log-${n}.txt`}`)
+    catat(null, 'manajer', `${namaLog(t)} ${ok ? 'selesai' : `gagal (${ket}), lihat kantor/laporan/log-${t.manajer ?? n}.txt`}`)
   }
   p.on('error', (e) => selesai(false, e.message))
   p.on('exit', (kode) => selesai(kode === 0, `kode ${kode}`))

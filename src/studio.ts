@@ -1,13 +1,13 @@
 import { db, catat, ideHariIni, MAKS_IDE_PER_HARI, type Video } from './db.ts'
 import { bacaGaya, tambahGaya } from './gaya.ts'
-import { narasiDari } from './format.ts'
+import { adalahFormat, narasiDari } from './format.ts'
 
 // Alat kerja para manajer (sesi Claude Code di folder kantor/).
 // Sengaja TIDAK ada perintah setujui, hapus, atau upload: itu hak Bos lewat dashboard.
 //   npm run studio -- status
 //   npm run studio -- daftar [tahap]
 //   npm run studio -- lihat <id>
-//   npm run studio -- tambah "<topik>" ["<seri>"]
+//   npm run studio -- tambah "<topik>" ["<seri>"] [cerita|tipografi|bedah]
 //   npm run studio -- topik-lama
 //   npm run studio -- terlaris [jumlah]
 //   npm run studio -- gaya
@@ -50,12 +50,14 @@ switch (perintah) {
     break
   }
   case 'tambah': {
-    const [topik, seri] = arg
-    if (!topik) throw new Error('Pakai: tambah "<topik>" ["<seri>"]')
+    const [topik, seri, fmt] = arg
+    if (!topik) throw new Error('Pakai: tambah "<topik>" ["<seri>"] [cerita|tipografi|bedah]')
+    // Jadwal riset per format mengirim formatnya lewat argumen atau FORMAT_VIDEO; kosong = format bawaan dashboard.
+    const format = [fmt, process.env.FORMAT_VIDEO].find(adalahFormat) ?? null
     // Jatah harian menjaga kuota Claude dan ElevenLabs tidak habis oleh manajer yang terlalu rajin.
     if (ideHariIni() >= MAKS_IDE_PER_HARI) throw new Error(`Jatah ide hari ini sudah ${MAKS_IDE_PER_HARI}. Jatah baru mulai 00:00 WIB, simpan sisanya untuk besok.`)
-    const r = db.prepare('INSERT INTO video (topik, seri) VALUES (?, ?)').run(topik, seri ?? null)
-    catat(Number(r.lastInsertRowid), 'manajer', `ide baru: ${topik}`)
+    const r = db.prepare('INSERT INTO video (topik, seri, format) VALUES (?, ?, ?)').run(topik, seri || null, format)
+    catat(Number(r.lastInsertRowid), 'manajer', `ide baru${format ? ` (${format})` : ''}: ${topik}`)
     console.log(`Video #${r.lastInsertRowid} masuk antrean riset.`)
     break
   }

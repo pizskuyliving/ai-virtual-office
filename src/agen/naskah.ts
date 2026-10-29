@@ -5,7 +5,7 @@ import { bacaGaya } from '../gaya.ts'
 import { aturanBahasa, aturanNarasi, aturanTema } from '../bahasa.ts'
 import { ringkasanUntukNaskah, videoSebelumnya } from '../kemiripan.ts'
 import { cekAngkaLayar, rapikanTahun } from '../konsisten.ts'
-import { adalahCerita, formatAktif } from '../format.ts'
+import { adalahCerita, formatVideo } from '../format.ts'
 import { agenNaskahCerita } from './naskah-cerita.ts'
 
 // Durasi video 60-90 detik (keputusan Bos 28 Okt 2026): sekitar 140-175 kata narasi ditambah kartu penutup.
@@ -16,7 +16,7 @@ const MAKS_KATA = 185
 export async function agenNaskah(v: Video) {
   // Revisi naskah lama tetap di formatnya sendiri; naskah baru mengikuti format pilihan Bos di dashboard.
   const lama = v.naskah ? JSON.parse(v.naskah) : null
-  const format = lama ? (adalahCerita(lama) ? 'cerita' : lama.format === 'bedah' ? 'bedah' : 'tipografi') : formatAktif()
+  const format = lama ? (adalahCerita(lama) ? 'cerita' : lama.format === 'bedah' ? 'bedah' : 'tipografi') : formatVideo(v)
   if (format === 'cerita') return agenNaskahCerita(v)
   const bedah = format === 'bedah'
   const sebelumnya = ringkasanUntukNaskah(videoSebelumnya(v.id))
