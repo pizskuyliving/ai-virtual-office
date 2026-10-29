@@ -110,7 +110,8 @@ export function buatLukisanBedah(v: Video, naskah: Naskah): Promise<(Lukisan | n
 /**
  * Gambar yang sudah jadi disimpan per video, dengan kunci isi tugasnya (gaya, konteks, dan arahan shot).
  * Kalau tahap ini diulang tanpa naskah berubah (suara dibuat ulang, tombol Coba lagi, sebagian shot gagal),
- * hanya shot yang belum punya gambar yang dimintakan ke Claude.
+ * hanya shot yang belum punya gambar yang dimintakan ke Claude. Konteks cerita sengaja tidak masuk kunci: kalau naskah
+ * ditulis ulang di satu shot saja, shot lain yang kata dan arahannya sama tetap memakai gambar lamanya.
  */
 const fileSimpanan = (id: number) => `data/lukisan/${id}.json`
 function bacaSimpanan(id: number): Record<string, Lukisan> {
@@ -123,7 +124,7 @@ function bacaSimpanan(id: number): Record<string, Lukisan> {
 
 async function lukis(v: Video, sistem: string, konteks: string, tugas: string[], catatan: string): Promise<(Lukisan | null)[]> {
   const simpanan = bacaSimpanan(v.id)
-  const kunci = tugas.map((t) => createHash('sha1').update(`${sistem}\n${konteks}\n${catatan}\n${t}`).digest('hex').slice(0, 16))
+  const kunci = tugas.map((t) => createHash('sha1').update(`${sistem}\n${catatan}\n${t}`).digest('hex').slice(0, 16))
   const hasil: (Lukisan | null)[] = kunci.map((k) => simpanan[k] ?? null)
   const sisa = tugas.map((_, i) => i).filter((i) => !hasil[i])
   if (sisa.length < tugas.length) catat(v.id, 'Laras', `memakai ${tugas.length - sisa.length} gambar yang sudah jadi, menggambar ${sisa.length} shot`)
