@@ -1,4 +1,5 @@
 import { AbsoluteFill, Audio, Img, interpolate, Sequence, spring, staticFile, useCurrentFrame, useVideoConfig } from 'remotion'
+import { volumeEfek } from './efek'
 import { PENUTUP_DETIK } from './tipe'
 
 // Kartu penutup setelah narasi selesai: logo channel, handle, dan tombol Subscribe yang diklik kursor.
@@ -31,12 +32,12 @@ export const Penutup = ({ total, handle, w, pertanyaan }: { total: number; handl
   return (
     <Sequence from={total - lama} durationInFrames={lama}>
       <Kartu handle={handle} w={w} pertanyaan={pertanyaan} />
-      <Audio src={staticFile('sfx/tutup.wav')} volume={0.18} />
+      <Audio src={staticFile('sfx/tutup.wav')} volume={volumeEfek('tutup', false, 0.7)} />
       <Sequence from={KLIK} layout="none">
-        <Audio src={staticFile('sfx/klik.wav')} volume={0.3} />
+        <Audio src={staticFile('sfx/klik.wav')} volume={volumeEfek('klik')} />
       </Sequence>
       <Sequence from={KLIK + 3} layout="none">
-        <Audio src={staticFile('sfx/ding.wav')} volume={0.18} />
+        <Audio src={staticFile('sfx/ding.wav')} volume={volumeEfek('ding', false, 0.8)} />
       </Sequence>
     </Sequence>
   )

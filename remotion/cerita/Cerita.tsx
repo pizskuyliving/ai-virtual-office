@@ -5,6 +5,7 @@ import { PENUTUP_DETIK } from '../tipe'
 import { Boneka, berkedip, MERAH_MEREK, poseGerak, type Kostum } from './Boneka'
 import { kostumKamu, kostumTokoh } from './kostum'
 import { AdeganLukisan, setLukisan } from './Lukisan'
+import { MUSIK, volumeEfek } from '../efek'
 import { PROPERTI_TEMA, seedDari } from './Ruang'
 import { buatSet, Cuaca, TINGGI_BONEKA, posisiTokoh, type HasilSet, type Suasana } from './Set'
 import { fileMusik, JEDA_KEPUTUSAN, temaDari, type KataCerita, type Lukisan, type NaskahCerita, type Shot, type Tema } from './tipe'
@@ -450,6 +451,7 @@ function efekShot(shot: Shot, sebelum: Shot | undefined, tema: Tema) {
 export const Cerita = ({ naskah, kata: kataAsli, audio, handle, suara, musik, lukisan }: PropsCerita) => {
   // Rekaman dari pustaka (Freesound) kalau ada, kalau tidak suara sintetis bawaan.
   const sf = (nama: string) => staticFile(suara?.[nama] ?? `sfx/${nama}.wav`)
+  const ve = (nama: string, kali = 1) => volumeEfek(nama, Boolean(suara?.[nama]), kali)
   const frame = useCurrentFrame()
   const { fps, durationInFrames } = useVideoConfig()
   const detik = frame / fps
@@ -480,8 +482,9 @@ export const Cerita = ({ naskah, kata: kataAsli, audio, handle, suara, musik, lu
   const adaBahaya = naskah.shot.some((s) => s.bahaya > 0)
   const awalPenutup = durationInFrames - Math.round(PENUTUP_DETIK * fps)
 
-  // Campuran suara (file musik -18 dBFS, suasana -24 dBFS, narasi sudah diolah ke -18 dBFS):
-  // musik sekitar 15 dB di bawah narasi saat bicara dan naik di jeda; suasana tipis di bawah semuanya.
+  // Campuran suara (file musik ~-17 dBFS, suasana ~-25 dBFS, narasi sudah diolah ke -18 dBFS):
+  // musik kecil saja, sekitar 22 dB di bawah narasi saat bicara dan 16 dB di jeda (lihat MUSIK di efek.ts);
+  // suasana tipis di bawah semuanya; efek mengikuti perannya (volumeEfek).
   // "bicara" = 0..1 per frame, dihaluskan (turun cepat, naik pelan) supaya ducking tidak terdengar memompa.
   const campur = useMemo(() => {
     const bicara = new Float32Array(durationInFrames)
@@ -499,11 +502,11 @@ export const Cerita = ({ naskah, kata: kataAsli, audio, handle, suara, musik, lu
     for (let f = 0; f < durationInFrames; f++) {
       // Musik makin penuh menjelang keputusan.
       const bangun = 0.85 + 0.3 * Math.min(1, f / Math.max(1, puncak * fps))
-      let target = (audio ? 0.42 - 0.24 * halus[f] : 0.4) * bangun
+      let target = (audio ? MUSIK.jeda - (MUSIK.jeda - MUSIK.bicara) * halus[f] : MUSIK.jeda) * bangun
       const jeda = w.iKeputusan >= 0 && f >= w.potong * fps && f < (w.potong + w.jeda) * fps
       if (jeda) target = 0.05
       // Kartu penutup harus jelas lebih pelan dari narasi (QC: minimal 3 dB di bawah).
-      if (f >= awalPenutup) target = 0.22
+      if (f >= awalPenutup) target = MUSIK.penutup
       v += (target - v) * (target < v ? 0.3 : 0.08)
       musik[f] = v * Math.min(1, f / 8) * Math.min(1, (durationInFrames - f) / 20)
       suasana[f] = f >= awalPenutup ? 0 : jeda ? 0.16 : 0.24 - 0.12 * halus[f]
@@ -584,31 +587,31 @@ export const Cerita = ({ naskah, kata: kataAsli, audio, handle, suara, musik, lu
         if (sampai - dari < 2) return null
         return (
           <Sequence key={n} from={dari} durationInFrames={sampai - dari} layout="none">
-            {efek ? <Audio src={sf(efek)} volume={efek === 'whoosh' || efek.startsWith('tr-') ? 0.3 : 0.5} /> : null}
-            {s.hud && (n === 0 || JSON.stringify(s.hud) !== JSON.stringify(naskah.shot[n - 1]?.hud)) ? <Audio src={sf('ketik')} volume={0.14} /> : null}
+            {efek ? <Audio src={sf(efek)} volume={ve(efek)} /> : null}
+            {s.hud && (n === 0 || JSON.stringify(s.hud) !== JSON.stringify(naskah.shot[n - 1]?.hud)) ? <Audio src={sf('ketik')} volume={ve('ketik', 0.7)} /> : null}
             {adaSisipan(naskah, n, bt.selesai - bt.mulai, iJawaban, lukisan) ? (
               <>
-                <Audio src={sf('pop')} volume={0.4} />
-                <Sequence from={Math.round(SISIPAN * fps) - 3} layout="none"><Audio src={sf('swipe')} volume={0.2} /></Sequence>
+                <Audio src={sf('pop')} volume={ve('pop')} />
+                <Sequence from={Math.round(SISIPAN * fps) - 3} layout="none"><Audio src={sf('swipe')} volume={ve('swipe')} /></Sequence>
               </>
             ) : null}
-            {s.fakta && n !== 0 ? <Sequence from={8} layout="none"><Audio src={sf('swipe')} volume={0.22} /></Sequence> : null}
-            {s.tokoh.some((x) => x.gerak === 'lari' || x.gerak === 'jalan') ? <Audio src={sf('langkah')} volume={0.2} loop /> : null}
+            {s.fakta && n !== 0 ? <Sequence from={8} layout="none"><Audio src={sf('swipe')} volume={ve('swipe')} /></Sequence> : null}
+            {s.tokoh.some((x) => x.gerak === 'lari' || x.gerak === 'jalan') ? <Audio src={sf('langkah')} volume={ve('langkah', 0.6)} loop /> : null}
           </Sequence>
         )
       })}
       {/* Hitung mundur: naik sebelum jeda, dentum, detak tiap detik, lalu jawaban. */}
       {w.iKeputusan >= 0 ? (
         <>
-          <Sequence from={Math.max(0, Math.round((w.potong - 1.2) * fps))} layout="none"><Audio src={sf('naik')} volume={0.32} /></Sequence>
-          <Sequence from={Math.round(w.potong * fps)} layout="none"><Audio src={sf('dun')} volume={0.55} /></Sequence>
+          <Sequence from={Math.max(0, Math.round((w.potong - 1.2) * fps))} layout="none"><Audio src={sf('naik')} volume={ve('naik')} /></Sequence>
+          <Sequence from={Math.round(w.potong * fps)} layout="none"><Audio src={sf('dun')} volume={ve('dun')} /></Sequence>
           {[0, 1, 2].map((n) => (
-            <Sequence key={n} from={Math.round((w.potong + (n * w.jeda) / 3 + 0.05) * fps)} layout="none"><Audio src={sf('tik')} volume={0.4} /></Sequence>
+            <Sequence key={n} from={Math.round((w.potong + (n * w.jeda) / 3 + 0.05) * fps)} layout="none"><Audio src={sf('tik')} volume={ve('tik')} /></Sequence>
           ))}
           {iJawaban >= 0 ? (
             <Sequence from={Math.round(w.batas[iJawaban].mulai * fps)} layout="none">
-              <Audio src={sf('dentum')} volume={0.5} />
-              <Audio src={sf('ding')} volume={0.28} />
+              <Audio src={sf('dentum')} volume={ve('dentum')} />
+              <Audio src={sf('ding')} volume={ve('ding')} />
             </Sequence>
           ) : null}
         </>

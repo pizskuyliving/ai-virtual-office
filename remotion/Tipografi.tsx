@@ -2,6 +2,7 @@ import { AbsoluteFill, Audio, Img, interpolate, random, Sequence, spring, static
 import './font'
 import { bukaMulut, waktuAdegan } from './Kartun'
 import { buatGaya, buatPalet, type Palet } from './gaya'
+import { MUSIK, volumeEfek } from './efek'
 import { volumeMusik } from './musik'
 import { Penutup, Watermark } from './Penutup'
 import { jadwalPeraga, Peraga, type EfekPeraga } from './Peraga'
@@ -161,7 +162,7 @@ export const Tipografi = ({ naskah, audio, kata, durasi, gambar, channel }: Prop
       {audio ? <Audio src={staticFile(audio)} /> : null}
       {/* Musik ~20 dB di bawah narasi dan hanya naik sedikit di jeda, supaya tidak terasa memompa tiap kalimat berhenti.
           (0,2/0,4 dulu: di kartu penutup musik lebih keras dari narasi setelah normalisasi -14 LUFS.) */}
-      <Audio src={staticFile(`sfx/musik-${musik}.wav`)} loop volume={volumeMusik(kata, fps, total, 0.1, 0.15)} />
+      <Audio src={staticFile(`sfx/musik-${musik}.wav`)} loop volume={volumeMusik(kata, fps, total, MUSIK.bicara, MUSIK.jeda)} />
     </AbsoluteFill>
   )
 }
@@ -551,7 +552,7 @@ const SuaraLayar = ({ r, terakhir }: { r: Rencana; terakhir: boolean }) => {
     <>
       {efek.map((e, i) => (
         <Sequence key={i} from={e.frame} layout="none">
-          <Audio src={staticFile(`sfx/${e.sfx}.wav`)} volume={e.volume} />
+          <Audio src={staticFile(`sfx/${e.sfx}.wav`)} volume={volumeEfek(e.sfx)} />
         </Sequence>
       ))}
     </>

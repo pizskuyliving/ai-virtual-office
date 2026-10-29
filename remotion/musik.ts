@@ -1,3 +1,4 @@
+import { MUSIK } from './efek'
 import { PENUTUP_DETIK, type Kata } from './tipe'
 
 // Volume musik latar per frame: turun saat narasi bicara (ducking), naik di jeda, sedikit lebih pelan di kartu penutup,
@@ -5,7 +6,7 @@ import { PENUTUP_DETIK, type Kata } from './tipe'
 export function volumeMusik(kata: Kata[], fps: number, total: number, saatBicara: number, saatJeda: number) {
   const akhirBicara = total - Math.round(PENUTUP_DETIK * fps)
   const target = new Float32Array(total)
-  for (let f = 0; f < total; f++) target[f] = f < akhirBicara ? saatJeda : saatJeda * 0.8
+  for (let f = 0; f < total; f++) target[f] = f < akhirBicara ? saatJeda : MUSIK.penutup
   for (const k of kata) {
     const a = Math.max(0, Math.floor((k.mulai - 0.12) * fps))
     const b = Math.min(akhirBicara, Math.ceil((k.selesai + 0.25) * fps))

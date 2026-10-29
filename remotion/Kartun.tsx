@@ -1,6 +1,7 @@
 import { AbsoluteFill, Audio, Img, interpolate, random, Sequence, spring, staticFile, useCurrentFrame, useVideoConfig } from 'remotion'
 import { Latar, LANTAI } from './Latar'
 import { Tokoh } from './Tokoh'
+import { MUSIK, volumeEfek } from './efek'
 import { volumeMusik } from './musik'
 import { Penutup, Watermark } from './Penutup'
 import { buatGaya, type GayaAdegan, type GayaVideo, type Kamera, type Transisi } from './gaya'
@@ -61,7 +62,7 @@ export const Kartun = ({ naskah, audio, kata, durasi, gambar, channel }: PropsSh
       <Watermark total={total} />
       <Penutup total={total} pertanyaan={naskah.pertanyaan} handle={channel?.handle ?? '@brainbites60s'} w={{ latar: '#151515', tinta: '#FFFFFF', aksen: gaya.aksen, tintaAksen: '#151515' }} />
       {audio ? <Audio src={staticFile(audio)} /> : null}
-      <Audio src={staticFile(`sfx/musik-${musik}.wav`)} loop volume={volumeMusik(kata, fps, total, 0.1, 0.15)} />
+      <Audio src={staticFile(`sfx/musik-${musik}.wav`)} loop volume={volumeMusik(kata, fps, total, MUSIK.bicara, MUSIK.jeda)} />
     </AbsoluteFill>
   )
 }
@@ -72,26 +73,26 @@ const EfekSuara = ({ adegan, g, n, potongan }: { adegan: z.infer<typeof Adegan>;
     {/* desir halus di tiap potongan kamera */}
     {potongan.slice(1).map((p, i) => (
       <Sequence key={i} from={p.mulai} layout="none">
-        <Audio src={staticFile('sfx/whoosh.wav')} volume={0.12} />
+        <Audio src={staticFile('sfx/whoosh.wav')} volume={volumeEfek('whoosh')} />
       </Sequence>
     ))}
-    {n > 0 ? <Audio src={staticFile(g.transisi === 'lingkaran' ? 'sfx/pop.wav' : 'sfx/whoosh.wav')} volume={0.32} /> : null}
+    {n > 0 ? <Audio src={staticFile(g.transisi === 'lingkaran' ? 'sfx/pop.wav' : 'sfx/whoosh.wav')} volume={volumeEfek(g.transisi === 'lingkaran' ? 'pop' : 'whoosh')} /> : null}
     <Sequence from={6} layout="none">
-      <Audio src={staticFile('sfx/pop.wav')} volume={0.28} />
+      <Audio src={staticFile('sfx/pop.wav')} volume={volumeEfek('pop')} />
     </Sequence>
     {adegan.tahun ? (
       <Sequence from={11} layout="none">
-        <Audio src={staticFile('sfx/klik.wav')} volume={0.4} />
+        <Audio src={staticFile('sfx/klik.wav')} volume={volumeEfek('klik')} />
       </Sequence>
     ) : null}
     {g.suasana === 'kejutan' ? (
       <Sequence from={2} layout="none">
-        <Audio src={staticFile('sfx/boom.wav')} volume={0.4} />
+        <Audio src={staticFile('sfx/boom.wav')} volume={volumeEfek('boom')} />
       </Sequence>
     ) : null}
     {g.suasana === 'senang' || g.suasana === 'lucu' ? (
       <Sequence from={8} layout="none">
-        <Audio src={staticFile('sfx/kilau.wav')} volume={0.22} />
+        <Audio src={staticFile('sfx/kilau.wav')} volume={volumeEfek('kilau')} />
       </Sequence>
     ) : null}
   </>
