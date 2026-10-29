@@ -62,32 +62,106 @@ function siapkan(akar: SVGGElement): Tanda[] {
 const TEPI_KIRI = 80
 const TEPI_KANAN = 1000
 
-/**
- * Jaring pengaman untuk gambar Pelukis: lapisan berisi tulisan (label, kartu, angka) yang keluar dari batas aman
- * digeser masuk utuh, termasuk garis penunjuknya. Lapisan selebar layar (latar) dibiarkan.
- */
-function rapikanTepi(akar: SVGGElement) {
-  const lapisan = new Set<SVGGraphicsElement>()
-  for (const teks of Array.from(akar.querySelectorAll('text'))) {
-    let el: Element | null = teks
-    while (el && el.parentElement && el.parentElement.tagName.toLowerCase() !== 'svg') el = el.parentElement
-    if (el && el !== akar && el.tagName.toLowerCase() !== 'svg') lapisan.add(el as SVGGraphicsElement)
-  }
-  for (const el of lapisan) {
-    // Dibungkus dulu supaya ukuran yang terbaca sudah termasuk atribut transform milik lapisan itu sendiri.
-    const geser = document.createElementNS('http://www.w3.org/2000/svg', 'g')
-    el.parentNode?.insertBefore(geser, el)
-    geser.appendChild(el)
-    let k: DOMRect
-    try {
-      k = geser.getBBox()
-    } catch {
-      continue
+const NS = 'http://www.w3.org/2000/svg'
+type Kotak = { x1: number; x2: number; y1: number; y2: number }
+const lebar = (k: Kotak) => k.x2 - k.x1
+const luas = (k: Kotak) => (k.x2 - k.x1) * (k.y2 - k.y1)
+
+/** Matriks dari koordinat lokal `el` ke koordinat akar (1080x1920), termasuk transform semua induknya. */
+function keAkar(el: SVGGraphicsElement, akar: SVGGElement) {
+  const a = akar.getScreenCTM()
+  const m = el.getScreenCTM()
+  return a && m ? a.inverse().multiply(m) : null
+}
+
+/** Kotak pembatas `el` di koordinat akar, atau null kalau tidak bisa diukur. */
+function kotak(el: SVGGraphicsElement, akar: SVGGElement): Kotak | null {
+  try {
+    const b = el.getBBox()
+    const m = keAkar(el, akar)
+    if (!m || (!b.width && !b.height)) return null
+    const xs: number[] = []
+    const ys: number[] = []
+    for (const [x, y] of [[b.x, b.y], [b.x + b.width, b.y], [b.x, b.y + b.height], [b.x + b.width, b.y + b.height]]) {
+      xs.push(m.a * x + m.c * y + m.e)
+      ys.push(m.b * x + m.d * y + m.f)
     }
-    if (!k.width || k.width > TEPI_KANAN - TEPI_KIRI) continue
-    const dx = k.x < TEPI_KIRI ? TEPI_KIRI - k.x : k.x + k.width > TEPI_KANAN ? TEPI_KANAN - (k.x + k.width) : 0
-    if (dx) geser.setAttribute('transform', `translate(${dx.toFixed(1)} 0)`)
+    return { x1: Math.min(...xs), x2: Math.max(...xs), y1: Math.min(...ys), y2: Math.max(...ys) }
+  } catch {
+    return null
   }
+}
+
+const BENTUK = 'rect,path,circle,ellipse,polygon,polyline,line'
+const grafis = (el: Element | null): el is SVGGraphicsElement => !!el && el instanceof SVGGraphicsElement && el.tagName.toLowerCase() !== 'svg' && el.tagName.toLowerCase() !== 'defs'
+
+/**
+ * Jaring pengaman untuk gambar Pelukis. Setiap tulisan (label, kartu, angka) dicari "unitnya": grup terbesar
+ * di sekitarnya yang masih lebih sempit dari batas aman, ditambah bentuk pendamping yang menempel (pil latar,
+ * garis penunjuk) walaupun Pelukis menaruhnya sebagai saudara, bukan di grup yang sama. Unit yang keluar dari
+ * batas aman digeser masuk utuh. QC VID-34/35: label di grup selebar layar atau pil yang terpisah dari
+ * tulisannya dulu tidak ikut digeser.
+ * Mengembalikan tulisan dan latar kecilnya, supaya bisa ditaruh di lapisan atas tokoh.
+ */
+function rapikanTepi(akar: SVGGElement): SVGGraphicsElement[] {
+  const unit: SVGGraphicsElement[] = []
+  for (const teks of Array.from(akar.querySelectorAll<SVGGraphicsElement>('text'))) {
+    if (unit.some((u) => u.contains(teks))) continue
+    let el: SVGGraphicsElement = teks
+    for (let induk = el.parentElement; grafis(induk) && induk !== akar; induk = induk.parentElement) {
+      const k = kotak(induk, akar)
+      if (!k || lebar(k) > TEPI_KANAN - TEPI_KIRI) break
+      el = induk
+    }
+    // Unit yang lebih kecil di dalam unit ini sudah tercakup.
+    for (let i = unit.length - 1; i >= 0; i--) if (el.contains(unit[i])) unit.splice(i, 1)
+    unit.push(el)
+  }
+  const depan: SVGGraphicsElement[] = []
+  for (const el of unit) {
+    const k = kotak(el, akar)
+    if (!k) continue
+    // Pendamping: saudara tanpa tulisan yang menempel pada unit dan tidak jauh lebih besar darinya.
+    const anggota: SVGGraphicsElement[] = [el]
+    for (const sdr of Array.from(el.parentElement?.children ?? [])) {
+      if (sdr === el || !grafis(sdr) || sdr.querySelector('text') || unit.includes(sdr)) continue
+      const ks = kotak(sdr, akar)
+      if (!ks || lebar(ks) > TEPI_KANAN - TEPI_KIRI || luas(ks) > Math.max(3 * luas(k), 40_000)) continue
+      if (ks.x2 < k.x1 - 24 || ks.x1 > k.x2 + 24 || ks.y2 < k.y1 - 24 || ks.y1 > k.y2 + 24) continue
+      anggota.push(sdr)
+    }
+    const semua = anggota.map((a) => kotak(a, akar)).filter((x): x is Kotak => !!x)
+    const x1 = Math.min(...semua.map((x) => x.x1))
+    const x2 = Math.max(...semua.map((x) => x.x2))
+    const dx = x2 - x1 > TEPI_KANAN - TEPI_KIRI ? 0 : x1 < TEPI_KIRI ? TEPI_KIRI - x1 : x2 > TEPI_KANAN ? TEPI_KANAN - x2 : 0
+    // Geseran dalam koordinat induk (induk bisa berskala).
+    const induk = el.parentElement as SVGGraphicsElement | null
+    const m = induk && grafis(induk) ? keAkar(induk, akar) : null
+    const dxLokal = dx / (m && Math.abs(m.a) > 0.01 ? m.a : 1)
+    for (const a of anggota) {
+      const g = document.createElementNS(NS, 'g')
+      a.parentNode?.insertBefore(g, a)
+      g.appendChild(a)
+      if (dx) g.setAttribute('transform', `translate(${dxLokal.toFixed(1)} 0)`)
+    }
+    // Lapisan atas: tulisan unit ini plus bentuk kecil yang menjadi latarnya (pil, kotak label). Benda besar seperti
+    // jam atau papan tetap di belakang tokoh, hanya tulisannya yang naik.
+    const teks = anggota.flatMap((a) => (a.tagName.toLowerCase() === 'text' ? [a] : Array.from(a.querySelectorAll<SVGGraphicsElement>('text'))))
+    const kt = teks.map((x) => kotak(x, akar)).filter((x): x is Kotak => !!x)
+    if (!kt.length) continue
+    const kb = { x1: Math.min(...kt.map((x) => x.x1)), x2: Math.max(...kt.map((x) => x.x2)), y1: Math.min(...kt.map((x) => x.y1)), y2: Math.max(...kt.map((x) => x.y2)) }
+    depan.push(...teks)
+    for (const a of anggota) {
+      const bentuk = a.matches(BENTUK) ? [a] : Array.from(a.querySelectorAll<SVGGraphicsElement>(BENTUK))
+      for (const b of bentuk) {
+        const kk = kotak(b, akar)
+        if (!kk || luas(kk) > 2.5 * luas(kb) + 4000) continue
+        if (kk.x2 < kb.x1 - 12 || kk.x1 > kb.x2 + 12 || kk.y2 < kb.y1 - 12 || kk.y1 > kb.y2 + 12) continue
+        depan.push(b)
+      }
+    }
+  }
+  return depan
 }
 
 function gerakan(jenis: string | undefined, t: number) {
@@ -105,7 +179,11 @@ function gerakan(jenis: string | undefined, t: number) {
   }
 }
 
-export function AdeganLukisan({ lukisan, t, waktuKata, nomor }: { lukisan: Lukisan; t: number; waktuKata: number[]; nomor: number }) {
+/**
+ * lapis: 'semua' = gambar utuh; 'belakang' = tanpa tulisan (di belakang tokoh); 'atas' = hanya tulisan dan
+ * pendampingnya, digambar di atas tokoh supaya label tidak tertutup badan atau lengan (QC VID-35).
+ */
+export function AdeganLukisan({ lukisan, t, waktuKata, nomor, lapis = 'semua' }: { lukisan: Lukisan; t: number; waktuKata: number[]; nomor: number; lapis?: 'semua' | 'belakang' | 'atas' }) {
   const { fps } = useVideoConfig()
   const akar = useRef<SVGGElement>(null)
   const tanda = useRef<{ svg: string; daftar: Tanda[] } | null>(null)
@@ -114,7 +192,11 @@ export function AdeganLukisan({ lukisan, t, waktuKata, nomor }: { lukisan: Lukis
   useLayoutEffect(() => {
     if (!akar.current) return
     if (tanda.current?.svg !== lukisan.svg) {
-      rapikanTepi(akar.current)
+      const tulisan = rapikanTepi(akar.current)
+      if (lapis === 'atas') {
+        akar.current.style.visibility = 'hidden'
+        for (const g of tulisan) g.style.visibility = 'visible'
+      } else if (lapis === 'belakang') for (const g of tulisan) g.style.visibility = 'hidden'
       tanda.current = { svg: lukisan.svg, daftar: siapkan(akar.current) }
     }
     const kapan = (n: number | undefined) => (n === undefined ? undefined : waktuKata[Math.max(0, Math.min(waktuKata.length - 1, n))] ?? 0)

@@ -111,7 +111,10 @@ function Panggung({ naskah, i, t, lama, frame, kataShot, tMasuk, lukisan }: { na
   const u = halus(Math.min(1, t / lama))
   const s: Suasana = { era: naskah.era, waktu: shot.waktu, cuaca: shot.cuaca, peristiwa: shot.peristiwa, kuat: kekuatan(naskah, i, Math.min(1, t / lama)), varian: shot.varian, frame, seed: seedDari(`${naskah.judul}|${shot.set}|${shot.varian}`), properti: naskah.properti?.length ? naskah.properti : PROPERTI_TEMA[temaDari(naskah)], ruang: naskah.ruang?.[shot.ruang ?? 0] ?? naskah.ruang?.[0] }
   // Shot yang sudah digambar Pelukis memakai gambarnya sendiri; set bawaan hanya cadangan.
-  const set = lukisan ? setLukisan(lukisan, <AdeganLukisan lukisan={lukisan} t={t} waktuKata={kataShot.map((k) => k.mulai)} nomor={i} />) : buatSet(shot.set, s)
+  const waktuKata = kataShot.map((k) => k.mulai)
+  // Ada tokoh: tulisan Pelukis digambar di lapisan terpisah di atas tokoh supaya tidak tertutup badannya.
+  const pisahTulisan = !!lukisan && shot.tokoh.length > 0
+  const set = lukisan ? setLukisan(lukisan, <AdeganLukisan lukisan={lukisan} t={t} waktuKata={waktuKata} nomor={i} lapis={pisahTulisan ? 'belakang' : 'semua'} />) : buatSet(shot.set, s)
   const tokoh = susunTokoh(naskah, shot, set, t, lama)
 
   // Kamera dari jenis shot dan fokus. Zoom dijaga sedang supaya tokoh tidak terpotong dan masih ada ruang untuk teks. Tiap shot ketiga menarik mundur supaya gerak tidak monoton.
@@ -185,6 +188,7 @@ function Panggung({ naskah, i, t, lama, frame, kataShot, tMasuk, lukisan }: { na
           </g>
         ) : null}
       </g>
+      {pisahTulisan ? <g transform={kamera(0.88)}><AdeganLukisan lukisan={lukisan!} t={t} waktuKata={waktuKata} nomor={i} lapis="atas" /></g> : null}
       <g transform={kamera(1.12)}>{set.depan}</g>
       </g>
       {lukisan ? null : <Cuaca s={s} />}

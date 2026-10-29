@@ -199,3 +199,46 @@ export function kompresor(x: Float32Array, rate: number, ambang = -20, rasio = 3
   }
   return x
 }
+
+/**
+ * Pembatas puncak dengan lihat-depan untuk stereo: penguatan sudah turun sebelum puncak tiba (tidak memotong
+ * kasar) lalu naik lagi pelan. Kedua kanal memakai penguatan yang sama supaya posisi stereo tidak bergeser.
+ * Penguatan = minimum dalam jendela ±d, dilepas pelan, lalu dirata-rata ±d; hasilnya tidak pernah melewati plafon.
+ */
+export function batasPuncak([L, R]: Stereo, rate: number, plafon = 0.84, lihat = 0.004, lepas = 0.08) {
+  const n = L.length
+  const d = Math.max(1, Math.round(lihat * rate))
+  const butuh = new Float32Array(n)
+  for (let i = 0; i < n; i++) {
+    const a = Math.max(Math.abs(L[i]), Math.abs(R[i]))
+    butuh[i] = a > plafon ? plafon / a : 1
+  }
+  // Minimum bergerak (deque) selebar 2d+1 yang berpusat di i.
+  const tahan = new Float32Array(n)
+  const dq = new Int32Array(n)
+  let kepala = 0, ekor = 0, masuk = 0
+  for (let i = 0; i < n; i++) {
+    for (; masuk <= Math.min(n - 1, i + d); masuk++) {
+      while (ekor > kepala && butuh[dq[ekor - 1]] >= butuh[masuk]) ekor--
+      dq[ekor++] = masuk
+    }
+    while (dq[kepala] < i - d) kepala++
+    tahan[i] = butuh[dq[kepala]]
+  }
+  const aL = Math.exp(-1 / (lepas * rate))
+  let g = 1
+  for (let i = 0; i < n; i++) {
+    g = tahan[i] < g ? tahan[i] : aL * g + (1 - aL) * tahan[i]
+    tahan[i] = g
+  }
+  // Rata-rata ±d (jumlah berjalan) supaya penurunan tidak berupa tangga.
+  const jumlah = new Float64Array(n + 1)
+  for (let i = 0; i < n; i++) jumlah[i + 1] = jumlah[i] + tahan[i]
+  for (let i = 0; i < n; i++) {
+    const a = Math.max(0, i - d), b = Math.min(n, i + d + 1)
+    const k = (jumlah[b] - jumlah[a]) / (b - a)
+    L[i] *= k
+    R[i] *= k
+  }
+  return [L, R] as Stereo
+}
