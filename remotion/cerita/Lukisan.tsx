@@ -58,6 +58,38 @@ function siapkan(akar: SVGGElement): Tanda[] {
   return hasil
 }
 
+/** Batas aman kiri/kanan (koordinat 1080x1920): kamera memperbesar sampai ~1,08 kali dan memotong tepi layar. */
+const TEPI_KIRI = 80
+const TEPI_KANAN = 1000
+
+/**
+ * Jaring pengaman untuk gambar Pelukis: lapisan berisi tulisan (label, kartu, angka) yang keluar dari batas aman
+ * digeser masuk utuh, termasuk garis penunjuknya. Lapisan selebar layar (latar) dibiarkan.
+ */
+function rapikanTepi(akar: SVGGElement) {
+  const lapisan = new Set<SVGGraphicsElement>()
+  for (const teks of Array.from(akar.querySelectorAll('text'))) {
+    let el: Element | null = teks
+    while (el && el.parentElement && el.parentElement.tagName.toLowerCase() !== 'svg') el = el.parentElement
+    if (el && el !== akar && el.tagName.toLowerCase() !== 'svg') lapisan.add(el as SVGGraphicsElement)
+  }
+  for (const el of lapisan) {
+    // Dibungkus dulu supaya ukuran yang terbaca sudah termasuk atribut transform milik lapisan itu sendiri.
+    const geser = document.createElementNS('http://www.w3.org/2000/svg', 'g')
+    el.parentNode?.insertBefore(geser, el)
+    geser.appendChild(el)
+    let k: DOMRect
+    try {
+      k = geser.getBBox()
+    } catch {
+      continue
+    }
+    if (!k.width || k.width > TEPI_KANAN - TEPI_KIRI) continue
+    const dx = k.x < TEPI_KIRI ? TEPI_KIRI - k.x : k.x + k.width > TEPI_KANAN ? TEPI_KANAN - (k.x + k.width) : 0
+    if (dx) geser.setAttribute('transform', `translate(${dx.toFixed(1)} 0)`)
+  }
+}
+
 function gerakan(jenis: string | undefined, t: number) {
   switch (jenis) {
     case 'melayang': return `translateY(${Math.sin(t * 2) * 12}px)`
@@ -81,7 +113,10 @@ export function AdeganLukisan({ lukisan, t, waktuKata, nomor }: { lukisan: Lukis
 
   useLayoutEffect(() => {
     if (!akar.current) return
-    if (tanda.current?.svg !== lukisan.svg) tanda.current = { svg: lukisan.svg, daftar: siapkan(akar.current) }
+    if (tanda.current?.svg !== lukisan.svg) {
+      rapikanTepi(akar.current)
+      tanda.current = { svg: lukisan.svg, daftar: siapkan(akar.current) }
+    }
     const kapan = (n: number | undefined) => (n === undefined ? undefined : waktuKata[Math.max(0, Math.min(waktuKata.length - 1, n))] ?? 0)
     for (const x of tanda.current.daftar) {
       // Lapisan tanpa nomor kata muncul bergiliran di awal shot, tidak serentak.

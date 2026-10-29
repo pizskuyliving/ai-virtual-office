@@ -18,7 +18,7 @@ TOKOH: kalau shot punya tokoh, isi "lantai" dengan y garis lantai (1450-1650) da
 LATAR: latar dan palet HARUS berbeda di tiap shot dan tiap topik; jangan selalu ruangan dengan dinding + lantai yang sama.`
 
 const zonaExplainer = (atas: number) => `FORMAT EXPLAINER (video "bedah" atau simulasi): satu objek utama dari topik berlanjut antar shot seperti simulasi hidup. Shot berikutnya memperbesar bagian dalamnya, memotongnya (cutaway) sampai mekanismenya terlihat, membandingkan ukurannya, atau menunjukkan perubahan keadaannya (panas, penuh, rusak, bergerak). Contoh: rice cooker utuh -> dibelah, terlihat panci, air, dan magnet di bawahnya -> zoom ke magnet yang lepas.
-GAMBAR PENUH SATU LAYAR: latar (langit, dinding, laut, tanah, lantai) harus sampai ke keempat tepi kanvas, tanpa pita atau bingkai warna polos di atas dan bawah. Tapi y 0-${atas} nanti ditimpa judul putih di atas gradasi gelap, dan y 1420-1920 ditimpa narator dan subtitle: di dua bagian itu hanya latar dan suasana (langit, dinding, lantai, air), tanpa benda penting atau label. Objek utama besar di y ${atas + 40}-1380, lebar 700-960, di tengah. Label dan benda penting minimal 70 px dari tepi kiri dan kanan kanvas (kamera sedikit memperbesar gambar).
+GAMBAR PENUH SATU LAYAR: latar (langit, dinding, laut, tanah, lantai) harus sampai ke keempat tepi kanvas, tanpa pita atau bingkai warna polos di atas dan bawah. Tapi y 0-${atas} nanti ditimpa judul putih di atas gradasi gelap, dan y 1420-1920 ditimpa narator dan subtitle: di dua bagian itu hanya latar dan suasana (langit, dinding, lantai, air), tanpa benda penting atau label. Objek utama besar di y ${atas + 40}-1380, lebar 700-860, di tengah. Lebar objek utama tetap di dalam batas TEPI di bawah.
 TANPA TOKOH manusia (narator channel sudah tampil sendiri). Isi "lantai" dengan 1560.
 LATAR: satu tempat khas topik ini (dapur, dasar laut, permukaan planet, dalam mesin, lab), konsisten selama video kecuali cerita pindah tempat. Jangan memakai ruangan polos krem generik; tiap video harus terasa berbeda dari video lain.`
 
@@ -26,6 +26,7 @@ const GAYA = (zona: string) => `Kamu Pelukis channel YouTube Shorts "Brain Bites
 
 KANVAS: <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1080 1920">. Isi seluruh kanvas (latar penuh, tidak transparan).
 ${zona}
+TEPI: semua label, kapsul, kartu, angka, dan benda penting utuh di dalam x 110-970 (kamera sedikit memperbesar gambar dan memotong tepi). Ukur lebar kapsul label dari panjang teksnya (kira-kira 0,7 x ukuran font per huruf + 40), jangan sampai melewati batas itu; pecah jadi 2 baris kalau terlalu panjang.
 TIDAK BERTUMPUK: label tidak menimpa benda lain atau label lain, dan dua lapisan yang muncul bergantian di tempat yang sama harus memakai data-hilang supaya yang lama hilang dulu.
 
 GAYA GAMBAR:
@@ -44,7 +45,7 @@ ANIMASI (wajib, supaya tidak kaku): bungkus benda dalam <g> dan beri atribut:
 Setiap shot minimal 4 lapisan beranimasi dan minimal 2 yang muncul tepat pada kata penting. Latar diam (tanpa atribut). Shot 0 adalah frame pertama video: benda utamanya harus sudah terlihat sejak awal (tanpa data-masuk), hanya detail tambahan yang muncul belakangan.
 
 ATURAN TEKNIS: tanpa <script>, <style>, <image>, <foreignObject>, <use> ke file luar, atau atribut on*. Semua id unik di dalam satu SVG. Ukuran tiap SVG maksimal 25.000 huruf; utamakan path dan bentuk sederhana daripada ribuan titik.
-KAMERA: isi kamera.x/y dengan titik fokus benda utama dan kamera.zoom 1.05-1.35 (kamera mendorong pelan ke titik itu).`
+KAMERA: isi kamera.x/y dengan titik fokus benda utama dan kamera.zoom 1.02-1.08 (kamera mendorong pelan ke titik itu).`
 
 const Hasil = z.strictObject({
   adegan: z.array(

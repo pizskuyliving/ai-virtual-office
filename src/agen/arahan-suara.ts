@@ -60,6 +60,6 @@ export async function arahkanSuara(naskah: NaskahApaPun): Promise<string[] | nul
   if (asli.some((w) => !inti(w))) return null
   const judul = (naskah as { judul?: string }).judul ?? ''
   const pesan = `Judul video: ${judul}\n\nNarasi per bagian (untuk memahami alur emosinya):\n${bagian.map((b, i) => `${i + 1}. ${b}`).join('\n')}\n\nTulis ulang seluruh narasi ini sebagai SATU teks bersambung dengan audio tag:\n${bagian.join(' ')}`
-  const r = await tanyaClaude({ sistem: SISTEM, pesan, skema: Hasil, effort: 'medium' })
+  const r = await tanyaClaude({ sistem: SISTEM, pesan, skema: Hasil, effort: 'low' })
   return potongBertag(r.teks, asli)
 }

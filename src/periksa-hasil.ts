@@ -6,6 +6,7 @@ import { tanyaClaude } from './claude.ts'
 import { bacaStereo, ffmpegRemotion } from './olah-suara.ts'
 import { adalahCerita, narasiDari, type NaskahApaPun } from './format.ts'
 import type { Video } from './db.ts'
+import { garisWaktu } from '../remotion/cerita/Cerita.tsx'
 
 // QC hasil jadi: suara diukur dengan kode (tanpa AI), visual dilihat Claude dari frame video dan foto tiap adegan.
 
@@ -67,7 +68,11 @@ export function periksaSuara(v: Video): MasalahSuara[] {
   const [L, R] = bacaStereo(v.video_path)
   const mono = new Float32Array(L.length)
   for (let i = 0; i < L.length; i++) mono[i] = (L[i] + R[i]) / 2
-  return masalahSuara(nilaiSuara(mono, 44100, JSON.parse(v.kata)), adalahCerita(JSON.parse(v.naskah!)))
+  const naskah: NaskahApaPun = JSON.parse(v.naskah!)
+  // Format cerita berhenti 2,6 detik di layar tebakan: kata sesudahnya bergeser di video. Tanpa geseran ini,
+  // ekor narasi terhitung sebagai kartu penutup dan QC salah melapor "penutup hampir sekeras narasi".
+  const kata = adalahCerita(naskah) ? garisWaktu(naskah, JSON.parse(v.kata)).kata : JSON.parse(v.kata)
+  return masalahSuara(nilaiSuara(mono, 44100, kata), adalahCerita(naskah))
 }
 
 const Visual = z.strictObject({
@@ -84,7 +89,8 @@ const Visual = z.strictObject({
 })
 export type HasilVisual = z.infer<typeof Visual>
 
-const SELANG_DETIK = 2
+// 3 detik cukup untuk menangkap tiap adegan (adegan 4-8 detik) dan memangkas sepertiga gambar yang dikirim ke Claude.
+const SELANG_DETIK = 3
 
 /** Frame tiap 2 detik + foto tiap adegan, dinilai Claude. Foto hanya untuk gaya tipografi (cerita memakai lukisan). */
 export async function periksaVisual(v: Video): Promise<HasilVisual> {

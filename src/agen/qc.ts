@@ -13,7 +13,26 @@ const Penilaian = z.strictObject({
   catatan: z.string().describe('Apa yang salah dan cara memperbaikinya, singkat'),
 })
 
-const MAKS_REVISI = 2
+/**
+ * Jatah kirim-balik otomatis per jenis masalah. Dulu satu angka revisi dipakai bersama (termasuk ulang durasi
+ * di tahap Suara), jadi masalah visual yang sebenarnya bisa diperbaiki sendiri sering langsung jatuh ke Bos.
+ */
+const BATAS_ULANG = { kemiripan: 2, suara: 1, isi: 2, visual: 2 } as const
+type JenisUlang = keyof typeof BATAS_ULANG
+
+/** Berapa kali QC sudah mengirim balik video ini untuk jenis masalah itu (sejak Bos terakhir menolak atau menarik video ini). */
+export function sudahUlang(id: number, jenis: JenisUlang) {
+  const r = db
+    .prepare("SELECT COUNT(*) AS n FROM log WHERE video_id = ? AND agen = 'Tari' AND pesan = ? AND id > COALESCE((SELECT MAX(id) FROM log WHERE video_id = ? AND agen = 'Bos' AND (pesan LIKE 'ditolak%' OR pesan LIKE 'ditarik%')), 0)")
+    .get(id, `ulang ${jenis}`, id) as { n: number }
+  return r.n
+}
+const bisaUlang = (v: Video, jenis: JenisUlang) => sudahUlang(v.id, jenis) < BATAS_ULANG[jenis]
+/** Catat kirim-balik lalu kembalikan hasil tahapnya. */
+function ulang<T>(v: Video, jenis: JenisUlang, hasil: T): T {
+  catat(v.id, 'Tari', `ulang ${jenis}`)
+  return hasil
+}
 
 /**
  * QC menilai hasil jadi, dari yang murah ke yang mahal: file video, kemiripan, suara (diukur kode),
@@ -23,7 +42,6 @@ const MAKS_REVISI = 2
 export async function agenQC(v: Video) {
   // 1. Pemeriksaan mesin: tidak butuh AI.
   if (!v.video_path || statSync(v.video_path).size < 50_000) throw new Error('File video kosong atau rusak')
-  const bisaUlang = v.revisi < MAKS_REVISI
   const untukBos: string[] = []
 
   // 2. Cek kemiripan dengan video sebelumnya (tanpa AI).
@@ -31,8 +49,8 @@ export async function agenQC(v: Video) {
   const lain = videoSebelumnya(v.id)
   const temuan = cekKemiripan(v.topik, naskah, lain)
   const perluTulisUlang = temuan.filter((t) => t.jenis !== 'topik')
-  if (perluTulisUlang.length && bisaUlang) {
-    return { tahap: 'naskah', revisi: v.revisi + 1, catatan: `QC kemiripan: ${perluTulisUlang.map((t) => t.pesan).join(' ')}` }
+  if (perluTulisUlang.length && bisaUlang(v, 'kemiripan')) {
+    return ulang(v, 'kemiripan', { tahap: 'naskah', revisi: v.revisi + 1, catatan: `QC kemiripan: ${perluTulisUlang.map((t) => t.pesan).join(' ')}` })
   }
   // Topik yang mirip tidak bisa diperbaiki dengan menulis ulang, jadi diteruskan dan Bos yang memutuskan.
   untukBos.push(...temuan.map((t) => t.pesan))
@@ -41,7 +59,7 @@ export async function agenQC(v: Video) {
   try {
     const suara = periksaSuara(v)
     const ulangSuara = suara.find((m) => m.ke === 'suara')
-    if (ulangSuara && bisaUlang) return { tahap: 'suara', revisi: v.revisi + 1, catatan: `QC suara: ${ulangSuara.pesan}` }
+    if (ulangSuara && bisaUlang(v, 'suara')) return ulang(v, 'suara', { tahap: 'suara', revisi: v.revisi + 1, catatan: `QC suara: ${ulangSuara.pesan}` })
     untukBos.push(...suara.map((m) => `Suara: ${m.pesan}.`))
   } catch (e) {
     catat(v.id, 'Tari', `cek suara dilewati: ${e instanceof Error ? e.message.slice(0, 160) : e}`)
@@ -56,9 +74,9 @@ export async function agenQC(v: Video) {
     webSearch: true,
   })
   if (!p.lolos) {
-    if (bisaUlang) return { tahap: p.kembali_ke, revisi: v.revisi + 1, catatan: `QC: ${p.catatan}` }
-    // Jangan berputar selamanya: setelah 2 revisi, serahkan ke Bos dengan catatan QC.
-    untukBos.unshift(`QC belum puas setelah ${v.revisi} revisi: ${p.catatan}`)
+    if (bisaUlang(v, 'isi')) return ulang(v, 'isi', { tahap: p.kembali_ke, revisi: v.revisi + 1, catatan: `QC: ${p.catatan}` })
+    // Jangan berputar selamanya: setelah 2 kali tulis ulang, serahkan ke Bos dengan catatan QC.
+    untukBos.unshift(`QC belum puas setelah ${sudahUlang(v.id, 'isi')} kali tulis ulang: ${p.catatan}`)
   }
 
   // 5. Visual: Claude melihat frame video dan foto tiap adegan.
@@ -68,16 +86,16 @@ export async function agenQC(v: Video) {
     const gambar: unknown[] = v.gambar ? JSON.parse(v.gambar) : []
     const salahFoto = [...new Set(vis.foto_tidak_nyambung)].filter((n) => typeof gambar[n - 1] === 'string')
     const kepanjangan = vis.masalah.filter((m) => m.jenis === 'teks_kepanjangan')
-    if (salahFoto.length && bisaUlang) {
+    if (salahFoto.length && bisaUlang(v, 'visual')) {
       // Cari ulang dengan kata kunci sama hampir pasti mengembalikan foto yang sama: foto dibuang, adegan memakai peraga saja.
       for (const n of salahFoto) db.prepare('UPDATE gambar SET ditolak = 1 WHERE path = ?').run(gambar[n - 1] as string)
       for (const n of salahFoto) gambar[n - 1] = null
       const sisa = gambar.filter((g): g is string => typeof g === 'string')
       const kredit = sisa.length ? (db.prepare(`SELECT DISTINCT kredit FROM gambar WHERE kredit IS NOT NULL AND path IN (${sisa.map(() => '?').join(', ')})`).all(...sisa) as { kredit: string }[]).map((k) => k.kredit) : []
-      return { tahap: 'animasi', revisi: v.revisi + 1, gambar: JSON.stringify(gambar), kredit: kredit.length ? JSON.stringify(kredit) : null, catatan: `QC visual: foto adegan ${salahFoto.join(', ')} tidak nyambung dengan narasinya, dibuang dan dirender ulang tanpa foto itu.` }
+      return ulang(v, 'visual', { tahap: 'animasi', revisi: v.revisi + 1, gambar: JSON.stringify(gambar), kredit: kredit.length ? JSON.stringify(kredit) : null, catatan: `QC visual: foto adegan ${salahFoto.join(', ')} tidak nyambung dengan narasinya, dibuang dan dirender ulang tanpa foto itu.` })
     }
-    if (kepanjangan.length && bisaUlang) {
-      return { tahap: 'naskah', revisi: v.revisi + 1, catatan: `QC visual: tulisan layar terlalu panjang atau terpotong (${kepanjangan.map((m) => `detik ${m.detik}: ${m.catatan}`).join('; ')}). Pendekkan baris layar.` }
+    if (kepanjangan.length && bisaUlang(v, 'visual')) {
+      return ulang(v, 'visual', { tahap: 'naskah', revisi: v.revisi + 1, catatan: `QC visual: tulisan layar terlalu panjang atau terpotong (${kepanjangan.map((m) => `detik ${m.detik}: ${m.catatan}`).join('; ')}). Pendekkan baris layar.` })
     }
     if (salahFoto.length) untukBos.push(`Visual: foto adegan ${salahFoto.join(', ')} tidak nyambung.`)
     untukBos.push(...vis.masalah.map((m) => `Visual detik ${m.detik}: ${m.catatan}.`))

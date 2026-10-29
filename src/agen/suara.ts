@@ -6,7 +6,7 @@ import type { KataCerita } from '../../remotion/cerita/tipe.ts'
 import { adalahCerita, narasiDari, type NaskahApaPun } from '../format.ts'
 import { BAHASA } from '../bahasa.ts'
 import { olahNarasi } from '../olah-suara.ts'
-import { catat } from '../db.ts'
+import { catat, db } from '../db.ts'
 import { bacakan, bagiSuara, buatDuaSuara, gayaSuara, MODEL_SUARA } from './dua-suara.ts'
 import { arahkanSuara, pakaiTag } from './arahan-suara.ts'
 
@@ -126,7 +126,10 @@ function lanjut(v: Video, audio_path: string | null, kataMentah: Kata[]) {
   if (durasi > BATAS_DETIK) {
     return { tahap: 'naskah', revisi: v.revisi + 1, catatan: `Suara: durasi ${durasi.toFixed(0)} detik, maksimal ${BATAS_DETIK}. Pendekkan narasi.` }
   }
-  if (durasi < MINIMAL_DETIK) {
+  // Batas minimal tidak boleh membuat naskah berputar selamanya: setelah 3 kali ditambah, video pendek diteruskan.
+  const ulangPendek = (db.prepare("SELECT COUNT(*) AS n FROM log WHERE video_id = ? AND agen = 'Bayu' AND pesan LIKE 'durasi kurang%'").get(v.id) as { n: number }).n
+  if (durasi < MINIMAL_DETIK && ulangPendek < 3) {
+    catat(v.id, 'Bayu', `durasi kurang dari ${MINIMAL_DETIK} detik (${durasi.toFixed(0)}), naskah ditambah`)
     return { tahap: 'naskah', revisi: v.revisi + 1, catatan: `Suara: durasi ${durasi.toFixed(0)} detik, minimal ${MINIMAL_DETIK}. Tambah 1-3 kalimat fakta dari riset (sekitar ${Math.ceil((MINIMAL_DETIK - durasi) * 2.5)} kata).` }
   }
   // Format cerita juga lewat Ilustrasi: Pelukis menggambar adegan setiap shot.

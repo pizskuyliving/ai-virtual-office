@@ -128,7 +128,8 @@ function Panggung({ naskah, i, t, lama, frame, kataShot, tMasuk, lukisan }: { na
   if (i % 3 === 2) [s0, s1] = [s1, s0]
   // Adegan Pelukis: kamera mendorong pelan ke titik fokus pilihan Pelukis.
   // Adegan Pelukis disusun untuk layar penuh, jadi zoom dijaga kecil supaya label dan benda tidak terpotong.
-  if (lukisan) [s0, s1, fx, fy] = [1.0, Math.max(1.03, Math.min(1.22, lukisan.kamera?.zoom ?? 1.1)), lukisan.kamera?.x ?? 540, lukisan.kamera?.y ?? 960]
+  // Lebih dari ~1,08 mendorong label di tepi kiri/kanan keluar layar (QC VID-34: "ONE LAB STUDY" terpotong).
+  if (lukisan) [s0, s1, fx, fy] = [1.0, Math.max(1.02, Math.min(1.08, lukisan.kamera?.zoom ?? 1.05)), lukisan.kamera?.x ?? 540, lukisan.kamera?.y ?? 960]
   const sk = s0 + (s1 - s0) * u
   // Fokus dijaga supaya tepi gambar tidak terlihat.
   const batasX = 540 * (1 - 1 / sk)
