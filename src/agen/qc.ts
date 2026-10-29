@@ -11,6 +11,7 @@ import { periksaSuara, periksaVisual } from '../periksa-hasil.ts'
 const Penilaian = z.strictObject({
   lolos: z.boolean(),
   kembali_ke: z.enum(['riset', 'naskah']).describe('Tahap yang harus diulang jika tidak lolos'),
+  fakta_salah: z.boolean().describe('true jika ada klaim, angka, tahun, atau nama yang salah, dilebih-lebihkan, atau tidak didukung riset/sumber. false jika masalahnya hanya mutu (hook, sudut, kemiripan, bahasa)'),
   catatan: z.string().describe('Apa yang salah dan cara memperbaikinya, singkat'),
 })
 
@@ -67,6 +68,12 @@ function hasilCekIsi(id: number, naskah: string): HasilPenilaian | null {
   }
 }
 
+/** Hentikan video karena faktanya tetap tidak valid. Bos bisa membuang atau menarik ulang dari dashboard. */
+export function faktaGagal(v: Video, catatan: string) {
+  catat(v.id, 'Tari', `dihentikan: fakta tidak valid setelah tulis ulang. ${catatan}`.slice(0, 600))
+  return { status: 'gagal' as const, catatan: `Fakta tidak valid, video dihentikan: ${catatan}` }
+}
+
 /**
  * QC menilai hasil jadi, dari yang murah ke yang mahal: file video, kemiripan, suara (diukur kode),
  * naskah (Claude, cek fakta), lalu visual (Claude melihat frame dan foto). Masalah yang bisa diperbaiki
@@ -105,7 +112,9 @@ export async function agenQC(v: Video) {
   if (!p.lolos) {
     // Naskah yang sudah gagal di cek awal tidak dikirim balik lagi: Sekar sudah menulis ulang sesuai jatahnya.
     if (!cek && bisaUlang(v, 'isi')) return ulang(v, 'isi', { tahap: p.kembali_ke, revisi: v.revisi + 1, catatan: `QC: ${p.catatan}` })
-    // Jangan berputar selamanya: setelah 2 kali tulis ulang, serahkan ke Bos dengan catatan QC.
+    // Fakta yang tetap salah setelah jatah tulis ulang habis tidak boleh sampai ke Bos: video dihentikan.
+    if (p.fakta_salah) return faktaGagal(v, p.catatan)
+    // Masalah mutu: jangan berputar selamanya, serahkan ke Bos dengan catatan QC.
     untukBos.unshift(`QC belum puas setelah ${sudahUlang(v.id, 'isi')} kali tulis ulang: ${p.catatan}`)
   }
 

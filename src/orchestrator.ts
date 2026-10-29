@@ -49,8 +49,9 @@ async function jalankanPekerja(tahap: string) {
       const hasil = await p.kerja(v)
       // Rekrutan aktif bisa menyisip sebelum tahap tujuan (mis. Editor Hook sebelum Suara).
       if (hasil.tahap) hasil.tahap = tahapBerikut(tahap, hasil.tahap)
-      simpan(v.id, { ...hasil, status: 'antri', percobaan: 0 })
-      catat(v.id, p.nama, `selesai ${tahap} → ${hasil.tahap}`)
+      // Agen boleh menghentikan video (status 'gagal'), mis. fakta tetap tidak valid setelah ditulis ulang.
+      simpan(v.id, { ...hasil, status: hasil.status ?? 'antri', percobaan: 0 })
+      catat(v.id, p.nama, hasil.status === 'gagal' ? `dihentikan di ${tahap}` : `selesai ${tahap} → ${hasil.tahap}`)
     } catch (e) {
       const coba = v.percobaan + 1
       const pesan = e instanceof Error ? e.message : String(e)
