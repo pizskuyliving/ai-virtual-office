@@ -15,7 +15,7 @@ const MIN_KATA = 130
 const MAKS_KATA = 185
 
 // Tulis ulang di tahap ini kalau cek isi menolak. Lebih murah daripada ditolak QC akhir setelah suara dan gambar jadi.
-const MAKS_TULIS_ULANG = 2
+const MAKS_TULIS_ULANG = 1
 
 /**
  * Sekar menulis naskah, lalu Tari langsung memeriksanya (kemiripan di kode, fakta dan mutu oleh Claude) sebelum

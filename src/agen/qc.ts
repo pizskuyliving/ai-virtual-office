@@ -19,7 +19,7 @@ const Penilaian = z.strictObject({
  * Jatah kirim-balik otomatis per jenis masalah. Dulu satu angka revisi dipakai bersama (termasuk ulang durasi
  * di tahap Suara), jadi masalah visual yang sebenarnya bisa diperbaiki sendiri sering langsung jatuh ke Bos.
  */
-const BATAS_ULANG = { kemiripan: 2, suara: 1, isi: 2, visual: 2 } as const
+const BATAS_ULANG = { kemiripan: 2, suara: 1, isi: 1, visual: 2 } as const
 type JenisUlang = keyof typeof BATAS_ULANG
 
 /** Berapa kali QC sudah mengirim balik video ini untuk jenis masalah itu (sejak Bos terakhir menolak atau menarik video ini). */
