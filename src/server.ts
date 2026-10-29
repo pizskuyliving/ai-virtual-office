@@ -245,6 +245,13 @@ app.post('/api/video/:id/tarik', async (req, res) => {
 app.post('/api/video/:id/ulang', (req, res) => {
   const v = ambil(Number(req.params.id))
   if (!v || v.status !== 'gagal') return res.status(400).json({ error: 'video tidak gagal' })
+  // Dihentikan QC karena fakta: mengulang tahap yang sama hanya memberi hasil cek yang sama. Naskah ditulis ulang
+  // dengan catatan QC, dan jatah tulis ulang dihitung baru sejak tombol ini ditekan.
+  if (v.catatan?.startsWith('Fakta tidak valid')) {
+    catat(v.id, 'Bos', 'coba lagi: tulis ulang naskah sesuai catatan QC')
+    simpan(v.id, { status: 'antri', percobaan: 0, tahap: 'naskah', revisi: v.revisi + 1, catatan: `QC: ${v.catatan.replace(/^Fakta tidak valid, video dihentikan: /, '')}` })
+    return res.json({ ok: true })
+  }
   simpan(v.id, { status: 'antri', percobaan: 0 })
   res.json({ ok: true })
 })

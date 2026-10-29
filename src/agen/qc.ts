@@ -22,10 +22,10 @@ const Penilaian = z.strictObject({
 const BATAS_ULANG = { kemiripan: 2, suara: 1, isi: 1, visual: 2 } as const
 type JenisUlang = keyof typeof BATAS_ULANG
 
-/** Berapa kali QC sudah mengirim balik video ini untuk jenis masalah itu (sejak Bos terakhir menolak atau menarik video ini). */
+/** Berapa kali QC sudah mengirim balik video ini untuk jenis masalah itu (sejak Bos terakhir menolak, menarik, atau mencoba lagi video ini). */
 export function sudahUlang(id: number, jenis: JenisUlang) {
   const r = db
-    .prepare("SELECT COUNT(*) AS n FROM log WHERE video_id = ? AND agen = 'Tari' AND pesan = ? AND id > COALESCE((SELECT MAX(id) FROM log WHERE video_id = ? AND agen = 'Bos' AND (pesan LIKE 'ditolak%' OR pesan LIKE 'ditarik%')), 0)")
+    .prepare("SELECT COUNT(*) AS n FROM log WHERE video_id = ? AND agen = 'Tari' AND pesan = ? AND id > COALESCE((SELECT MAX(id) FROM log WHERE video_id = ? AND agen = 'Bos' AND (pesan LIKE 'ditolak%' OR pesan LIKE 'ditarik%' OR pesan LIKE 'coba lagi%')), 0)")
     .get(id, `ulang ${jenis}`, id) as { n: number }
   return r.n
 }
