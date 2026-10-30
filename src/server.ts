@@ -187,6 +187,8 @@ app.post('/api/video/:id/tolak', (req, res) => {
   const v = ambil(Number(req.params.id))
   if (!v || v.tahap !== 'bos') return res.status(400).json({ error: 'video tidak sedang menunggu Bos' })
   simpan(v.id, { tahap: 'naskah', status: 'antri', catatan: `Bos: ${req.body.catatan ?? ''}` })
+  // Bos menolak bisa karena gambarnya: simpanan gambar Pelukis dibuang supaya semua shot digambar baru.
+  rmSync(`data/lukisan/${v.id}.json`, { force: true })
   // Bos menjawab OK di dialog "Jadikan aturan gaya" = catatan ini berlaku untuk semua naskah berikutnya.
   if (req.body.jadikanAturan) tambahGaya(String(req.body.catatan ?? ''), `ditolak di video #${v.id}`)
   catat(v.id, 'Bos', `ditolak: ${req.body.catatan ?? ''}`)
