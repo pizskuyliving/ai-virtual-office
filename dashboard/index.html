@@ -395,7 +395,7 @@ function papan(video, kabar) {
   if (disorot) document.getElementById('kartu-' + disorot)?.classList.add('sorot')
 }
 
-const KERJA = { riset:'Riset', naskah:'Nulis naskah', paket:'Judul & deskripsi', suara:'Rekam suara', ilustrasi:'Cari foto', animasi:'Animasi', qc:'Cek kualitas', youtube:'Upload YouTube', cekyt:'Cek hak cipta', sosmed:'Jadwal sosmed' }
+const KERJA = { riset:'Riset', naskah:'Nulis naskah', paket:'Judul & deskripsi', suara:'Rekam suara', ilustrasi:'Menggambar', animasi:'Animasi', qc:'Cek kualitas', youtube:'Upload YouTube', cekyt:'Cek hak cipta', sosmed:'Jadwal sosmed' }
 function tampilTim(agen, k) {
   const urut = [...Object.keys(AGEN).filter((n) => RUPA[n] && n !== 'Bos'), ...DAFTAR_TIM.filter((p) => p.jenis === 'rekrutan' && p.status === 'aktif').map((p) => p.id)]
   const ubin = urut.map((nama) => {
