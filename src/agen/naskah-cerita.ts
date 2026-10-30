@@ -7,7 +7,7 @@ import { pelajaranData } from './retensi.ts'
 import { aturanBahasa, aturanNarasi, aturanTema } from '../bahasa.ts'
 import { ringkasanUntukNaskah, videoSebelumnya } from '../kemiripan.ts'
 import { angkaDi } from '../konsisten.ts'
-import { jumlahKata } from '../format.ts'
+import { arahanRevisi, jumlahKata } from '../format.ts'
 
 // Penulis naskah format "cerita pilihan": satu cerita utuh per video dengan penonton sebagai tokoh ("you").
 // Struktur: hook -> cerita yang memanas -> keputusan/tebakan A atau B -> jawaban dari fakta -> twist.
@@ -35,7 +35,7 @@ export const SISTEM_CERITA = () =>
     'Jangan menutup dengan ajakan follow/subscribe; kartu penutup channel dan pertanyaan komentar sudah otomatis.',
     'FAKTA: hanya pakai fakta dari riset. Semua angka, waktu, nama, tempat, dan jawaban keputusan harus didukung riset. Detail cerita yang dibayangkan (apa yang "you" lihat atau rasakan) boleh, asalkan tidak menambah klaim fakta baru. Jangan memakai mitos dari riset kecuali untuk membantahnya.',
     'VISUAL: setiap shot digambar baru oleh Pelukis dari kolom visual, jadi tidak ada latar jadi yang dipakai ulang. Tulis visual yang konkret dan khas topik, seperti video explainer simulasi: benda nyata dari cerita digambar besar, perbandingan ukuran, potongan melintang, cairan mengisi, grafik naik, peta dengan rute, mesin bekerja, sebelum/sesudah. Sebutkan apa yang muncul atau berubah pada kata tertentu (mis. "pada kata \'drop\' Saturnus jatuh ke air"). Setiap shot harus berbeda tempat, sudut, atau komposisi; jangan pernah dua shot berturut-turut dengan latar yang sama.',
-    '- angka: penghitung besar untuk angka penting yang bisa "berjalan" (suhu naik, jarak, jumlah orang, tahun mundur), 2-4 shot per video, angka harus sama dengan narasi/riset. Selain itu null.',
+    '- angka: penghitung besar untuk besaran yang BENAR-BENAR berubah di cerita (suhu naik, jarak menyusut, jumlah orang bertambah), 0-4 shot per video. Angka akhir (ke) wajib DIUCAPKAN di narasi shot itu dan ada di riset; angka awal (dari) 0 atau angka yang juga ada di riset. Jangan pakai penghitung untuk rentang atau perkiraan ("12-21", "about 3"), perbandingan, atau angka yang tidak diucapkan: tulis di kartu fakta. Kalau ragu, null.',
     '- Kolom set/varian/ruang tetap diisi sebagai cadangan kalau gambar gagal.',
     `- set: ${SET.join(', ')}. varian: ${VARIAN.join(', ')}. era menentukan gaya rumah, jalan, kapal, dan pakaian: kuno = sebelum 500 M, abad_pertengahan = 500-1500, 1800an = 1700-1899, 1900an = 1900-1969, modern = 1970 sampai sekarang (juga topik sains/tubuh tanpa waktu jelas).`,
     `- waktu, cuaca (${CUACA.join(', ')}), peristiwa (${PERISTIWA.join(', ')}): peristiwa hanya kalau benar-benar terjadi di cerita.`,
@@ -45,7 +45,8 @@ export const SISTEM_CERITA = () =>
     `- kamera: ${KAMERA.join(', ')}. Variasikan: lebar untuk tempat baru, dekat untuk emosi atau keputusan, langit untuk peristiwa di kejauhan. Jangan pakai jenis kamera yang sama di 3 shot berturut-turut.`,
     `- tokoh: "kamu" muncul di sekitar separuh shot (shot penjelasan/diagram boleh tanpa tokoh, kosongkan tokoh dan fokus peristiwa). Tokoh pendamping a/b (maks 2) hanya kalau membantu cerita (tetangga, dokter, kapten). Gerak: ${GERAK.join(', ')} (jelaskan = bicara dengan tangan, kagum = tangan di kepala, lompat = girang, angkat = mengangkat benda; padukan dengan emoji benda). Variasikan gerak antar shot, jangan diam atau tunjuk terus. Ekspresi: ${EKSPRESI.join(', ')}. menghadap membelakangi saat tokoh menatap peristiwa di kejauhan. bicara=true hanya jika narasi mengutip ucapan tokoh itu dalam tanda kutip. Kutipan tokoh pendamping (a/b) dibaca dengan suara tokoh itu sendiri (gaun = suara perempuan, uban = suara tua), jadi beri 1-3 kutipan langsung yang pendek dan hidup di cerita, mis. Your neighbor shouts: "Get to the boats!" Kutipan selalu diapit tanda kutip.`,
     '- benda: 1 emoji untuk benda penting yang tidak bisa digambar set (mis. 🥤 untuk soda, 🧠 untuk otak, 💊), kosongkan kalau tidak perlu. Maksimal di 3 shot.',
-    '- hud: isi di shot 1 (label hari/tanggal singkat, jam atau hitungan, tempat) dan setiap kali waktu/tempat berganti; selain itu null. Untuk topik tanpa waktu jelas, pakai hitungan yang relevan (mis. label "DAY 3", jam "72 HRS", tempat "YOUR BODY").',
+    '- hud: isi di shot 1 (label hari/tanggal singkat, jam atau hitungan, tempat) dan setiap kali waktu/tempat berganti; selain itu null. HUD juga klaim fakta: tahun, tanggal, jam, dan tempat hanya boleh ditulis kalau riset menyebutnya untuk kejadian shot itu. Tahun yang ada di riset tapi untuk kejadian lain = salah. Kalau riset tidak menyebut waktunya, pakai label netral (mis. "WARTIME", "DAY 1", "NIGHT", "TODAY") atau hitungan dari cerita (mis. jam "72 HRS", tempat "YOUR BODY").',
+    'CEK SEBELUM MENGIRIM: baca ulang setiap hud, angka, fakta, hook_layar, dan jawaban keputusan. Untuk tiap angka, tahun, nama, dan tempat, tanyakan "kalimat riset mana yang mendukung ini untuk kejadian ini?". Kalau tidak ada, ganti dengan yang netral atau hapus. QC memeriksa semua kolom ini dan video dihentikan kalau ada yang tidak didukung riset.',
     '- fakta: kartu REAL FACT di 2-3 shot berisi fakta terpenting (maks 7 kata) dan sumber singkat (nama lembaga/tokoh, mis. "NASA", "Pliny the Younger"). Angka di kartu harus sama dengan narasi atau riset.',
     '- bahaya: 0-5, naik menjelang keputusan; pakai 0 di semua shot kalau cerita tidak berbahaya.',
     `- musik (${MUSIK.join(', ')}): pilih dari emosi utama cerita. Kalau dua video sebelumnya memakai musik yang sama, pilih yang lain.`,
@@ -53,6 +54,11 @@ export const SISTEM_CERITA = () =>
     '- keputusan.tanya maks 5 kata, a dan b maks 3 kata. pertanyaan = pertanyaan komentar penutup yang mudah dijawab (mis. "Would you have survived?").',
     'Setiap video harus punya situasi dan sudut sendiri, jangan meniru struktur kalimat video sebelumnya.',
   ].join('\n')
+
+/** Angka penghitung ada di daftar, juga kalau ditulis ringkas di teks (4300000 = "4.3 million", 79500 = "79,500"). */
+function adaAngka(n: number, daftar: Set<string>) {
+  return [1, 1e3, 1e6, 1e9].some((b) => angkaDi(String(Math.round((n / b) * 100) / 100)).every((x) => daftar.has(x)))
+}
 
 /** Pemeriksaan mesin untuk naskah cerita. Kosong = aman. */
 export function cekCerita(n: NaskahCerita, riset: string): string[] {
@@ -101,6 +107,14 @@ export function cekCerita(n: NaskahCerita, riset: string): string[] {
     if (new Set(s.tokoh.map((t) => t.posisi)).size !== s.tokoh.length) masalah.push(`shot ${i + 1}: dua tokoh di posisi yang sama`)
     const sah = new Set([...angkaDi(s.narasi), ...dariRiset])
     for (const x of angkaDi(s.fakta?.teks ?? '')) if (!sah.has(x)) masalah.push(`shot ${i + 1}: angka "${x}" di kartu fakta tidak ada di narasi shot itu maupun riset`)
+    // HUD dan penghitung juga dibaca penonton sebagai fakta (QC sering menolak tahun HUD dan penghitung karangan).
+    // Jam cerita (mis. "T-00:42") boleh dikarang, tahun tidak.
+    for (const x of `${s.hud?.label ?? ''} ${s.hud?.jam ?? ''} ${s.hud?.tempat ?? ''}`.match(/\b(1[0-9]{3}|20[0-9]{2})\b/g) ?? []) if (!sah.has(x)) masalah.push(`shot ${i + 1}: tahun ${x} di hud tidak ada di narasi shot itu maupun riset; pakai label netral`)
+    if (s.angka) {
+      const diucap = new Set(angkaDi(s.narasi))
+      if (!adaAngka(s.angka.ke, diucap) || !adaAngka(s.angka.ke, dariRiset)) masalah.push(`shot ${i + 1}: angka akhir penghitung (${s.angka.ke}) harus diucapkan di narasi shot itu dan ada di riset, kalau tidak isi angka null`)
+      if (s.angka.dari !== 0 && !adaAngka(s.angka.dari, sah)) masalah.push(`shot ${i + 1}: angka awal penghitung (${s.angka.dari}) tidak ada di riset; pakai 0 atau null`)
+    }
   })
   return masalah
 }
@@ -108,7 +122,7 @@ export function cekCerita(n: NaskahCerita, riset: string): string[] {
 export async function agenNaskahCerita(v: Video) {
   const sebelumnya = ringkasanUntukNaskah(videoSebelumnya(v.id))
   const sistem = [SISTEM_CERITA(), sebelumnya && `\nVideo sebelumnya. Jangan memakai situasi pembuka, struktur, atau set pembuka yang mirip:\n${sebelumnya}`, bacaGaya() && `\nAturan gaya dari Bos (wajib diikuti):\n${bacaGaya()}`, pelajaranData() && `\n${pelajaranData()}\nPakai data ini untuk hook dan panjang naskah, tapi fakta tetap harus sesuai riset.`].filter(Boolean).join('\n')
-  const pesan = `Topik: ${v.topik}\n\nRiset:\n${v.riset}\n\nCatatan revisi dari QC/Bos (jika ada): ${v.catatan ?? '-'}`
+  const pesan = `Topik: ${v.topik}\n\nRiset:\n${v.riset}\n\nCatatan revisi dari QC/Bos (jika ada): ${v.catatan ?? '-'}${arahanRevisi(v)}`
   const effort = (process.env.EFFORT_NASKAH || 'high') as 'medium' | 'high'
   let naskah = await tanyaClaude({ sistem, pesan, skema: NaskahCerita, effort })
   let masalah = cekCerita(naskah, v.riset ?? '')

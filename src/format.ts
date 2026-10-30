@@ -46,3 +46,13 @@ export const ciriVisual = (n: NaskahApaPun): string[] =>
 
 /** Latar pembuka (untuk pola beruntun). */
 export const latarPembuka = (n: NaskahApaPun) => (adalahCerita(n) ? `${n.shot[0]?.set}` : n.adegan[0]?.latar)
+
+/**
+ * Revisi naskah yang sudah ada: kirim naskah lama dan minta perubahan sekecil mungkin. Dulu naskah ditulis ulang
+ * dari nol, jadi kesalahan yang diminta QC hilang tapi detail karangan baru muncul di tempat lain dan QC menolak lagi.
+ * Durasi kurang/lebih dan kemiripan tetap boleh mengubah banyak, karena memang itu yang diminta.
+ */
+export function arahanRevisi(v: { naskah: string | null; catatan: string | null }) {
+  if (!v.naskah || !v.catatan) return ''
+  return `\n\nNaskah sebelumnya:\n${v.naskah}\n\nREVISI: kembalikan naskah lengkap dengan perubahan sekecil mungkin. Perbaiki tepat bagian yang disebut catatan, dengan cara yang disarankan kalau ada. Bagian lain (narasi, shot, visual, hud, angka, kartu fakta) tetap sama persis kecuali catatan meminta menambah/memendekkan narasi atau mengganti struktur. Jangan menambah angka, tahun, nama, atau tempat baru.`
+}

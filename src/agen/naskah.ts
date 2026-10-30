@@ -5,7 +5,7 @@ import { bacaGaya } from '../gaya.ts'
 import { aturanBahasa, aturanNarasi, aturanTema } from '../bahasa.ts'
 import { cekKemiripan, ringkasanUntukNaskah, videoSebelumnya } from '../kemiripan.ts'
 import { cekAngkaLayar, rapikanTahun } from '../konsisten.ts'
-import { adalahCerita, formatVideo } from '../format.ts'
+import { adalahCerita, arahanRevisi, formatVideo } from '../format.ts'
 import { agenNaskahCerita } from './naskah-cerita.ts'
 import { bisaUlang, faktaGagal, periksaIsi, ulang } from './qc.ts'
 
@@ -72,7 +72,7 @@ async function tulisNaskah(v: Video) {
       sebelumnya && `\nVideo sebelumnya. Jangan memakai pembuka, struktur, atau urutan latar yang mirip:\n${sebelumnya}`,
       bacaGaya() && `\nAturan gaya dari Bos (wajib diikuti):\n${bacaGaya()}`,
     ].filter(Boolean).join('\n')
-  const pesan = `Topik: ${v.topik}\n\nRiset:\n${v.riset}\n\nCatatan revisi dari QC/Bos (jika ada): ${v.catatan ?? '-'}`
+  const pesan = `Topik: ${v.topik}\n\nRiset:\n${v.riset}\n\nCatatan revisi dari QC/Bos (jika ada): ${v.catatan ?? '-'}${arahanRevisi(v)}`
   let naskah = await tanyaClaude({ sistem, pesan, skema: Naskah })
   // Cek konsistensi di kode: angka di layar/peraga harus dari narasi atau riset. Kalau ada yang salah,
   // penulis diminta memperbaiki sekali dengan daftar masalahnya.
