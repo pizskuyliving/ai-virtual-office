@@ -21,11 +21,17 @@
   form.ide { flex:1 1 380px; display:flex; gap:6px; background:var(--putih); border:3px solid var(--tinta); padding:4px; }
   form.ide input { border:0; background:transparent; padding:6px 8px; outline:none; min-width:0; }
   form.ide input[name=topik] { flex:1 1 220px; } form.ide input[name=seri] { flex:0 1 130px; border-left:3px dashed var(--garis-putus); }
-  .stat { display:grid; grid-template-columns:repeat(4, 1fr); gap:16px; }
+  .stat { display:grid; grid-template-columns:repeat(5, 1fr); gap:16px; }
   .tile { padding:14px 18px; }
   .tile small { display:block; font-size:12px; color:var(--redup); }
   .tile b { display:block; font-family:var(--angka); font-size:46px; font-weight:400; line-height:1; margin-top:6px; }
   .tile.oranye b { color:var(--oranye); }
+  .tile.sub { position:relative; background:var(--toska); color:#fff; }
+  .tile.sub small, .tile.sub .sub-ket { color:rgba(255,255,255,.85); }
+  .tile .sub-ket { display:block; font-size:12px; margin-top:6px; }
+  .tile.sub .naik { color:#C8FFB0; font-weight:700; } .tile.sub .turun { color:#FFD0C8; font-weight:700; }
+  .tile .sub-grafik { position:absolute; right:14px; top:14px; width:42%; height:34px; }
+  .tile .sub-grafik polyline { fill:none; stroke:rgba(255,255,255,.9); stroke-width:2.2; vector-effect:non-scaling-stroke; stroke-linejoin:round; }
   .blok { padding:20px 22px; }
   .kepala { display:flex; align-items:center; justify-content:space-between; gap:10px; margin-bottom:16px; flex-wrap:wrap; }
   .kepala a, .kepala .chip { font-family:var(--angka); font-size:20px; }
@@ -123,7 +129,7 @@
   @media (max-width: 1080px) { .tata { grid-template-columns:1fr; } .pusat-live .pesan-list { height:380px; } }
   @media (max-width: 700px) {
     main { padding:12px 12px 40px; }
-    .hero { padding:18px; } .stat { grid-template-columns:repeat(2, 1fr); gap:12px; }
+    .hero { padding:18px; } .stat { grid-template-columns:repeat(2, 1fr); gap:12px; } .stat .tile.sub { grid-column:1 / -1; }
     .grid { grid-template-columns:1fr; } .thumb { flex-basis:84px; }
     .tim { grid-template-columns:1fr 1fr; gap:8px; } .agen { flex-direction:column; align-items:flex-start; gap:6px; padding:8px; }
     .agen > div { width:100%; }
@@ -369,8 +375,24 @@ function hero(k, video) {
   document.getElementById('bilah').innerHTML = urut.map((n) => `<span style="flex:${jumlah[n]} 0 auto;background:${WARNA_DIVISI[n]}${n === 'Meja Bos' || n === 'Sudah tayang' ? ';color:#fff' : ''}">${PENDEK[n] ?? n} ${jumlah[n]}</span>`).join('')
   const views = video.filter((v) => v.tahap === 'tayang').reduce((n, v) => n + Number(v.views || 0), 0)
   const tile = [['Menunggu kamu', k.nunggu, 'oranye'], ['Sedang jalan', k.jalan], ['Beres hari ini', k.beres], ['Total views', views.toLocaleString('id-ID')]]
-  document.getElementById('stat').innerHTML = tile.map(([t, n, w]) => `<div class="tile px-kotak ${w ?? ''}"><small>${t}</small><b>${n}</b></div>`).join('')
+  document.getElementById('stat').innerHTML = tileSubscriber(k.channel ?? []) + tile.map(([t, n, w]) => `<div class="tile px-kotak ${w ?? ''}"><small>${t}</small><b>${n}</b></div>`).join('')
   document.getElementById('tombolMulai').hidden = !tunggu.length
+}
+
+// Kartu Subscriber: angka sekarang, naik/turun hari ini dan 7 hari, plus grafik kecil 14 hari (data channel_harian).
+function tileSubscriber(c) {
+  if (!c.length) return '<div class="tile px-kotak sub"><small>Subscriber</small><b>–</b><span class="sub-ket">menunggu data YouTube</span></div>'
+  const akhir = c[c.length - 1]
+  const hariIni = new Date(Date.now() + 7 * 3600e3).toISOString().slice(0, 10)
+  const kemarin = [...c].reverse().find((r) => r.tanggal < (akhir.tanggal === hariIni ? hariIni : akhir.tanggal))
+  const pekan = c.length > 7 ? c[c.length - 8] : c[0]
+  const tanda = (n) => `<span class="${n > 0 ? 'naik' : n < 0 ? 'turun' : ''}">${n > 0 ? '+' : ''}${n.toLocaleString('id-ID')}</span>`
+  const ket = [kemarin ? `${tanda(akhir.subscriber - kemarin.subscriber)} hari ini` : '', pekan !== akhir ? `${tanda(akhir.subscriber - pekan.subscriber)} seminggu` : ''].filter(Boolean).join('<br>')
+  const data = c.slice(-14).map((r) => r.subscriber)
+  const min = Math.min(...data), maks = Math.max(...data)
+  const titik = data.map((v, i) => `${data.length > 1 ? (i / (data.length - 1)) * 100 : 50},${maks > min ? 26 - ((v - min) / (maks - min)) * 22 : 15}`).join(' ')
+  const garis = data.length > 1 ? `<svg class="sub-grafik" viewBox="0 0 100 30" preserveAspectRatio="none" aria-hidden="true"><polyline points="${titik}" /></svg>` : ''
+  return `<div class="tile px-kotak sub" title="Diperbarui tiap 20 menit dari YouTube"><small>Subscriber</small><b>${akhir.subscriber.toLocaleString('id-ID')}</b><span class="sub-ket">${ket || 'mulai dicatat hari ini'}</span>${garis}</div>`
 }
 
 let papanTerakhir = ''

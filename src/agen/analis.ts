@@ -1,9 +1,27 @@
 import { db, setAgen, catat } from '../db.ts'
-import { klienYoutube, youtubeSiap } from '../youtube.ts'
+import { infoChannel, klienYoutube, youtubeSiap } from '../youtube.ts'
+
+/** Subscriber, views, dan jumlah video channel (1 unit kuota), disimpan sebagai angka terakhir hari ini (WIB). */
+async function catatChannel() {
+  const c = await infoChannel()
+  if (!c) return
+  const lama = db.prepare('SELECT subscriber FROM channel_harian ORDER BY tanggal DESC LIMIT 1').get() as { subscriber: number } | undefined
+  db.prepare(`INSERT INTO channel_harian (tanggal, subscriber, views, video) VALUES (date('now', '+7 hours'), ?, ?, ?)
+    ON CONFLICT(tanggal) DO UPDATE SET subscriber = excluded.subscriber, views = excluded.views, video = excluded.video, diubah = CURRENT_TIMESTAMP`).run(c.subscriber, c.views, c.video)
+  if (lama && lama.subscriber !== c.subscriber) {
+    const beda = c.subscriber - lama.subscriber
+    catat(null, 'Tari', `subscriber ${beda > 0 ? 'naik' : 'turun'}: ${c.subscriber.toLocaleString('id-ID')} (${beda > 0 ? '+' : ''}${beda})`)
+  }
+}
 
 /** Ambil jumlah views semua video yang sudah diunggah. Murah: 1 unit kuota per 50 video. */
 export async function agenAnalis() {
   if (!youtubeSiap()) return
+  try {
+    await catatChannel()
+  } catch (e) {
+    catat(null, 'Tari', `gagal ambil subscriber: ${e}`)
+  }
   const rows = db.prepare('SELECT id, youtube_id FROM video WHERE youtube_id IS NOT NULL').all() as { id: number; youtube_id: string }[]
   if (!rows.length) return
   const total = () => (db.prepare('SELECT COALESCE(SUM(views), 0) AS n FROM video').get() as { n: number }).n

@@ -72,5 +72,5 @@ export function putuskan() {
 export async function infoChannel() {
   const r = await klienYoutube().channels.list({ part: ['snippet', 'statistics'], mine: true })
   const c = r.data.items?.[0]
-  return c ? { nama: c.snippet?.title ?? '', id: c.id ?? '', subscriber: Number(c.statistics?.subscriberCount ?? 0), video: Number(c.statistics?.videoCount ?? 0) } : null
+  return c ? { nama: c.snippet?.title ?? '', id: c.id ?? '', subscriber: Number(c.statistics?.subscriberCount ?? 0), video: Number(c.statistics?.videoCount ?? 0), views: Number(c.statistics?.viewCount ?? 0) } : null
 }

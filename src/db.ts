@@ -64,6 +64,17 @@ if (!kolomGambar.includes('kredit')) db.exec('ALTER TABLE gambar ADD COLUMN kred
 // Foto yang dinilai QC tidak nyambung dengan narasinya: tidak dipakai ulang dari pustaka.
 if (!kolomGambar.includes('ditolak')) db.exec('ALTER TABLE gambar ADD COLUMN ditolak INTEGER')
 
+// Statistik channel per hari (WIB): angka terakhir hari itu. Dipakai kartu Subscriber di dashboard.
+db.exec(`
+  CREATE TABLE IF NOT EXISTS channel_harian (
+    tanggal    TEXT PRIMARY KEY,
+    subscriber INTEGER NOT NULL,
+    views      INTEGER NOT NULL,
+    video      INTEGER NOT NULL,
+    diubah     TEXT DEFAULT CURRENT_TIMESTAMP
+  );
+`)
+
 export type Video = {
   id: number
   topik: string

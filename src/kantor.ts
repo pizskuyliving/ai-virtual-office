@@ -69,7 +69,9 @@ export function ringkasanKantor() {
   }
   const beres = (db.prepare(`SELECT COUNT(*) AS n FROM log WHERE pesan LIKE 'selesai %' AND date(waktu, ${WIB}) = date('now', ${WIB})`).get() as { n: number }).n
   const topik = Object.fromEntries(video.map((v) => [v.id, v.topik]))
-  return { nunggu, jalan, diam, beres, gagal, topik, kabar: Object.fromEntries(kabar) }
+  // 15 hari terakhir: cukup untuk "+N hari ini", "+N 7 hari", dan grafik kecil 14 hari.
+  const channel = (db.prepare('SELECT tanggal, subscriber, views, video FROM channel_harian ORDER BY tanggal DESC LIMIT 15').all() as { tanggal: string; subscriber: number; views: number; video: number }[]).reverse()
+  return { nunggu, jalan, diam, beres, gagal, topik, kabar: Object.fromEntries(kabar), channel }
 }
 
 type Log = { id: number; video_id: number | null; agen: string; pesan: string; waktu: string; topik: string | null }
