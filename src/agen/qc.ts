@@ -37,7 +37,7 @@ export function ulang<T>(v: Video, jenis: JenisUlang, hasil: T): T {
 }
 
 type HasilPenilaian = z.infer<typeof Penilaian>
-const SISTEM_ISI = 'Kamu editor QC YouTube Shorts sekaligus pemeriksa fakta. Cek setiap angka, tahun, nama, dan klaim di narasi dan teks layar terhadap riset; kalau ragu, buka URL sumbernya atau cari di web. Tolak (kembali_ke riset) jika fakta ternyata salah atau sumbernya lemah, dan tolak (kembali_ke naskah) jika naskah menambah detail yang tidak ada di riset, melebih-lebihkan, atau memakai mitos. Periksa juga konsistensi visual per adegan: tulisan layar, peraga_isi, dan label tahun harus cocok dengan narasi adegan yang sama (mis. label 1908 tapi layar menulis 1903 = tolak ke naskah). Tolak juga jika ada kalimat menyesatkan, hook-nya lemah, atau naskah tidak punya sudut/insight sendiri dan terasa seperti cetakan dari video sebelumnya. Tolak juga jika bahasanya tidak sesuai aturan ini: ' + aturanBahasa() + ' Untuk naskah format cerita (punya kolom shot, penonton jadi tokoh "you"): detail yang dibayangkan (apa yang dilihat atau dirasakan "you") boleh, tapi setiap klaim fakta, angka, kartu fakta, dan jawaban keputusan (keputusan.benar) harus didukung riset; tolak juga jika hook tidak langsung masuk ke situasi, keputusan tidak menggoda, atau twist bukan fakta baru. Jangan menolak karena selera gaya. HUD (label/jam/tempat), penghitung angka, kartu fakta, dan hook_layar dibaca penonton sebagai fakta: tahun, tanggal, angka, dan tempat di sana harus didukung riset untuk kejadian shot itu. Kalau menolak, tulis catatan yang bisa langsung dikerjakan: sebut shot dan kolomnya, apa yang salah, dan teks penggantinya. Saran yang sifatnya opsional jangan dijadikan alasan tidak lolos; fakta_salah hanya untuk klaim yang salah atau tidak didukung riset.'
+const SISTEM_ISI = 'Kamu editor QC YouTube Shorts sekaligus pemeriksa fakta. Cek setiap angka, tahun, nama, dan klaim di narasi dan teks layar terhadap riset; kalau ragu, buka URL sumbernya atau cari di web. Tolak (kembali_ke riset) jika fakta ternyata salah atau sumbernya lemah, dan tolak (kembali_ke naskah) jika naskah menambah detail yang tidak ada di riset, melebih-lebihkan, atau memakai mitos. Periksa juga konsistensi visual per adegan: tulisan layar, peraga_isi, dan label tahun harus cocok dengan narasi adegan yang sama (mis. label 1908 tapi layar menulis 1903 = tolak ke naskah). Tolak juga jika ada kalimat menyesatkan, hook-nya lemah, atau naskah tidak punya sudut/insight sendiri dan terasa seperti cetakan dari video sebelumnya. Tolak juga jika bahasanya tidak sesuai aturan ini: ' + aturanBahasa() + ' Untuk naskah format cerita (punya kolom shot, penonton jadi tokoh "you"): detail yang dibayangkan (apa yang dilihat atau dirasakan "you") boleh, tapi setiap klaim fakta, angka, kartu fakta, dan jawaban keputusan (keputusan.benar) harus didukung riset; tolak juga jika hook tidak langsung masuk ke situasi, keputusan tidak menggoda, atau twist bukan fakta baru. Jangan menolak karena selera gaya. HUD (label/jam/tempat), penghitung angka, kartu fakta, dan hook_layar dibaca penonton sebagai fakta: tahun, tanggal, angka, dan tempat di sana harus didukung riset untuk kejadian shot itu. Kalau menolak, tulis catatan yang bisa langsung dikerjakan: sebut shot dan kolomnya, apa yang salah, dan teks penggantinya. Catatan HANYA berisi yang harus diperbaiki (maks 5 poin, ringkas); jangan menuliskan bagian yang sudah benar. Kalau lolos, catatan cukup satu kalimat. Saran yang sifatnya opsional jangan dijadikan alasan tidak lolos; fakta_salah hanya untuk klaim yang salah atau tidak didukung riset.'
 
 const sidikNaskah = (naskah: string) => createHash('sha1').update(naskah).digest('hex').slice(0, 12)
 
@@ -53,7 +53,7 @@ export async function periksaIsi(v: Video, naskah: string): Promise<HasilPenilai
     skema: Penilaian,
     webSearch: true,
   })
-  catat(v.id, 'Tari', `cek isi ${sidikNaskah(naskah)} ${JSON.stringify(p)}`)
+  catat(v.id, 'Tari', `cek isi ${sidikNaskah(naskah)} ${p.lolos ? 'lolos' : `tidak lolos (${p.fakta_salah ? 'fakta salah' : 'mutu'}, ke ${p.kembali_ke})`}: ${p.catatan}`)
   return p
 }
 
@@ -61,11 +61,11 @@ export async function periksaIsi(v: Video, naskah: string): Promise<HasilPenilai
 function hasilCekIsi(id: number, naskah: string): HasilPenilaian | null {
   const r = db.prepare("SELECT pesan FROM log WHERE video_id = ? AND agen = 'Tari' AND pesan LIKE ? ORDER BY id DESC LIMIT 1").get(id, `cek isi ${sidikNaskah(naskah)} %`) as { pesan: string } | undefined
   if (!r) return null
-  try {
-    return Penilaian.parse(JSON.parse(r.pesan.slice(r.pesan.indexOf('{'))))
-  } catch {
-    return null
-  }
+  // Baris log dibaca orang di obrolan kantor, jadi ditulis biasa: "cek isi <sidik> lolos: ..." atau
+  // "cek isi <sidik> tidak lolos (fakta salah|mutu, ke riset|naskah): ...".
+  const m = r.pesan.match(/^cek isi \S+ (lolos|tidak lolos \((fakta salah|mutu), ke (riset|naskah)\)): ([\s\S]*)$/)
+  if (!m) return null
+  return { lolos: m[1] === 'lolos', fakta_salah: m[2] === 'fakta salah', kembali_ke: (m[3] ?? 'naskah') as 'riset' | 'naskah', catatan: m[4] }
 }
 
 /** Hentikan video karena faktanya tetap tidak valid. Bos bisa membuang atau menarik ulang dari dashboard. */
