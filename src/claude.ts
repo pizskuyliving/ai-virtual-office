@@ -10,6 +10,8 @@ import { z } from 'zod'
 //   api = Anthropic API dengan ANTHROPIC_API_KEY (untuk VPS yang jalan 24 jam)
 const MODE = process.env.CLAUDE_MODE || 'cli'
 const MODEL = process.env.CLAUDE_MODEL || 'claude-opus-5-5'
+// Tugas ringan (arahan suara, paket deskripsi, QC visual, saran tim) memakai model yang lebih hemat kuota.
+const MODEL_RINGAN = process.env.CLAUDE_MODEL_RINGAN || 'claude-sonnet-5-5'
 
 type Tanya<T extends z.ZodType> = {
   sistem: string
@@ -18,6 +20,8 @@ type Tanya<T extends z.ZodType> = {
   webSearch?: boolean
   /** Tingkat usaha berpikir. Bawaan medium; Naskah dan Pelukis memakai high (lihat .env EFFORT_*). */
   effort?: 'low' | 'medium' | 'high' | 'xhigh' | 'max'
+  /** Tugas ringan: pakai model hemat (CLAUDE_CLI_MODEL_RINGAN / CLAUDE_MODEL_RINGAN). */
+  ringan?: boolean
   /** File gambar (jpg/png) yang ikut dilihat Claude, urut sesuai yang disebut di pesan sebagai g1, g2, ... */
   gambar?: string[]
 }
@@ -41,7 +45,7 @@ async function lewatApi(t: Tanya<z.ZodType>, skema: Record<string, unknown>) {
   // tahap lain memakai output_config.format yang dijamin valid.
   skema = bersihkan(skema) as Record<string, unknown>
   const stream = klien.messages.stream({
-    model: MODEL,
+    model: t.ringan ? MODEL_RINGAN : MODEL,
     max_tokens: 32000,
     thinking: { type: 'adaptive' },
     output_config: t.webSearch ? { effort: t.effort ?? 'medium' } : { effort: t.effort ?? 'medium', format: { type: 'json_schema', schema: skema } },
@@ -70,6 +74,10 @@ async function lewatApi(t: Tanya<z.ZodType>, skema: Record<string, unknown>) {
 
 // Claude Code versi lama belum mengenal --effort: sekali gagal karena opsi itu, lanjut tanpa effort.
 let cliTanpaEffort = false
+// Mode hemat: prompt sistem Claude Code (asisten coding, ~20-35 ribu token berisi aturan dan definisi semua alat)
+// diganti prompt agen kita sendiri, dan hanya alat yang dipakai yang dimuat. Diukur: satu panggilan kecil turun
+// dari ~39.500 menjadi ~5.400 token masuk. Versi CLI lama yang belum mengenal opsinya kembali ke cara lama.
+let cliLama = process.env.CLAUDE_CLI_HEMAT === '0'
 
 async function lewatCli(t: Tanya<z.ZodType>, skema: Record<string, unknown>): Promise<unknown> {
   try {
@@ -77,7 +85,11 @@ async function lewatCli(t: Tanya<z.ZodType>, skema: Record<string, unknown>): Pr
   } catch (e) {
     if (t.effort && !cliTanpaEffort && /unknown option.*effort/i.test(String(e))) {
       cliTanpaEffort = true
-      return lewatCliSekali(t, skema)
+      return lewatCli(t, skema)
+    }
+    if (!cliLama && /unknown option.*(system-prompt|tools|strict-mcp)/i.test(String(e))) {
+      cliLama = true
+      return lewatCli(t, skema)
     }
     throw e
   }
@@ -86,11 +98,14 @@ async function lewatCli(t: Tanya<z.ZodType>, skema: Record<string, unknown>): Pr
 async function lewatCliSekali(t: Tanya<z.ZodType>, skema: Record<string, unknown>) {
   // Jalan di folder kosong supaya Claude Code tidak membaca file proyek ini.
   const folder = mkdtempSync(join(tmpdir(), 'studio-'))
-  const args = ['-p', '--output-format', 'json', '--json-schema', JSON.stringify(skema), '--append-system-prompt', t.sistem]
-  if (process.env.CLAUDE_CLI_MODEL) args.push('--model', process.env.CLAUDE_CLI_MODEL)
+  const alat = [...(t.webSearch ? ['WebSearch', 'WebFetch'] : []), ...(t.gambar?.length ? ['Read'] : [])]
+  const args = ['-p', '--output-format', 'json', '--json-schema', JSON.stringify(skema)]
+  if (cliLama) args.push('--append-system-prompt', t.sistem)
+  else args.push('--system-prompt', `${t.sistem}\n\nJawaban akhir harus sesuai skema JSON yang diminta.`, '--tools', alat.join(','), '--strict-mcp-config')
+  const model = t.ringan ? process.env.CLAUDE_CLI_MODEL_RINGAN || 'sonnet' : process.env.CLAUDE_CLI_MODEL
+  if (model) args.push('--model', model)
   // Gambar disalin ke folder kerja sebagai g1.jpg, g2.jpg, ... lalu dibaca Claude Code dengan alat Read.
   t.gambar?.forEach((f, i) => copyFileSync(f, join(folder, namaGambar(f, i))))
-  const alat = [...(t.webSearch ? ['WebSearch', 'WebFetch'] : []), ...(t.gambar?.length ? ['Read'] : [])]
   if (alat.length) args.push('--allowedTools', ...alat)
   if (t.effort && !cliTanpaEffort) args.push('--effort', t.effort)
   const pesan = t.gambar?.length ? `Baca dan lihat dulu semua gambar ini dengan alat Read: ${t.gambar.map(namaGambar).join(', ')}.\n\n${t.pesan}` : t.pesan

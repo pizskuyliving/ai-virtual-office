@@ -112,6 +112,7 @@ export async function periksaVisual(v: Video): Promise<HasilVisual> {
       ].join('\n'),
       pesan: `g1 sampai g${frame.length} = frame video tiap ${SELANG_DETIK} detik (g1 = detik 0).\n${daftarFoto || 'Video ini tidak memakai foto.'}`,
       skema: Visual,
+      ringan: true,
       gambar: [...frame, ...foto.map((f) => f.path)],
     })
   } finally {

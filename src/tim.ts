@@ -272,6 +272,7 @@ export async function kerjakan(r: Pekerja, v: Video | null): Promise<HasilKerja>
       sistem: sistemRekrutan(r, 'Kamu menerima judul, deskripsi, dan tag YouTube. Judul maksimal 90 karakter.'),
       pesan: `Naskah:\n${v.naskah ?? '-'}\n\nJudul: ${lama.judul}\nDeskripsi:\n${isi}\nTag: ${lama.tag.join(', ')}`,
       skema: z.strictObject({ judul: z.string().max(100), deskripsi: z.string().max(3000), tag: z.array(z.string()).max(12), alasan: Alasan }),
+      ringan: true,
     })
     const baru = { judul: hasil.judul, deskripsi: [hasil.deskripsi.trim(), ...kredit].join(PISAH_KREDIT).slice(0, 4900), tag: hasil.tag }
     return { sebelum: teksPaket({ ...lama, deskripsi: isi }), sesudah: teksPaket({ ...baru, deskripsi: hasil.deskripsi.trim() }), alasan: hasil.alasan, ubahan: { paket: JSON.stringify(baru) } }
@@ -281,6 +282,7 @@ export async function kerjakan(r: Pekerja, v: Video | null): Promise<HasilKerja>
     sistem: sistemRekrutan(r, 'Jangan mengubah apa pun. Beri satu catatan singkat (maksimal 3 kalimat) untuk Bos tentang video ini.'),
     pesan: `Topik: ${v.topik}\n\nNaskah:\n${v.naskah ?? '-'}\n\nJudul & deskripsi:\n${v.paket ?? '-'}`,
     skema: z.strictObject({ catatan: z.string().max(500), alasan: Alasan }),
+    ringan: true,
   })
   const catatan = `${r.nama}: ${hasil.catatan.trim()}`
   return { sebelum: v.catatan ?? '', sesudah: catatan, alasan: hasil.alasan, ubahan: { catatan: [v.catatan, catatan].filter(Boolean).join('\n') } }

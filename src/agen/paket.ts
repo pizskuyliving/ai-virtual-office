@@ -20,6 +20,7 @@ export async function agenPaket(v: Video) {
     sistem: `Kamu pengemas konten YouTube Shorts profesional yang paham SEO dan cara kerja feed Shorts. Tujuannya: orang yang melihat judul ingin menonton, dan video mudah ditemukan lewat pencarian. Kalau naskah berformat cerita (ada kolom shot, penonton jadi tokoh "you"), judul memakai sudut orang kedua yang memancing tanpa membocorkan jawaban tebakannya, mis. "What Happens If You Fall Into a Black Hole?" atau "You Have 18 Hours to Escape Pompeii". ${aturanBahasa()} ${aturanTema()}`,
     pesan: `Naskah:\n${v.naskah}\n\nRiset (untuk sumber):\n${v.riset}`,
     skema: Paket,
+    ringan: true,
   })
   const hashtag = [...new Set(p.hashtag.map((h) => h.replace(/[^a-z0-9]/gi, '').toLowerCase()).filter((h) => h && h !== 'shorts'))].slice(0, 3)
   // Kredit foto CC BY / CC BY-SA wajib dicantumkan. Ditempel di kode, bukan diserahkan ke AI.
