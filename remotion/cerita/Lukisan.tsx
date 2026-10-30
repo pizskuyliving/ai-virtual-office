@@ -118,6 +118,7 @@ function rapikanTepi(akar: SVGGElement): SVGGraphicsElement[] {
     unit.push(el)
   }
   const depan: SVGGraphicsElement[] = []
+  const catatan: Unit[] = []
   for (const el of unit) {
     const k = kotak(el, akar)
     if (!k) continue
@@ -137,13 +138,18 @@ function rapikanTepi(akar: SVGGElement): SVGGraphicsElement[] {
     // Geseran dalam koordinat induk (induk bisa berskala).
     const induk = el.parentElement as SVGGraphicsElement | null
     const m = induk && grafis(induk) ? keAkar(induk, akar) : null
-    const dxLokal = dx / (m && Math.abs(m.a) > 0.01 ? m.a : 1)
-    for (const a of anggota) {
+    const sx = m && Math.abs(m.a) > 0.01 ? m.a : 1
+    const sy = m && Math.abs(m.d) > 0.01 ? m.d : 1
+    const pembungkus = anggota.map((a) => {
       const g = document.createElementNS(NS, 'g')
       a.parentNode?.insertBefore(g, a)
       g.appendChild(a)
-      if (dx) g.setAttribute('transform', `translate(${dxLokal.toFixed(1)} 0)`)
-    }
+      if (dx) g.setAttribute('transform', `translate(${(dx / sx).toFixed(1)} 0)`)
+      return g
+    })
+    const y1 = Math.min(...semua.map((x) => x.y1))
+    const y2 = Math.max(...semua.map((x) => x.y2))
+    catatan.push({ anggota, pembungkus, dx, sx, sy, kotak: { x1: x1 + dx, x2: x2 + dx, y1, y2 } })
     // Lapisan atas: tulisan unit ini plus bentuk kecil yang menjadi latarnya (pil, kotak label). Benda besar seperti
     // jam atau papan tetap di belakang tokoh, hanya tulisannya yang naik.
     const teks = anggota.flatMap((a) => (a.tagName.toLowerCase() === 'text' ? [a] : Array.from(a.querySelectorAll<SVGGraphicsElement>('text'))))
@@ -161,7 +167,46 @@ function rapikanTepi(akar: SVGGElement): SVGGraphicsElement[] {
       }
     }
   }
+  jauhkan(akar, catatan)
   return depan
+}
+
+type Unit = { anggota: SVGGraphicsElement[]; pembungkus: SVGGElement[]; dx: number; sx: number; sy: number; kotak: Kotak }
+const tumpang = (a: Kotak, b: Kotak, sela = 8) => a.x1 < b.x2 + sela && b.x1 < a.x2 + sela && a.y1 < b.y2 + sela && b.y1 < a.y2 + sela
+const memuat = (luar: Kotak, dalam: Kotak) => luar.x1 <= dalam.x1 && luar.x2 >= dalam.x2 && luar.y1 <= dalam.y1 && luar.y2 >= dalam.y2
+
+/**
+ * Label yang tertimpa ikon atau label lain digeser naik/turun secukupnya (maks 180 px). QC VID-38: ikon kalender
+ * muncul di atas ujung caption "DAYS". Tulisan yang sengaja ditaruh DI ATAS sebuah benda (angka di muka jam,
+ * label di papan) tidak dihitung, begitu juga lapisan yang memakai data-hilang (bergantian, tidak tampil bersamaan).
+ */
+function jauhkan(akar: SVGGElement, unit: Unit[]) {
+  const milikUnit = (el: Element) => unit.some((u) => u.anggota.some((a) => a.contains(el) || el.contains(a)))
+  const rintangan: { kotak: Kotak; el: Element }[] = []
+  for (const el of Array.from(akar.querySelectorAll<SVGGraphicsElement>('[data-masuk],[data-gerak]'))) {
+    if (!grafis(el) || el.querySelector('text') || milikUnit(el) || el.closest('[data-hilang]')) continue
+    const k = kotak(el, akar)
+    if (!k || luas(k) < 1500 || luas(k) > 0.12 * 1080 * 1920 || lebar(k) > 600) continue
+    rintangan.push({ kotak: k, el })
+  }
+  const sudah: Kotak[] = []
+  for (const u of unit) {
+    const b = u.kotak
+    const hilang = u.anggota.some((a) => a.closest('[data-hilang]'))
+    const hindari = [...(hilang ? [] : rintangan.filter((r) => !memuat(r.kotak, b)).map((r) => r.kotak)), ...sudah]
+    const geser = (dy: number) => ({ ...b, y1: b.y1 + dy, y2: b.y2 + dy })
+    const bebas = (dy: number) => {
+      const k = geser(dy)
+      return k.y1 >= 120 && k.y2 <= 1800 && !hindari.some((h) => tumpang(h, k))
+    }
+    let dy = 0
+    if (!bebas(0)) {
+      const calon = hindari.filter((h) => tumpang(h, b)).flatMap((h) => [h.y2 - b.y1 + 14, h.y1 - b.y2 - 14])
+      dy = calon.filter((d) => Math.abs(d) <= 180 && bebas(d)).sort((a, c) => Math.abs(a) - Math.abs(c))[0] ?? 0
+    }
+    if (dy) for (const g of u.pembungkus) g.setAttribute('transform', `translate(${(u.dx / u.sx).toFixed(1)} ${(dy / u.sy).toFixed(1)})`)
+    if (!hilang) sudah.push(geser(dy))
+  }
 }
 
 function gerakan(jenis: string | undefined, t: number) {
