@@ -35,6 +35,7 @@ TIDAK BERTUMPUK: label tidak menimpa benda lain atau label lain, dan dua lapisan
 
 GAYA GAMBAR:
 - Datar dan bersih, garis luar tinta #2A2320 tebal 5-7 pada benda utama, bayangan lembut (elips gelap opacity 0.2), sorotan putih tipis. Gradien linear/radial boleh untuk langit, air, cahaya.
+- LATAR TERANG DAN BERWARNA: hindari latar hitam atau hampir hitam; pakai hanya untuk malam, gua, atau luar angkasa, dan itu pun biru tua/ungu tua yang berwarna, bukan hitam. Latar pertama SVG selalu <rect width="1080" height="1920"> dengan warna solid atau gradien yang menutup seluruh kanvas. Setiap shot memakai palet berbeda dari shot sebelumnya (mis. krem hangat -> toska -> kuning mentega -> ungu muda), seperti video explainer profesional yang cerah. Pakai kutip ganda untuk semua atribut.
 - Warna kaya dan sesuai suasana: biru tua malam untuk angkasa, krem hangat untuk dapur, hijau mint untuk rumah sakit, dll. Pakai tempat nyata dari cerita (dek kapal, permukaan Mars, potongan melintang tanah, dalam pembuluh darah, meja laboratorium, peta kota, dalam mesin) atau latar diagram polos bertekstur.
 - Gambarkan BENDA dari topik dengan detail yang bisa dikenali (bentuk khas, bagian-bagian), bukan emoji. Komposisi seperti video explainer: perbandingan ukuran, timbangan, akuarium, potongan melintang dengan bagian dalam terlihat, grafik batang, peta dengan rute, garis waktu, sebelum/sesudah.
 - Maksimal 3 label: kapsul putih (rect rx besar, garis tinta) berisi teks KAPITAL bahasa Inggris, font-family="Montserrat" font-weight="900" ukuran 30-44, dengan garis penunjuk tipis ke bendanya. Angka dan nama di label harus dari narasi.
@@ -75,9 +76,11 @@ export function bersihkanSvg(mentah: string, awalan: string): string | null {
   s = s.replace(/\s(xlink:)?href\s*=\s*("[^"#][^"]*"|'[^'#][^']*')/gi, '')
   s = s.replace(/url\(\s*(?!['"]?#)[^)]*\)/gi, 'none')
   // Id diberi awalan supaya gradien antar shot tidak saling menimpa.
-  s = s.replace(/\sid\s*=\s*"([^"]+)"/g, ` id="${awalan}-$1"`)
+  // Pelukis sering memakai kutip tunggal (id='langit'). Dulu hanya kutip ganda yang diberi awalan, jadi url(#...)
+  // menunjuk id yang tidak ada: gradien langit/dinding hilang dan latar hitam kantor terlihat (VID-38).
+  s = s.replace(/\sid\s*=\s*(["'])([^"']+)\1/g, (_, q: string, id: string) => ` id=${q}${awalan}-${id}${q}`)
   s = s.replace(/url\(\s*['"]?#([^)'"]+)['"]?\s*\)/g, `url(#${awalan}-$1)`)
-  s = s.replace(/(\s(?:xlink:)?href\s*=\s*")#([^"]+)"/g, `$1#${awalan}-$2"`)
+  s = s.replace(/(\s(?:xlink:)?href\s*=\s*)(["'])#([^"']+)\2/g, (_, a: string, q: string, id: string) => `${a}${q}#${awalan}-${id}${q}`)
   // Ukuran kanvas dipaksa 1080x1920 apa pun viewBox Pelukis.
   s = s.replace(/<svg\b([^>]*)>/i, (_, atr: string) => {
     const viewBox = atr.match(/viewBox\s*=\s*"([^"]+)"/i)?.[1] ?? '0 0 1080 1920'

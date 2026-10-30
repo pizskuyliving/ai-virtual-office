@@ -209,6 +209,17 @@ function jauhkan(akar: SVGGElement, unit: Unit[]) {
   }
 }
 
+/**
+ * Gambar lama (sebelum perbaikan pembersih SVG): id berkutip tunggal tidak diberi awalan, padahal url(#...)
+ * sudah, sehingga gradien dan clipPath tidak ketemu dan latar jadi hitam. Diperbaiki saat render, supaya
+ * Render ulang cukup untuk video yang sudah jadi.
+ */
+function perbaikiId(svg: string) {
+  const awalan = svg.match(/url\(#(v\d+s\d+)-/)?.[1]
+  if (!awalan) return svg
+  return svg.replace(/\sid\s*=\s*'([^']+)'/g, (asli, id: string) => (id.startsWith(`${awalan}-`) ? asli : ` id='${awalan}-${id}'`))
+}
+
 function gerakan(jenis: string | undefined, t: number) {
   switch (jenis) {
     case 'melayang': return `translateY(${Math.sin(t * 2) * 12}px)`
@@ -232,7 +243,7 @@ export function AdeganLukisan({ lukisan, t, waktuKata, nomor, lapis = 'semua' }:
   const { fps } = useVideoConfig()
   const akar = useRef<SVGGElement>(null)
   const tanda = useRef<{ svg: string; daftar: Tanda[] } | null>(null)
-  const html = useMemo(() => ({ __html: lukisan.svg }), [lukisan.svg])
+  const html = useMemo(() => ({ __html: perbaikiId(lukisan.svg) }), [lukisan.svg])
 
   useLayoutEffect(() => {
     if (!akar.current) return
