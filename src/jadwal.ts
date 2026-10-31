@@ -11,8 +11,6 @@ import type { Format } from './format.ts'
 type Tugas = { label: string; ket: string; jam: string; mingguan: boolean; manajer?: string; format?: Format }
 export const TUGAS: Record<string, Tugas> = {
   'riset-cerita': { label: 'Cerita pilihan', ket: 'Topik yang bisa diceritakan dengan penonton sebagai tokoh dan tebakan A/B.', jam: '07:00', mingguan: false, manajer: 'riset', format: 'cerita' },
-  produksi: { label: 'Ringkasan harian', ket: 'Rangkuman video hari ini, yang gagal, dan satu usulan perbaikan.', jam: '20:00', mingguan: false },
-  analis: { label: 'Laporan mingguan', ket: 'Analis membuat laporan performa mingguan.', jam: '09:00', mingguan: true },
 }
 export type NamaTugas = string
 
@@ -35,8 +33,8 @@ if (lama) {
   db.prepare('INSERT OR IGNORE INTO jadwal (nama, aktif, jam, jumlah, terakhir, hasil) VALUES (?, ?, ?, ?, ?, ?)').run('riset-cerita', lama.aktif, lama.jam, lama.jumlah, lama.terakhir, lama.hasil)
   db.prepare("DELETE FROM jadwal WHERE nama = 'riset'").run()
 }
-// Jadwal format yang sudah dihapus tidak boleh jalan lagi.
-db.prepare("DELETE FROM jadwal WHERE nama IN ('riset-tipografi', 'riset-bedah')").run()
+// Jadwal yang sudah dihapus Bos (format lain 31 Okt 2026, ringkasan harian dan laporan mingguan) tidak boleh jalan lagi.
+db.prepare("DELETE FROM jadwal WHERE nama IN ('riset-tipografi', 'riset-bedah', 'produksi', 'analis')").run()
 for (const [nama, t] of Object.entries(TUGAS)) {
   db.prepare('INSERT OR IGNORE INTO jadwal (nama, aktif, jam) VALUES (?, ?, ?)').run(nama, awalAktif, t.jam)
 }

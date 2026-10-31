@@ -1,1 +1,0 @@
-Tugas malam otomatis (Bos tidak sedang chat). Jalankan `studio status` dan `studio daftar`. Tulis ringkasan hari ini ke kantor/laporan/produksi-TANGGAL.md (ganti TANGGAL dengan tanggal hari ini, format YYYY-MM-DD): video yang menunggu Bos beserta ringkasannya, video yang gagal beserta penyebabnya, dan satu usulan perbaikan.

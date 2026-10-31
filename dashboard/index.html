@@ -225,10 +225,6 @@
         </div>
         <div class="info" id="pustakaMusik"></div>
       </section>
-      <section class="blok px-kotak jadwal" id="jadwal">
-        <div class="kepala" style="margin-bottom:10px"><h2 class="px-judul">Jadwal otomatis</h2><span class="chip px-angka" id="jadwalStatus">...</span></div>
-        <div id="jadwalIsi"></div>
-      </section>
     </aside>
   </div>
 
@@ -589,19 +585,15 @@ async function muatJadwal(paksa) {
   const kunci = JSON.stringify(daftar)
   if (kunci === jadwalTerakhir && !paksa) return
   jadwalTerakhir = kunci
-  // Jadwal cari topik per format tampil di kartu Cari topik; sisanya (ringkasan, laporan) di Jadwal otomatis.
   const perFormat = daftar.filter((j) => j.format)
-  const lain = daftar.filter((j) => !j.format)
   const status = (id, isi) => {
     const nyala = isi.filter((j) => j.aktif).length
     const st = document.getElementById(id)
     st.textContent = nyala ? `${nyala} nyala` : 'Mati'
     st.style.color = nyala ? 'var(--hijau-tua)' : 'var(--redup)'
   }
-  status('jadwalStatus', lain)
   status('formatStatus', perFormat)
   document.getElementById('formatIsi').innerHTML = perFormat.map(kartuJadwal).join('')
-  document.getElementById('jadwalIsi').innerHTML = lain.map(kartuJadwal).join('')
   const ide = perFormat[0]?.ide
   document.getElementById('ideInfo').textContent = ide ? `Jatah ide hari ini: ${ide.hariIni}/${ide.maks}${ide.hariIni >= ide.maks ? ' · penuh, dibuka lagi 00:00 WIB' : ''}` : ''
 }
