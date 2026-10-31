@@ -2,7 +2,6 @@ import { z } from 'zod'
 import { tanyaClaude } from '../claude.ts'
 import type { Video } from '../db.ts'
 import { BAHASA, aturanTema } from '../bahasa.ts'
-import { formatVideo } from '../format.ts'
 
 const Fakta = z.strictObject({
   klaim: z.string().describe('Satu fakta spesifik: siapa, apa, kapan, di mana, berapa'),
@@ -38,7 +37,7 @@ export async function agenRiset(v: Video) {
       'Jangan mengarang, jangan membulatkan angka secara berlebihan, dan jangan memasukkan fakta yang tidak bisa kamu temukan sumbernya. Cerita populer yang ternyata mitos masukkan ke kolom mitos, bukan ke fakta.',
       'Kalau topiknya sendiri ternyata mitos, tulis itu di ringkasan dan jadikan kebenarannya sebagai cerita.',
       BAHASA === 'en' ? 'Penonton dari AS dan global: utamakan sumber berbahasa Inggris dan tulis hasil riset dalam bahasa Inggris.' : '',
-      formatVideo(v) === 'cerita' ? 'Video dibuat sebagai cerita dengan penonton sebagai tokoh ("you"). Kumpulkan juga: urutan kejadian atau akibat yang bisa dialami langsung (apa yang terjadi detik/jam/hari demi hari), angka dan waktu yang konkret, serta satu titik keputusan atau tebakan A/B yang jawabannya mengejutkan dan didukung sumber. Tulis titik keputusan itu di ringkasan. Kalau topiknya kaya (kronologi panjang, banyak tahap), kumpulkan sampai 10-12 fakta kuat supaya videonya bisa lebih panjang.' : '',
+      'Video dibuat sebagai cerita dengan penonton sebagai tokoh ("you"). Kumpulkan juga: urutan kejadian atau akibat yang bisa dialami langsung (apa yang terjadi detik/jam/hari demi hari), angka dan waktu yang konkret, serta satu titik keputusan atau tebakan A/B yang jawabannya mengejutkan dan didukung sumber. Tulis titik keputusan itu di ringkasan. Kalau topiknya kaya (kronologi panjang, banyak tahap), kumpulkan sampai 10-12 fakta kuat supaya videonya bisa lebih panjang.',
       'SESUAI JUDUL: semua fakta harus menjawab topik/judul persis seperti yang dicari penonton. Untuk setiap klaim yang dijanjikan judul (siapa, apa, berapa, kapan), harus ada fakta bersumber yang membuktikannya; kalau judulnya ternyata tidak didukung sumber, katakan di ringkasan dan usulkan sudut yang benar. Jangan mengisi dengan fakta dari topik lain yang hanya mirip.',
       'Tulis setiap fakta lengkap dengan konteksnya supaya penulis tidak perlu mengarang: tahun/tanggal dan tempat kejadian itu sendiri (bukan tahun peristiwa lain di sekitarnya), satuan, dan kalau sumber memberi rentang atau perkiraan, tulis sebagai rentang/perkiraan ("12-21", "about"). Kalau waktu suatu kejadian tidak diketahui pasti, tulis "date unclear".',
       'Video berdurasi 60-90 detik, jadi kumpulkan minimal 7-8 fakta kuat yang saling menyambung (sebab, proses, angka, akibat, perbandingan), bukan hanya satu kejutan. Pilih topik yang cukup kaya untuk itu.',

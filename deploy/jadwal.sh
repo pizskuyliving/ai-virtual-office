@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # Menjalankan tugas terjadwal satu manajer tanpa ditunggui. Dipanggil oleh src/jadwal.ts (jam diatur di dashboard):
-#   bash deploy/jadwal.sh riset   (FORMAT_VIDEO=cerita|tipografi|bedah untuk cari topik per format)
+#   bash deploy/jadwal.sh riset
 # Perintah yang tidak diizinkan otomatis ditolak (dontAsk), dan satpam tetap berjaga.
 set -euo pipefail
 APP="$(cd "$(dirname "$0")/.." && pwd)"

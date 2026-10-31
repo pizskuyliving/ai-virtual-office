@@ -1,33 +1,21 @@
-import { db } from './db.ts'
 import type { Naskah } from '../remotion/tipe.ts'
 import type { NaskahCerita } from '../remotion/cerita/tipe.ts'
 
-// Tiga format video hidup berdampingan: 'cerita' (cerita pilihan, penonton jadi tokoh), 'tipografi'
-// (teks kinetik + peraga + foto), dan 'bedah' (Bedah Topik: naskah tipografi bertanda format 'bedah', objek
-// topik digambar baru oleh Pelukis per video). Format dipilih Bos di dashboard dan berlaku untuk naskah
-// yang ditulis setelahnya. Naskah lama tetap dirender dengan formatnya sendiri, dikenali dari bentuk JSON-nya.
+// Semua video baru memakai format 'cerita' (cerita pilihan, penonton jadi tokoh), keputusan Bos 31 Okt 2026.
+// 'tipografi' dan 'bedah' tidak dibuat lagi; tipenya tetap ada hanya supaya video lama masih bisa dirender,
+// dikenali dari bentuk JSON naskahnya.
 
 export type Format = 'cerita' | 'tipografi' | 'bedah'
 export const FORMAT: Format[] = ['cerita', 'tipografi', 'bedah']
 export const NAMA_FORMAT: Record<Format, string> = { cerita: 'cerita pilihan', tipografi: 'tipografi', bedah: 'Bedah Topik' }
 
-db.exec('CREATE TABLE IF NOT EXISTS setelan (kunci TEXT PRIMARY KEY, nilai TEXT NOT NULL)')
+/** Format untuk naskah baru: selalu cerita pilihan. */
+export const formatAktif = (): Format => 'cerita'
 
-export function formatAktif(): Format {
-  const r = db.prepare("SELECT nilai FROM setelan WHERE kunci = 'format'").get() as { nilai: string } | undefined
-  return FORMAT.find((f) => f === r?.nilai) ?? 'cerita'
-}
-
-/** Format satu video: yang ditetapkan saat topiknya masuk (jadwal per format), atau format bawaan dashboard. */
-export function formatVideo(v: { format?: string | null }): Format {
-  return FORMAT.find((f) => f === v.format) ?? formatAktif()
-}
+/** Format satu video yang akan ditulis naskahnya: selalu cerita, apa pun tanda format lama di antrean. */
+export const formatVideo = (_v: { format?: string | null }): Format => 'cerita'
 
 export const adalahFormat = (x: unknown): x is Format => FORMAT.includes(x as Format)
-
-export function aturFormat(f: Format) {
-  db.prepare("INSERT INTO setelan (kunci, nilai) VALUES ('format', ?) ON CONFLICT(kunci) DO UPDATE SET nilai = excluded.nilai").run(f)
-}
 
 export type NaskahApaPun = Naskah | NaskahCerita
 export const adalahCerita = (n: NaskahApaPun): n is NaskahCerita => Array.isArray((n as NaskahCerita).shot)

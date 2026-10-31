@@ -7,7 +7,6 @@ import { cekTandaMedia, hapusJadwal } from './repliz.ts'
 import { obrolan, ringkasanKantor } from './kantor.ts'
 import { pasangLogin } from './masuk.ts'
 import { daftarJadwal, ubahJadwal, UbahJadwal, jalankanJadwal, mulaiJadwal } from './jadwal.ts'
-import { aturFormat, FORMAT, formatAktif, NAMA_FORMAT, type Format } from './format.ts'
 import { buatEfekElevenLabs, buatMusikElevenLabs, fileEfek, fileMusik, hapusEfek, hapusMusik, isiPustaka, simpanMusik, statusPustaka } from './pustaka-suara.ts'
 import { ambilAnalitik, galatAnalitik } from './agen/retensi.ts'
 import { klienAda, klienYoutube, youtubeSiap, urlSambung, terimaKode, putuskan, infoChannel, alamatKembali } from './youtube.ts'
@@ -114,16 +113,6 @@ app.post('/api/tim/:id/pecat', (req, res) => coba(res, () => pecat(req.params.id
 app.get('/api/jadwal', (_req, res) => res.json(daftarJadwal()))
 app.post('/api/jadwal/:nama', (req, res) => coba(res, () => ubahJadwal(req.params.nama, UbahJadwal.parse(req.body))))
 app.post('/api/jadwal/:nama/jalan', (req, res) => coba(res, () => (jalankanJadwal(req.params.nama, 'manual'), daftarJadwal())))
-app.get('/api/format', (_req, res) => res.json({ format: formatAktif() }))
-app.post('/api/format', (req, res) =>
-  coba(res, () => {
-    const f = String(req.body.format) as Format
-    if (!FORMAT.includes(f)) throw new Error('format tidak dikenal')
-    aturFormat(f)
-    catat(null, 'Bos', `format video baru: ${NAMA_FORMAT[f]}`)
-    return { format: formatAktif() }
-  }),
-)
 // Pustaka suara: efek Freesound (CC0) dan musik unggahan Bos (YouTube Audio Library).
 app.get('/api/pustaka', (_req, res) => res.json(statusPustaka()))
 app.post('/api/pustaka/isi', (_req, res) =>

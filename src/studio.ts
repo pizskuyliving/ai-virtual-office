@@ -1,6 +1,6 @@
 import { db, catat, ideHariIni, MAKS_IDE_PER_HARI, type Video } from './db.ts'
 import { bacaGaya, tambahGaya } from './gaya.ts'
-import { adalahFormat, narasiDari } from './format.ts'
+import { narasiDari } from './format.ts'
 
 // Alat kerja para manajer (sesi Claude Code di folder kantor/).
 // Sengaja TIDAK ada perintah setujui, hapus, atau upload: itu hak Bos lewat dashboard.
@@ -50,14 +50,12 @@ switch (perintah) {
     break
   }
   case 'tambah': {
-    const [topik, seri, fmt] = arg
-    if (!topik) throw new Error('Pakai: tambah "<topik>" ["<seri>"] [cerita|tipografi|bedah]')
-    // Jadwal riset per format mengirim formatnya lewat argumen atau FORMAT_VIDEO; kosong = format bawaan dashboard.
-    const format = [fmt, process.env.FORMAT_VIDEO].find(adalahFormat) ?? null
+    const [topik, seri] = arg
+    if (!topik) throw new Error('Pakai: tambah "<topik>" ["<seri>"]')
     // Jatah harian menjaga kuota Claude dan ElevenLabs tidak habis oleh manajer yang terlalu rajin.
     if (ideHariIni() >= MAKS_IDE_PER_HARI) throw new Error(`Jatah ide hari ini sudah ${MAKS_IDE_PER_HARI}. Jatah baru mulai 00:00 WIB, simpan sisanya untuk besok.`)
-    const r = db.prepare('INSERT INTO video (topik, seri, format) VALUES (?, ?, ?)').run(topik, seri || null, format)
-    catat(Number(r.lastInsertRowid), 'manajer', `ide baru${format ? ` (${format})` : ''}: ${topik}`)
+    const r = db.prepare("INSERT INTO video (topik, seri, format) VALUES (?, ?, 'cerita')").run(topik, seri || null)
+    catat(Number(r.lastInsertRowid), 'manajer', `ide baru: ${topik}`)
     console.log(`Video #${r.lastInsertRowid} masuk antrean riset.`)
     break
   }

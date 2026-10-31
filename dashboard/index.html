@@ -200,16 +200,10 @@
         <div id="ytIsi"></div>
       </section>
       <section class="blok px-kotak jadwal" id="format">
-        <div class="kepala" style="margin-bottom:10px"><h2 class="px-judul">Format &amp; jadwal</h2><span class="chip px-angka" id="formatStatus">...</span></div>
-        <div class="ket">Tiap format punya jadwal cari topik sendiri. Topik dari jadwal itu langsung dibuat dengan formatnya.</div>
+        <div class="kepala" style="margin-bottom:10px"><h2 class="px-judul">Cari topik</h2><span class="chip px-angka" id="formatStatus">...</span></div>
+        <div class="ket">Semua video memakai format cerita pilihan: penonton jadi tokoh, ada tebakan A/B, jawaban, dan twist.</div>
         <div id="formatIsi"></div>
         <div class="info" id="ideInfo"></div>
-        <div class="atur" style="margin-top:10px">
-          <span class="ket" style="margin:0">Ide yang kamu ketik manual memakai format</span>
-          <select class="px-input" id="formatManual" onchange="aturFormat(this.value)">
-            <option value="cerita">Cerita pilihan</option><option value="tipografi">Tipografi</option><option value="bedah">Bedah Topik</option>
-          </select>
-        </div>
       </section>
       <section class="blok px-kotak jadwal" id="pustaka">
         <div class="kepala" style="margin-bottom:10px"><h2 class="px-judul">Pustaka suara</h2><span class="chip px-angka" id="pustakaStatus">...</span></div>
@@ -595,7 +589,7 @@ async function muatJadwal(paksa) {
   const kunci = JSON.stringify(daftar)
   if (kunci === jadwalTerakhir && !paksa) return
   jadwalTerakhir = kunci
-  // Jadwal cari topik per format tampil di kartu Format & jadwal; sisanya (ringkasan, laporan) di Jadwal otomatis.
+  // Jadwal cari topik per format tampil di kartu Cari topik; sisanya (ringkasan, laporan) di Jadwal otomatis.
   const perFormat = daftar.filter((j) => j.format)
   const lain = daftar.filter((j) => !j.format)
   const status = (id, isi) => {
@@ -609,7 +603,7 @@ async function muatJadwal(paksa) {
   document.getElementById('formatIsi').innerHTML = perFormat.map(kartuJadwal).join('')
   document.getElementById('jadwalIsi').innerHTML = lain.map(kartuJadwal).join('')
   const ide = perFormat[0]?.ide
-  document.getElementById('ideInfo').textContent = ide ? `Jatah ide hari ini (semua format): ${ide.hariIni}/${ide.maks}${ide.hariIni >= ide.maks ? ' · penuh, dibuka lagi 00:00 WIB' : ''}` : ''
+  document.getElementById('ideInfo').textContent = ide ? `Jatah ide hari ini: ${ide.hariIni}/${ide.maks}${ide.hariIni >= ide.maks ? ' · penuh, dibuka lagi 00:00 WIB' : ''}` : ''
 }
 function kartuJadwal(j) {
   return `
@@ -636,14 +630,6 @@ async function jalankanJadwal(nama) {
   if (!(await yakin(`Jalankan ${j?.format ? `cari topik ${j.label}` : j?.label ?? 'jadwal'} sekarang?`, 'Ini memakai kuota Claude seperti jadwal biasa.', { ok: 'Jalankan' }))) return
   await api(`/api/jadwal/${nama}/jalan`, {})
   muatJadwal(true)
-}
-async function muatFormat() {
-  const { format } = await api('/api/format')
-  if (format) document.getElementById('formatManual').value = format
-}
-async function aturFormat(format) {
-  await api('/api/format', { format })
-  muatFormat()
 }
 async function muatPustaka() {
   const p = await api('/api/pustaka')
@@ -717,7 +703,6 @@ async function hapusMusik(emosi, nama) {
   await api(`/api/pustaka/musik/${emosi}/${encodeURIComponent(nama)}/hapus`, {})
   muatPustaka()
 }
-muatFormat()
 muatPustaka()
 muatJadwal()
 setInterval(muatJadwal, 15000)

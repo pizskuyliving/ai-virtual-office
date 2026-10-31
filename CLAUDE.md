@@ -34,7 +34,7 @@ Pemilik: Pizskuy. Kode, komentar, dan pesan commit memakai Bahasa Indonesia.
 - **Commit:** author `Pizskuy <pizskuyliving@gmail.com>`. Jangan menulis nama atau versi model di file repo.
 
 ## Status terakhir (28 Okt 2026)
-- Format aktif adalah cerita pilihan: hook, cerita, keputusan, jawaban, twist.
+- Format satu-satunya adalah cerita pilihan: hook, cerita, keputusan, jawaban, twist. Tipografi dan Bedah Topik dihapus dari jadwal dan dashboard (31 Okt 2026); kode render lamanya hanya untuk video lama.
 - Setiap shot sekarang digambar oleh Pelukis dari kolom `visual` naskah. Kolom `angka` menampilkan penghitung besar.
 - Sudah diuji 3 shot dan berhasil (sekitar 4,5 menit untuk menggambar 3 shot).
 - Belum diuji di produksi:
