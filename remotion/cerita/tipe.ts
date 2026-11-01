@@ -88,7 +88,7 @@ export const LAMPU = ['neon', 'sorot', 'gantung', 'tidak_ada'] as const
 const Dinding = z.strictObject({
   jenis: z.enum(HIASAN).describe('papan (papan tulis putih), kapur (papan kapur hijau), rak (rak berisi benda + buku), poster, jendela, layar (monitor dengan grafik), lemari, peta, bingkai (lukisan berbingkai emas)'),
   isi: z.array(z.string()).max(4).describe('1-4 emoji yang dipajang di hiasan ini, sesuai topik'),
-  tulisan: z.string().describe('Maks 14 huruf, tulisan di papan/poster/layar (mis. "E=mc²", "1912", "MENU"); kosongkan kalau tidak perlu'),
+  tulisan: z.string().describe('Maks 14 huruf, tulisan di papan/poster/layar (mis. "E=mc²", "MENU", "DANGER"), tanpa angka; kosongkan kalau tidak perlu'),
 })
 export const Ruang = z.strictObject({
   nama: z.string().describe('mis. "galley kapal 1912", "ruang operasi", "dapur Romawi"'),
