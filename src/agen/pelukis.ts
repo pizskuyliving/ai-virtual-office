@@ -5,6 +5,7 @@ import { catat, type Video } from '../db.ts'
 import { tanyaClaude } from '../claude.ts'
 import type { Lukisan, NaskahCerita } from '../../remotion/cerita/tipe.ts'
 import type { Naskah } from '../../remotion/tipe.ts'
+import { posisiTeks } from '../../remotion/cerita/teks-svg.ts'
 
 // Agen Pelukis (Laras): menggambar adegan SVG baru untuk setiap shot (format cerita) atau adegan (format explainer), sesuai topik dan arahan
 // visual dari naskah. Tidak ada pustaka gambar jadi: setiap video mendapat latar dan benda yang digambar
@@ -89,6 +90,31 @@ export function bersihkanSvg(mentah: string, awalan: string): string | null {
   return s
 }
 
+type ShotCerita = NaskahCerita['shot'][number]
+
+/** Kotak penghitung angka di layar, mengikuti Penghitung di remotion/cerita/Cerita.tsx. */
+function zonaAngka(i: number, s: ShotCerita) {
+  if (!s.angka) return null
+  const atas = i === 0 || s.fakta ? 560 : 330
+  const teks = s.angka.ke.toLocaleString('en-US', { minimumFractionDigits: s.angka.desimal, maximumFractionDigits: s.angka.desimal })
+  const lebar = Math.min(980, 120 + teks.length * 70 + s.angka.satuan.length * 30) + 60
+  return { atas, bawah: atas + 300, kiri: Math.round(540 - lebar / 2), kanan: Math.round(540 + lebar / 2) }
+}
+
+/** Label Pelukis yang jatuh di bawah lapisan teks video (subtitle, HUD/kartu fakta, penghitung). Kosong = aman. */
+function masalahTata(l: Lukisan, s: ShotCerita, i: number): string[] {
+  const angka = zonaAngka(i, s)
+  const adaTeksAtas = i === 0 || !!s.hud || !!s.fakta
+  const m = new Set<string>()
+  for (const t of posisiTeks(l.svg)) {
+    const y = Math.round(t.y)
+    if (y > 1440) m.add(`label "${t.teks}" di y ${y} tertutup subtitle (y 1440-1620)`)
+    else if (adaTeksAtas && y < 630) m.add(`label "${t.teks}" di y ${y} tertutup HUD/kartu fakta (y 0-600)`)
+    else if (angka && y > angka.atas && y - 40 < angka.bawah && t.x > angka.kiri && t.x < angka.kanan) m.add(`label "${t.teks}" di y ${y} tertutup penghitung angka`)
+  }
+  return m.size ? [...m, 'pindahkan label itu ke y 640-1420 dan di luar kotak penghitung'] : []
+}
+
 const daftarKata = (narasi: string) =>
   narasi
     .split(/\s+/)
@@ -97,12 +123,19 @@ const daftarKata = (narasi: string) =>
     .join(' ')
 
 export function buatLukisan(v: Video, naskah: NaskahCerita): Promise<(Lukisan | null)[]> {
+  // Catatan dari QC visual ("QC visual shot N: ..."): shot itu digambar ulang dengan catatan ini.
+  // Arahan yang berubah mengubah kunci simpanan, jadi hanya shot itu yang dimintakan ke Claude.
+  const catatanQC = new Map<number, string>()
+  for (const m of (v.catatan ?? '').matchAll(/QC visual shot (\d+): ([^\n]+)/g)) catatanQC.set(Number(m[1]) - 1, m[2])
   const tugas = naskah.shot.map((s, i) => {
     const tokoh = s.tokoh.length ? `ada ${s.tokoh.length} tokoh (${s.tokoh.map((t) => `${t.id === 'kamu' ? 'you' : t.id} di ${t.posisi}`).join(', ')}), sisakan ruang` : 'tanpa tokoh'
-    return `SHOT ${i} (${s.peran}, ${tokoh}${s.angka ? `, penghitung angka "${s.angka.label}" tampil di y 330-800: kosongkan area itu dari benda` : ''})\nKata bernomor: ${daftarKata(s.narasi)}\nArahan visual: ${s.visual || `gambarkan isi narasi ini di tempat ${s.set}${s.set === 'alam' || s.set === 'angkasa' ? ` (${s.varian})` : ''}, waktu ${s.waktu}, cuaca ${s.cuaca}`}`
+    const z = zonaAngka(i, s)
+    const angka = z && s.angka ? `, penghitung angka "${s.angka.label}" menutupi x ${z.kiri}-${z.kanan}, y ${z.atas}-${z.bawah}: kosongkan kotak itu dari benda dan label, dan jangan menulis angka ${s.angka.ke} lagi di label karena penghitung sudah menampilkannya` : ''
+    const perbaiki = catatanQC.has(i) ? `\nPERBAIKI (QC melihat video sebelumnya): ${catatanQC.get(i)}. Susun ulang tata letaknya supaya tidak ada yang saling menimpa.` : ''
+    return `SHOT ${i} (${s.peran}, ${tokoh}${angka})\nKata bernomor: ${daftarKata(s.narasi)}\nArahan visual: ${s.visual || `gambarkan isi narasi ini di tempat ${s.set}${s.set === 'alam' || s.set === 'angkasa' ? ` (${s.varian})` : ''}, waktu ${s.waktu}, cuaca ${s.cuaca}`}${perbaiki}`
   })
   const konteks = `Video: ${naskah.judul}\nEra: ${naskah.era}. Tema: ${naskah.tema}.\n\nSeluruh cerita (untuk konteks):\n${naskah.shot.map((s, i) => `${i}. [${s.peran}] ${s.narasi}`).join('\n')}`
-  return lukis(v, GAYA(ZONA_CERITA), konteks, tugas, 'masing-masing dengan latar berbeda')
+  return lukis(v, GAYA(ZONA_CERITA), konteks, tugas, 'masing-masing dengan latar berbeda', (i, l) => masalahTata(l, naskah.shot[i], i))
 }
 
 /** Format Bedah Topik: satu ilustrasi per adegan, objek utama berlanjut antar adegan. */
@@ -127,33 +160,66 @@ function bacaSimpanan(id: number): Record<string, Lukisan> {
   }
 }
 
-async function lukis(v: Video, sistem: string, konteks: string, tugas: string[], catatan: string): Promise<(Lukisan | null)[]> {
+async function lukis(v: Video, sistem: string, konteks: string, tugas: string[], catatan: string, periksa?: (i: number, l: Lukisan) => string[]): Promise<(Lukisan | null)[]> {
   const simpanan = bacaSimpanan(v.id)
   const kunci = tugas.map((t) => createHash('sha1').update(`${sistem}\n${catatan}\n${t}`).digest('hex').slice(0, 16))
   const hasil: (Lukisan | null)[] = kunci.map((k) => simpanan[k] ?? null)
   const sisa = tugas.map((_, i) => i).filter((i) => !hasil[i])
   if (sisa.length < tugas.length) catat(v.id, 'Laras', `memakai ${tugas.length - sisa.length} gambar yang sudah jadi, menggambar ${sisa.length} shot`)
   const effort = (process.env.EFFORT_PELUKIS || 'high') as 'medium' | 'high'
-  for (let awal = 0; awal < sisa.length; awal += PER_PANGGILAN) {
-    const nomor = sisa.slice(awal, awal + PER_PANGGILAN)
-    const pesan = `${konteks}\n\nGambar shot berikut, satu SVG per shot, ${catatan}:\n\n${nomor.map((i) => tugas[i]).join('\n\n')}`
-    try {
-      const r = await tanyaClaude({ sistem, pesan, skema: Hasil, effort })
-      for (const a of r.adegan) {
-        if (!nomor.includes(a.shot)) continue
-        const svg = bersihkanSvg(a.svg, `v${v.id}s${a.shot}`)
-        if (!svg) {
-          catat(v.id, 'Laras', `gambar shot ${a.shot + 1} ditolak (tidak aman atau terlalu besar), pakai set bawaan`)
-          continue
+  const tulis = () => {
+    mkdirSync('data/lukisan', { recursive: true })
+    writeFileSync(fileSimpanan(v.id), JSON.stringify(simpanan))
+  }
+
+  const gambar = async (daftar: number[], tambahan: Record<number, string> = {}) => {
+    for (let awal = 0; awal < daftar.length; awal += PER_PANGGILAN) {
+      const nomor = daftar.slice(awal, awal + PER_PANGGILAN)
+      const isi = nomor.map((i) => tugas[i] + (tambahan[i] ? `\nPERBAIKI dari gambar sebelumnya: ${tambahan[i]}` : ''))
+      const pesan = `${konteks}\n\nGambar shot berikut, satu SVG per shot, ${catatan}:\n\n${isi.join('\n\n')}`
+      try {
+        const r = await tanyaClaude({ sistem, pesan, skema: Hasil, effort })
+        for (const a of r.adegan) {
+          if (!nomor.includes(a.shot)) continue
+          const svg = bersihkanSvg(a.svg, `v${v.id}s${a.shot}`)
+          if (!svg) {
+            catat(v.id, 'Laras', `gambar shot ${a.shot + 1} ditolak (tidak aman atau terlalu besar), pakai set bawaan`)
+            continue
+          }
+          hasil[a.shot] = { svg, lantai: a.lantai, kamera: { x: a.kamera.x, y: a.kamera.y, zoom: a.kamera.zoom } }
+          simpanan[kunci[a.shot]] = hasil[a.shot]!
         }
-        hasil[a.shot] = { svg, lantai: a.lantai, kamera: { x: a.kamera.x, y: a.kamera.y, zoom: a.kamera.zoom } }
-        simpanan[kunci[a.shot]] = hasil[a.shot]!
+        // Disimpan tiap kelompok, supaya kalau kuota habis di tengah jalan gambar yang sudah jadi tidak hilang.
+        tulis()
+      } catch (e) {
+        catat(v.id, 'Laras', `gagal menggambar shot ${nomor[0] + 1}-${nomor.at(-1)! + 1}: ${e instanceof Error ? e.message.slice(0, 200) : e}`)
       }
-      // Disimpan tiap kelompok, supaya kalau kuota habis di tengah jalan gambar yang sudah jadi tidak hilang.
-      mkdirSync('data/lukisan', { recursive: true })
-      writeFileSync(fileSimpanan(v.id), JSON.stringify(simpanan))
-    } catch (e) {
-      catat(v.id, 'Laras', `gagal menggambar shot ${nomor[0] + 1}-${nomor.at(-1)! + 1}: ${e instanceof Error ? e.message.slice(0, 200) : e}`)
+    }
+  }
+
+  await gambar(sisa)
+
+  // Pemeriksaan mesin: label di zona subtitle, HUD, atau penghitung digambar ulang sekali (QC VID-44).
+  // Kalau hasil ulang malah lebih buruk atau gagal, gambar pertama tetap dipakai.
+  if (periksa) {
+    const tambahan: Record<number, string> = {}
+    for (const i of sisa) {
+      const m = hasil[i] ? periksa(i, hasil[i]!) : []
+      if (m.length) tambahan[i] = m.join('; ')
+    }
+    const ulangi = Object.keys(tambahan).map(Number)
+    if (ulangi.length) {
+      catat(v.id, 'Laras', `gambar ulang shot ${ulangi.map((i) => i + 1).join(', ')}: ${Object.values(tambahan).join(' | ')}`.slice(0, 600))
+      const lama = ulangi.map((i) => hasil[i])
+      await gambar(ulangi, tambahan)
+      ulangi.forEach((i, n) => {
+        const dulu = lama[n]
+        if (dulu && hasil[i] && periksa(i, hasil[i]!).length > periksa(i, dulu).length) {
+          hasil[i] = dulu
+          simpanan[kunci[i]] = dulu
+        }
+      })
+      tulis()
     }
   }
   return hasil
