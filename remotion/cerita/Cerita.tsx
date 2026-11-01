@@ -9,6 +9,7 @@ import { MUSIK, volumeEfek } from '../efek'
 import { PROPERTI_TEMA, seedDari } from './Ruang'
 import { buatSet, Cuaca, TINGGI_BONEKA, posisiTokoh, type HasilSet, type Suasana } from './Set'
 import { fileMusik, JEDA_KEPUTUSAN, temaDari, type KataCerita, type Lukisan, type NaskahCerita, type Shot, type Tema } from './tipe'
+import { posisiSubtitle, SUBTITLE_BAWAAN } from './teks-svg'
 
 // Format "cerita pilihan" bergaya Brain Bites: penonton jadi tokoh ("you", syal merah khas channel),
 // penanda waktu dan tempat, meter bahaya, kartu REAL FACT bersumber, subtitle dengan kata aktif di pita merah,
@@ -307,7 +308,7 @@ function SisipanBenda({ benda, t, frame }: { benda: string; t: number; frame: nu
 }
 
 /** Subtitle 1-2 kata; kata yang sedang diucapkan berada di pita merah. */
-function Subtitle({ kata, detik }: { kata: KataCerita[]; detik: number }) {
+function Subtitle({ kata, detik, atas }: { kata: KataCerita[]; detik: number; atas: number[] }) {
   const { fps } = useVideoConfig()
   const kelompok = useMemo(() => {
     const hasil: KataCerita[][] = []
@@ -338,7 +339,7 @@ function Subtitle({ kata, detik }: { kata: KataCerita[]; detik: number }) {
   // Ukuran tetap 70; hanya satu kata yang sangat panjang yang dikecilkan supaya muat.
   const ukuran = Math.min(70, Math.floor(1000 / Math.max(1, huruf * 0.72)))
   return (
-    <div style={{ position: 'absolute', left: 40, right: 40, top: 1460, textAlign: 'center', transform: `scale(${0.93 + 0.07 * p})` }}>
+    <div style={{ position: 'absolute', left: 40, right: 40, top: atas[aktif[0].shot] ?? SUBTITLE_BAWAAN, textAlign: 'center', transform: `scale(${0.93 + 0.07 * p})` }}>
       {aktif.map((k, i) => {
         const bicara = detik >= k.mulai - 0.03 && detik < k.selesai + 0.12
         return (
@@ -461,6 +462,8 @@ export const Cerita = ({ naskah, kata: kataAsli, audio, handle, suara, musik, lu
   const { fps, durationInFrames } = useVideoConfig()
   const detik = frame / fps
   const w = useMemo(() => garisWaktu(naskah, kataAsli), [naskah, kataAsli])
+  // Subtitle naik dari zona bawah di shot yang label Pelukisnya jatuh di sana (QC VID-44).
+  const atasSubtitle = useMemo(() => posisiSubtitle(naskah, lukisan), [naskah, lukisan])
   const cari = w.batas.findIndex((b) => detik >= b.mulai && detik < b.selesai)
   const ditampilkan = cari === -1 ? naskah.shot.length - 1 : cari
   const shot = naskah.shot[ditampilkan]
@@ -553,7 +556,7 @@ export const Cerita = ({ naskah, kata: kataAsli, audio, handle, suara, musik, lu
       {shot.fakta && ditampilkan !== 0 && !dalamJeda && !tutupSisipan && !(ditampilkan === iJawaban && t < 2.2) ? <KartuFakta fakta={shot.fakta} t={ditampilkan === iJawaban ? t - 2.0 : t} /> : null}
       {shot.angka && !dalamJeda && !tutupSisipan ? <Penghitung angka={shot.angka} t={t} lama={lama} atas={ditampilkan === 0 || shot.fakta ? 560 : 330} /> : null}
       {ditampilkan === iJawaban && iJawaban >= 0 ? <StempelJawaban naskah={naskah} t={t} /> : null}
-      {dalamJeda ? <LayarTebakan naskah={naskah} t={detik - w.potong} /> : <Subtitle kata={w.kata} detik={detik} />}
+      {dalamJeda ? <LayarTebakan naskah={naskah} t={detik - w.potong} /> : <Subtitle kata={w.kata} detik={detik} atas={atasSubtitle} />}
       <Watermark total={durationInFrames} />
       <Penutup total={durationInFrames} handle={handle} w={{ latar: '#F3E7CF', tinta: TINTA, aksen: MERAH_MEREK, tintaAksen: '#FFFFFF' }} pertanyaan={naskah.pertanyaan} />
 
