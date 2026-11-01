@@ -4,9 +4,10 @@ import { z } from 'zod'
 import { tanyaClaude } from '../claude.ts'
 import { catat, db, type Video } from '../db.ts'
 import { aturanBahasa } from '../bahasa.ts'
-import type { NaskahApaPun } from '../format.ts'
+import { adalahCerita, type NaskahApaPun } from '../format.ts'
 import { cekKemiripan, ringkasanUntukNaskah, videoSebelumnya } from '../kemiripan.ts'
 import { periksaSuara, periksaVisual } from '../periksa-hasil.ts'
+import { garisWaktu } from '../../remotion/cerita/Cerita.tsx'
 
 const Penilaian = z.strictObject({
   lolos: z.boolean(),
@@ -34,6 +35,14 @@ export const bisaUlang = (v: Video, jenis: JenisUlang) => sudahUlang(v.id, jenis
 export function ulang<T>(v: Video, jenis: JenisUlang, hasil: T): T {
   catat(v.id, 'Tari', `ulang ${jenis}`)
   return hasil
+}
+
+/** Jumlah tulis ulang karena cek isi: oleh Sekar sebelum Suara dan oleh QC akhir. */
+function jumlahTulisUlang(id: number) {
+  const r = db
+    .prepare("SELECT COUNT(*) AS n FROM log WHERE video_id = ? AND agen = 'Sekar' AND pesan LIKE 'tulis ulang sebelum suara%' AND id > COALESCE((SELECT MAX(id) FROM log WHERE video_id = ? AND agen = 'Bos' AND (pesan LIKE 'ditolak%' OR pesan LIKE 'ditarik%' OR pesan LIKE 'coba lagi%')), 0)")
+    .get(id, id) as { n: number }
+  return r.n + sudahUlang(id, 'isi')
 }
 
 type HasilPenilaian = z.infer<typeof Penilaian>
@@ -115,7 +124,7 @@ export async function agenQC(v: Video) {
     // Fakta yang tetap salah setelah jatah tulis ulang habis tidak boleh sampai ke Bos: video dihentikan.
     if (p.fakta_salah) return faktaGagal(v, p.catatan)
     // Masalah mutu: jangan berputar selamanya, serahkan ke Bos dengan catatan QC.
-    untukBos.unshift(`QC belum puas setelah ${sudahUlang(v.id, 'isi')} kali tulis ulang: ${p.catatan}`)
+    untukBos.unshift(`QC belum puas setelah ${jumlahTulisUlang(v.id)} kali tulis ulang: ${p.catatan}`)
   }
 
   // 5. Visual: Claude melihat frame video dan foto tiap adegan.
@@ -135,6 +144,21 @@ export async function agenQC(v: Video) {
     }
     if (kepanjangan.length && bisaUlang(v, 'visual')) {
       return ulang(v, 'visual', { tahap: 'naskah', revisi: v.revisi + 1, catatan: `QC visual: tulisan layar terlalu panjang atau terpotong (${kepanjangan.map((m) => `detik ${m.detik}: ${m.catatan}`).join('; ')}). Pendekkan baris layar.` })
+    }
+    // Format cerita: label yang menimpa atau frame rusak diperbaiki dengan menggambar ulang shot itu saja.
+    // Pelukis membaca baris "QC visual shot N: ..." dari catatan; shot lain tetap memakai gambar simpanan.
+    const tata = vis.masalah.filter((m) => m.jenis === 'tata_letak' || m.jenis === 'frame_rusak')
+    if (adalahCerita(naskah) && tata.length && v.kata && bisaUlang(v, 'visual')) {
+      const { batas } = garisWaktu(naskah, JSON.parse(v.kata))
+      const perShot = new Map<number, string[]>()
+      for (const m of tata) {
+        const i = batas.findIndex((b) => m.detik >= b.mulai && m.detik < b.selesai)
+        if (i >= 0) perShot.set(i, [...(perShot.get(i) ?? []), m.catatan])
+      }
+      if (perShot.size) {
+        const catatan = [...perShot].map(([i, c]) => `QC visual shot ${i + 1}: ${c.join('; ')}`).join('\n')
+        return ulang(v, 'visual', { tahap: 'ilustrasi', revisi: v.revisi + 1, catatan })
+      }
     }
     if (salahFoto.length) untukBos.push(`Visual: foto adegan ${salahFoto.join(', ')} tidak nyambung.`)
     untukBos.push(...vis.masalah.map((m) => `Visual detik ${m.detik}: ${m.catatan}.`))
