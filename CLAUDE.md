@@ -9,6 +9,8 @@ Pemilik: Pizskuy. Kode, komentar, dan pesan commit memakai Bahasa Indonesia.
 - Server hanya untuk baca log. Jangan mengedit file di sana. Deploy key server tetap read-only. File satpam tetap milik root.
 - Cek tipe sebelum commit: `npx tsc --noEmit -p .`
 
+Riwayat keputusan, pelajaran, dan hal yang belum dites: `docs/catatan-proyek.md`.
+
 ## Susunan
 - `src/server.ts`: dashboard Express + orchestrator. Tahap: riset → naskah → suara → ilustrasi → animasi → qc → paket → bos → youtube → cekyt → sosmed (`src/orchestrator.ts`).
 - `src/agen/`: satu agen per tahap. Format cerita: `naskah-cerita.ts` (Sekar) dan `pelukis.ts` (Laras, menggambar SVG per shot).

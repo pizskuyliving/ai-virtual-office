@@ -1,0 +1,84 @@
+# Catatan proyek AI Virtual Office
+
+Rangkuman keputusan, riwayat masalah, dan hal yang belum dites, supaya sesi Claude di akun lain bisa langsung melanjutkan.
+Aturan wajib dan susunan kode ada di `CLAUDE.md`; file ini melengkapinya. Ditulis 10 Nov 2026.
+
+## Ringkas
+- Channel YouTube **Brain Bites Facts** (@brainbites60s): Shorts fakta unik, bahasa Inggris, target penonton global. Kategori Education, bukan konten anak.
+- Tujuan: monetisasi YPP jalur Shorts (1.000 subscriber + 10 juta views Shorts dalam 90 hari). Risiko utama penolakan adalah kebijakan "inauthentic content". Karena itu setiap video tetap ditinjau Bos dan harus punya sudut cerita sendiri.
+- Target 2-3 video per hari. Jatah ide harian dibatasi `MAKS_IDE_PER_HARI` (per hari WIB).
+- Narasi menyebut "Brain Bites" (`CHANNEL_SEBUTAN`). Logo pixel ada di `remotion/public/merek/`.
+
+## Infrastruktur
+- VPS IDCloudHost (prabayar), Ubuntu 24.04, 2 CPU / 4 GB / 30 GB. User login sudo `bytex-id`, aplikasi berjalan sebagai user `studio`.
+- Dashboard: https://bytex-office.duckdns.org (DuckDNS gratis + Caddy). Port 3000 ditutup. ufw hanya membuka OpenSSH/80/443. Login lewat halaman `/masuk` (cookie bertanda tangan, kunci 15 menit setelah 5 kali salah).
+- SSH hanya dengan kunci (`deploy/kunci-ssh.sh`, fail2ban aktif). Kalau terkunci, pakai Console IDCloudHost lalu hapus `/etc/ssh/sshd_config.d/00-kunci.conf`.
+- Update: push ke `main`, lalu di server jalankan `sudo office-update`. Server hanya untuk membaca log.
+- Akun Claude di server: login CLI sebagai user `studio`. Untuk pindah akun:
+  1. `sudo -u studio -H claude`
+  2. `/logout`, lalu `/login`, buka link di browser, dan tempel kodenya.
+  3. Cek dengan `sudo -u studio -H claude -p "halo"`.
+- Fitur "Connect Claude" di dashboard sengaja tidak dibuat. Alasannya: siapa pun yang berhasil masuk ke dashboard akan bisa mengganti akun yang menjalankan agen.
+- ElevenLabs dibeli lewat aplikasi iOS. Langganan dikelola di Apple ID dan tidak bisa top-up. Kunci API diketik pemilik di `.env` server.
+
+## YouTube
+- Disambungkan lewat dashboard (OAuth Web application, redirect `PUBLIC_URL/api/youtube/kembali`). Aplikasi OAuth berstatus "In production", jadi token tidak mati setelah 7 hari.
+- Audit YouTube API Services diajukan 23 Okt 2026 dan dinyatakan "in review" oleh Google pada 24 Okt. Selama belum disetujui, unggahan terkunci private dan pemilik membukanya manual di Studio. Bahan audit ada di `docs/audit-youtube/`.
+- Alur unggah: video diunggah private, lalu tahap `cekyt` menunggu pemrosesan dan cek hak cipta. Setelah itu baru dibuka public atau dijadwalkan.
+- Deskripsi tidak memakai baris "AI voice", dan `containsSyntheticMedia=false` (keputusan pemilik 23 Okt).
+- Analitik retensi (`src/agen/retensi.ts`) memerlukan YouTube Analytics API aktif di Google Cloud dan penyambungan ulang.
+- Kartu Subscriber di dashboard membaca `channels.list` dan menyimpan riwayat harian ke tabel `channel_harian`.
+
+## Format konten (keputusan pemilik)
+- **Satu format saja: cerita pilihan** (31 Okt 2026). Tipografi dan Bedah Topik dihapus dari jadwal dan dashboard. Renderer lamanya hanya dipertahankan untuk merender video lama.
+- Alur cerita: hook di frame 0 (taruhan + waktu), penonton jadi tokoh ("you") dengan HUD waktu/tempat, momen keputusan (layar tebakan A/B), jawaban menurut sumber, twist, lalu penutup yang mengajak komentar.
+- Setiap video adalah satu cerita utuh, tanpa serial atau episode. Topiknya fakta unik apa saja: sains, tubuh, angkasa, hewan, alam, teknologi, sejarah.
+- Durasi 60-90 detik total.
+- Referensi (TikTok explainer, cerita interaktif, Lembur dll): tiru tekniknya saja, jangan konten, seni, nama, atau mereknya.
+- Jadwal otomatis yang tersisa hanya "Cari topik cerita pilihan" pukul 07:00 WIB. Ringkasan harian dan laporan mingguan dihapus (31 Okt).
+
+## Visual
+- Aset tidak boleh dibuat tangan. Pelukis (Laras) menggambar SVG baru per shot dari kolom `visual` naskah. Cache gambar disimpan di `data/lukisan/<id>.json` dan dihapus saat Bos menolak video.
+- Pelajaran:
+  - "Latar hitam" ternyata bug id bertanda kutip tunggal yang membuat gradien hilang (diperbaiki, dan `perbaikiId` juga memperbaiki saat render). Ukur warna piksel dulu sebelum menyalahkan agen.
+  - Isi bentuk (misalnya daratan di bola bumi) wajib memakai clipPath.
+  - Kesalahan posisi (label terpotong, label menabrak subtitle/HUD/penghitung) diperbaiki dengan jaring pengaman di renderer, bukan dengan memanggil Claude lagi.
+- Pemilik ingin palet terang dan bervariasi, tanpa animasi yang menumpuk atau kesan "AI slop", dengan transisi crossfade yang halus.
+- Image/video generation dan fal.ai tidak dipakai.
+
+## Audio
+- Suara narasi memakai ElevenLabs `eleven_v4` dengan tag emosi dari `arahan-suara.ts`, dan cadangan `multilingual_v2`. Penutup tidak boleh datar.
+- Musik latar kecil, efek sedang. Gunakan nilai di `remotion/efek.ts`, jangan menulis angka volume baru.
+- Loudness -14 LUFS dengan gain tetap + limiter (`dsp.batasPuncak`), karena loudnorm linear diam-diam jatuh ke mode dinamis.
+- Pustaka suara: efek dari Freesound CC0 dan ElevenLabs (sekali buat, bukan per video), musik dari ElevenLabs Music atau unggahan Bos. YouTube Audio Library tidak boleh di-scrape.
+- Claude tidak bisa mendengar audio, jadi andalkan telinga pemilik untuk menilai warna suara.
+
+## Fakta dan QC
+- Riset: setiap fakta memerlukan minimal 2 situs, harus sesuai judul, dan ditulis dengan konteks kapan/di mana.
+- Naskah hanya memakai fakta riset. Kode memeriksa tahun di HUD dan angka penghitung.
+- Cek isi (Tari) dijalankan sebelum suara dan Pelukis bekerja, dan hasilnya dipakai ulang oleh QC akhir. Jatah tulis ulang 1 kali. Revisi bersifat terarah: naskah lama dikirim dan yang diubah sekecil mungkin.
+- Fakta yang tetap salah menghentikan video ("Fakta tidak valid"). Tombol "Coba lagi" setelah itu menulis ulang naskah dengan catatan QC.
+
+## Hemat kuota Claude
+- Satu video pernah memakan sekitar 35% limit. Penyebab terbesarnya, `claude -p` mengirim system prompt bawaan + semua definisi tool (sekitar 39,5 ribu token per panggilan).
+- Sekarang mode hemat (`CLAUDE_CLI_HEMAT`) memakai system prompt sendiri, tanpa tool, dan `--strict-mcp-config` (sekitar 5,4 ribu token).
+- Tugas ringan (arahan suara, paket, QC visual, judul tim) memakai model ringan `CLAUDE_CLI_MODEL_RINGAN`.
+- Prinsip: cegah kerja ulang (cek sebelum suara/gambar, cache Pelukis, jaring pengaman di kode) daripada menambah percobaan ulang.
+
+## Fitur lain
+- Kantor live `/kantor`: gedung pixel yang digambar kode, karakter chibi per agen, status nyata, dan obrolan dari template (tanpa kuota AI).
+- Menu Tim: ganti nama/rupa pekerja dan rekrut pekerja berbasis instruksi (maks 4, hanya mengubah teks, ada uji coba).
+- Repliz (tahap sosmed) hanya aktif kalau kuncinya diisi. Sejauh ini baru dites dengan server palsu.
+- Tombol "Tarik & buat ulang" untuk video terjadwal tidak memakai jatah ide.
+
+## Belum dites di produksi
+- Tombol efek dan musik ElevenLabs di Pustaka (biaya kredit nyata belum dicek).
+- Analitik retensi setelah YouTube disambung ulang.
+- Dua suara (kutipan tokoh) dalam pemakaian nyata.
+- Repliz dengan akun asli.
+- Pemakaian limit per video setelah mode hemat (pemilik diminta melaporkannya).
+
+## Rencana yang ditunda
+- Transisi dan animasi yang lebih halus.
+- Desain ulang maskot.
+- Cloudflare Tunnel + Access sebagai pengganti login dashboard (opsional).
