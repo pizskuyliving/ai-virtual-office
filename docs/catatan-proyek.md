@@ -80,6 +80,13 @@ Aturan wajib dan susunan kode ada di `CLAUDE.md`; file ini melengkapinya. Dituli
 - Repliz (tahap sosmed) hanya aktif kalau kuncinya diisi. Sejauh ini baru dites dengan server palsu.
 - Tombol "Tarik & buat ulang" untuk video terjadwal tidak memakai jatah ide.
 
+## Status terakhir (21 Nov 2026 malam)
+- Server di `6f16525` setelah `sudo office-update` (cek: `sudo git -C /opt/ai-virtual-office log -1 --oneline`). Akun Claude di server: Bytex Studio Lab.
+- Narasi: Kokoro `am_fenrir` per kalimat. Video uji kedua (lift jatuh, Chicago 2018) sudah setara ElevenLabs dalam tempo dan porsi bicara; jeda kalimat masih 0,55-0,75 s, lalu dipersingkat di `6f16525` (belum diukur ulang).
+- Cara mengukur: unduh video dari Meja Bos, bandingkan dengan video ElevenLabs lama (porsi bicara, jumlah jeda di atas 0,35 dan 0,6 detik, loudness). Target: porsi bicara sekitar 47%, jeda kalimat 0,4-0,55 s, sekitar 5 jeda di atas 0,6 s per video 65 detik.
+- Temuan yang belum dikerjakan: HUD jam statis "0.0 SEC" di shot lift (aturan HUD naskah perlu melarang jam yang tidak bergerak); dinamika Kokoro lebih datar (12 vs 14 dB, batas model).
+- Kokoro hanya diuji dengan satu narator; dua suara (kutipan tokoh) dengan Kokoro belum pernah muncul di video nyata.
+
 ## Belum dites di produksi
 - Kokoro dalam video penuh: sinkron subtitle, durasi 60-90 detik, dan dua suara (uji 21 Nov baru lewat curl).
 - Tombol efek dan musik ElevenLabs di Pustaka (biaya kredit nyata belum dicek).
