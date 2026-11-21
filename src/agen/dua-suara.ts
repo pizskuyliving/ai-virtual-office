@@ -2,7 +2,6 @@ import type { NaskahCerita } from '../../remotion/cerita/tipe.ts'
 import type { Kata } from '../../remotion/tipe.ts'
 import { bacaStereo, ffmpegRemotion } from '../olah-suara.ts'
 import { hurufKeKata } from './suara.ts'
-import { bacakanKokoro, kataNaskah } from './kokoro.ts'
 import { writeFileSync, unlinkSync } from 'node:fs'
 
 // Format cerita dengan lebih dari satu suara: narator membaca cerita, dan kalimat yang dikutip dari
@@ -99,20 +98,16 @@ export async function bacakan(suara: string, teks: string, polos: string, kontek
   return { ...j, model }
 }
 
-/** Satu bagian dibacakan: mp3 + waktu kata yang jumlahnya sama dengan kata bagian itu. */
-async function bacaBagian(penyedia: Penyedia, bagian: Bagian[], i: number, teksArah: string): Promise<{ mp3: Buffer; kata: Kata[] }> {
+/** Satu bagian dibacakan ElevenLabs: mp3 + waktu kata. (Kokoro punya jalurnya sendiri di kokoro.ts.) */
+async function bacaBagian(bagian: Bagian[], i: number, teksArah: string): Promise<{ mp3: Buffer; kata: Kata[] }> {
   const b = bagian[i]
-  if (penyedia === 'kokoro') {
-    const { mp3, token } = await bacakanKokoro(b.suara, b.teks)
-    return { mp3, kata: kataNaskah(token, b.teks).kata }
-  }
   // Konteks kalimat sebelum/sesudah supaya intonasi tiap bagian tetap menyambung.
   const { audio_base64, alignment } = await bacakan(b.suara, teksArah, b.teks, { previous_text: bagian[i - 1]?.teks, next_text: bagian[i + 1]?.teks })
   return { mp3: Buffer.from(audio_base64, 'base64'), kata: hurufKeKata(alignment) }
 }
 
 /** Buat semua bagian, sambung jadi satu mp3, dan kembalikan waktu kata gabungan. */
-export async function buatDuaSuara(bagian: Bagian[], file: string, arahan: string[] | null = null, penyedia: Penyedia = 'elevenlabs'): Promise<Kata[]> {
+export async function buatDuaSuara(bagian: Bagian[], file: string, arahan: string[] | null = null): Promise<Kata[]> {
   const RATE = 44100
   const jeda = Math.round(0.12 * RATE)
   const potongan: Float32Array[] = []
@@ -127,7 +122,7 @@ export async function buatDuaSuara(bagian: Bagian[], file: string, arahan: strin
   })
   for (let i = 0; i < bagian.length; i++) {
     const b = bagian[i]
-    const { mp3, kata: kataBagian } = await bacaBagian(penyedia, bagian, i, teksArah[i])
+    const { mp3, kata: kataBagian } = await bacaBagian(bagian, i, teksArah[i])
     const sementara = `${file}.bagian${i}.mp3`
     writeFileSync(sementara, mp3)
     let pcm: Float32Array

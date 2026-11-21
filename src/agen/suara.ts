@@ -9,7 +9,7 @@ import { olahNarasi } from '../olah-suara.ts'
 import { catat, db } from '../db.ts'
 import { bacakan, bagiSuara, buatDuaSuara, gayaSuara, MODEL_SUARA } from './dua-suara.ts'
 import { arahkanSuara, pakaiTag } from './arahan-suara.ts'
-import { bacakanKokoro, kataNaskah, naratorKokoro } from './kokoro.ts'
+import { buatNarasiKokoro, naratorKokoro, susunSegmen } from './kokoro.ts'
 
 type Alignment = {
   characters: string[]
@@ -102,29 +102,31 @@ export async function agenSuara(v: Video) {
 }
 
 /**
- * Kokoro di VPS sendiri (kokoro.ts). Tanpa audio tag: Kokoro membaca tag [..] sebagai kata, jadi arahan suara dilewati
- * dan intonasi mengikuti tanda baca naskah. Kutipan tokoh tetap dibaca suara tokohnya sendiri.
+ * Kokoro di VPS sendiri (kokoro.ts), dibacakan per kalimat/frasa dengan jeda dan tempo per bagian cerita.
+ * Kokoro tidak membaca audio tag: dari arahan suara hanya tanda baca dan jeda dramatisnya yang dipakai.
+ * Kutipan tokoh pendamping tetap dibaca suara tokohnya sendiri.
  */
 async function suaraKokoro(v: Video, naskah: NaskahApaPun, teks: string) {
   const narator = naratorKokoro()
-  mkdirSync('remotion/public/audio', { recursive: true })
-  const nama = `audio/${v.id}.mp3`
-  const bagian = adalahCerita(naskah) && process.env.DUA_SUARA !== '0' ? bagiSuara(naskah, narator, 'kokoro') : null
-  if (bagian) {
+  let arahan: string[] | null = null
+  if (process.env.ARAHAN_SUARA !== '0') {
     try {
-      const kata = await buatDuaSuara(bagian, `remotion/public/${nama}`, null, 'kokoro')
-      catat(v.id, 'Bayu', `narasi Kokoro ${new Set(bagian.map((b) => b.suara)).size} suara (${bagian.length} bagian)`)
-      olahSuara(v, nama)
-      return lanjut(v, nama, kata)
+      arahan = await arahkanSuara(naskah)
+      if (!arahan) catat(v.id, 'Bayu', 'arahan suara tidak cocok dengan naskah, dibaca dengan tanda baca naskah')
     } catch (e) {
-      catat(v.id, 'Bayu', `dua suara Kokoro gagal, pakai satu suara: ${e instanceof Error ? e.message.slice(0, 160) : e}`)
+      catat(v.id, 'Bayu', `arahan suara dilewati: ${e instanceof Error ? e.message.slice(0, 160) : e}`)
     }
   }
-  const { mp3, token } = await bacakanKokoro(narator, teks)
-  const { kata, rata } = kataNaskah(token, teks)
-  if (rata) catat(v.id, 'Bayu', `waktu kata Kokoro tidak cocok dengan naskah (${token.length} token, ${kata.length} kata), subtitle disebar menurut panjang kata`)
-  writeFileSync(`remotion/public/${nama}`, mp3)
-  catat(v.id, 'Bayu', `narasi Kokoro (${narator})`)
+  const jumlah = teks.split(/\s+/).filter(Boolean).length
+  const bagian = adalahCerita(naskah) && process.env.DUA_SUARA !== '0' ? bagiSuara(naskah, narator, 'kokoro') : null
+  let suaraPerKata = bagian ? bagian.flatMap((b) => Array<string>(b.kata).fill(b.suara)) : null
+  if (suaraPerKata && suaraPerKata.length !== jumlah) suaraPerKata = null
+  const segmen = susunSegmen(naskah, arahan, narator, suaraPerKata)
+  mkdirSync('remotion/public/audio', { recursive: true })
+  const nama = `audio/${v.id}.mp3`
+  const { kata, kira } = await buatNarasiKokoro(segmen, `remotion/public/${nama}`)
+  const jumlahSuara = new Set(segmen.map((s) => s.suara)).size
+  catat(v.id, 'Bayu', `narasi Kokoro (${narator}${jumlahSuara > 1 ? ` + ${jumlahSuara - 1} suara tokoh` : ''}), ${segmen.length} potongan${arahan ? ', dengan arahan suara' : ''}${kira ? `, ${kira} kata waktunya diperkirakan` : ''}`)
   olahSuara(v, nama)
   return lanjut(v, nama, kata)
 }
