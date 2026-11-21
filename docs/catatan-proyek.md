@@ -14,10 +14,15 @@ Aturan wajib dan susunan kode ada di `CLAUDE.md`; file ini melengkapinya. Dituli
 - Dashboard: https://bytex-office.duckdns.org (DuckDNS gratis + Caddy). Port 3000 ditutup. ufw hanya membuka OpenSSH/80/443. Login lewat halaman `/masuk` (cookie bertanda tangan, kunci 15 menit setelah 5 kali salah).
 - SSH hanya dengan kunci (`deploy/kunci-ssh.sh`, fail2ban aktif). Kalau terkunci, pakai Console IDCloudHost lalu hapus `/etc/ssh/sshd_config.d/00-kunci.conf`.
 - Update: push ke `main`, lalu di server jalankan `sudo office-update`. Server hanya untuk membaca log.
-- Akun Claude di server: login CLI sebagai user `studio`. Untuk pindah akun:
-  1. `sudo -u studio -H claude`
-  2. `/logout`, lalu `/login`, buka link di browser, dan tempel kodenya.
-  3. Cek dengan `sudo -u studio -H claude -p "halo"`.
+- Akun Claude di server: login CLI sebagai user `studio`. `sudo` tidak menemukan `claude` di PATH, jadi pakai lokasi lengkap dan jalankan dari folder milik studio (dari `/home/bytex-id` muncul tawaran "perbaiki settings" yang tidak perlu). Untuk pindah akun:
+  1. `sudo -u studio -H bash -c 'cd ~ && ~/.local/bin/claude'`
+  2. `/logout`, lalu `/login`, buka link di browser yang login ke akun tujuan, dan tempel kodenya.
+  3. Cek dengan `sudo -u studio -H bash -c 'cd ~ && ~/.local/bin/claude -p "halo"'`.
+  4. Akun baru wajib menyetujui dua hal sekali sebelum `manajer@riset|produksi|analis` bisa jalan (kalau tidak, layanan berputar `activating auto-restart`; lihat `sudo journalctl -u manajer@riset -n 20`):
+     - trust folder: `sudo -u studio -H bash -c 'cd /opt/ai-virtual-office/kantor/NAMA && ~/.local/bin/claude'`, pilih Yes, lalu `/exit` (untuk riset, produksi, analis);
+     - Remote Control: hentikan layanan, jalankan `... && ~/.local/bin/claude remote-control --name "Manajer riset"`, jawab `y`, lalu Ctrl+C.
+  5. `sudo systemctl restart ai-virtual-office manajer@riset manajer@produksi manajer@analis`.
+  - 21 Nov 2026: pindah ke akun Bytex Studio Lab (akun lama kena limit). Manajer ternyata sudah lama gagal (restart counter >57.000) karena trust folder belum disetujui.
 - Fitur "Connect Claude" di dashboard sengaja tidak dibuat. Alasannya: siapa pun yang berhasil masuk ke dashboard akan bisa mengganti akun yang menjalankan agen.
 - ElevenLabs dibeli lewat aplikasi iOS. Langganan dikelola di Apple ID dan tidak bisa top-up. Kunci API diketik pemilik di `.env` server.
 - Sejak 21 Nov 2026: swap 4 GB (`/swapfile`, tercatat di fstab), Docker dari apt, dan container `kokoro` (`--memory 1.5g`, hanya `127.0.0.1:8880`).
