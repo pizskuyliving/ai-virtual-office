@@ -8,6 +8,7 @@ import { obrolan, ringkasanKantor } from './kantor.ts'
 import { pasangLogin } from './masuk.ts'
 import { daftarJadwal, ubahJadwal, UbahJadwal, jalankanJadwal, mulaiJadwal } from './jadwal.ts'
 import { buatEfekElevenLabs, buatMusikElevenLabs, fileEfek, fileMusik, hapusEfek, hapusMusik, isiPustaka, simpanMusik, statusPustaka } from './pustaka-suara.ts'
+import { bersihkanSementara } from './bersih-tmp.ts'
 import { ambilAnalitik, galatAnalitik } from './agen/retensi.ts'
 import { klienAda, klienYoutube, youtubeSiap, urlSambung, terimaKode, putuskan, infoChannel, alamatKembali } from './youtube.ts'
 import { daftarTim, ubahProfil, UbahProfil, rekrut, Rekrut, ubahTugas, aturStatus, pecat, mulaiUji, sedangUji, MAKS_REKRUTAN, UBAH } from './tim.ts'
@@ -252,6 +253,8 @@ const HOST = process.env.HOST || '127.0.0.1'
 app.listen(PORT, HOST, () => {
   console.log(`Dashboard: http://${HOST}:${PORT}`)
   if (!SANDI && HOST !== '127.0.0.1') console.warn('PERINGATAN: DASHBOARD_PASSWORD kosong, dashboard terbuka untuk siapa saja!')
+  const sisa = bersihkanSementara()
+  if (sisa) console.log(`Folder sementara lama dihapus dari /tmp: ${sisa}`)
   mulaiOrchestrator()
   mulaiJadwal()
   // Lengkapi pustaka efek suara di latar belakang (hanya slot yang kurang, jadi cepat kalau sudah lengkap).

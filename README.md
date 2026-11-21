@@ -65,6 +65,8 @@ Untuk melihat dan mengubah tampilan video tanpa menjalankan pipeline: `npm run p
 
 ## 2. Sambungkan suara
 
+**Pilihan gratis (dipakai sekarang): Kokoro di VPS sendiri.** Tanpa langganan dan tanpa kuota. Pasang sekali dengan `sudo bash deploy/pasang-kokoro.sh`, lalu isi `SUARA_LEWAT=kokoro` di `.env` dan restart layanan. Narator bawaan `am_fenrir`; suara lain bisa dicoba lewat pemutar web Kokoro (`ssh -L 8880:127.0.0.1:8880 ...`, lalu buka http://localhost:8880/web/). Uji cepat di server: `sudo -u studio npx tsx src/agen/kokoro.ts "kalimat uji"`. Kokoro tidak membaca audio tag, jadi arahan emosi dilewati dan intonasi mengikuti tanda baca naskah.
+
 **Pilihan termurah: suara ElevenLabs lewat fal.ai.** Bayarnya per pemakaian, $0,10 per 1.000 karakter, atau sekitar Rp1.350 per video, tanpa langganan. Cukup isi `FAL_KEY` (key yang sama dengan gambar di bagian 2b) dan `FAL_SUARA` di `.env`. Isi `FAL_SUARA` dengan nama suara bawaan ElevenLabs, misalnya Rachel atau Adam untuk aksen American. Timestamp per kata untuk subtitle juga dikirim oleh fal.
 
 **Atau langganan ElevenLabs sendiri** kalau kamu ingin suara dari Voice Library atau kloning suaramu sendiri. Kalau `FAL_KEY` juga diisi dan kredit ElevenLabs habis di tengah bulan, suara otomatis lanjut lewat fal.ai, jadi produksi tidak berhenti:

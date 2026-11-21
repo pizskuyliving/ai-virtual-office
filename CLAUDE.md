@@ -8,6 +8,7 @@ Pemilik: Pizskuy. Kode, komentar, dan pesan commit memakai Bahasa Indonesia.
 - Server: VPS `/opt/ai-virtual-office`, service `ai-virtual-office`, dashboard https://bytex-office.duckdns.org.
 - Server hanya untuk baca log. Jangan mengedit file di sana. Deploy key server tetap read-only. File satpam tetap milik root.
 - Cek tipe sebelum commit: `npx tsc --noEmit -p .`
+  - Server memasang paket dengan `--omit=dev`, jadi `tsc` langsung di `/opt` menampilkan ribuan error palsu. Kalau harus cek di server, salin ke folder sementara tanpa `.env`/`rahasia`/`data`, `npm ci --ignore-scripts`, lalu `npx tsc`, dan hapus lagi.
 
 Riwayat keputusan, pelajaran, dan hal yang belum dites: `docs/catatan-proyek.md`.
 
@@ -20,8 +21,10 @@ Riwayat keputusan, pelajaran, dan hal yang belum dites: `docs/catatan-proyek.md`
   - `Lukisan.tsx`: menggerakkan SVG Pelukis lewat atribut data-masuk, data-kata, data-hilang, data-gerak, data-pusat.
   - `Set.tsx` dan `Ruang.tsx`: set bawaan, hanya cadangan.
   - `Boneka.tsx`: tokoh.
-- `src/pustaka-suara.ts`: efek dan musik (Freesound + ElevenLabs).
-- `src/agen/dua-suara.ts`: suara tokoh dalam kutipan.
+- `src/agen/suara.ts`: narasi. `SUARA_LEWAT=kokoro` (sejak 21 Nov 2026, kredit ElevenLabs habis) memakai `src/agen/kokoro.ts`: container Docker `kokoro` di VPS, `127.0.0.1:8880`, narator `am_fenrir`, dipasang dengan `deploy/pasang-kokoro.sh`. ElevenLabs tetap ada; kalau kreditnya habis, otomatis pindah ke Kokoro.
+- `src/pustaka-suara.ts`: efek dan musik (Freesound + ElevenLabs). Pipeline hanya memakai stok tersimpan, ElevenLabs dipanggil dari tombol Pustaka saja.
+- `src/agen/dua-suara.ts`: suara tokoh dalam kutipan (ElevenLabs atau Kokoro).
+- `src/bersih-tmp.ts`: saat server mulai, hapus sisa bundle Remotion dan folder sementara di /tmp. Jangan menghapus /tmp manual selagi layanan jalan; bundle aktif ikut terhapus (render gagal sampai dibuat ulang).
 - `src/agen/retensi.ts`: YouTube Analytics.
 - Render uji di laptop/server: `npx remotion render remotion/index.ts Cerita out.mp4 --props=props.json --public-dir=remotion/public --gl=angle`
 

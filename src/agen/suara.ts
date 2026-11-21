@@ -9,6 +9,7 @@ import { olahNarasi } from '../olah-suara.ts'
 import { catat, db } from '../db.ts'
 import { bacakan, bagiSuara, buatDuaSuara, gayaSuara, MODEL_SUARA } from './dua-suara.ts'
 import { arahkanSuara, pakaiTag } from './arahan-suara.ts'
+import { bacakanKokoro, kataNaskah, naratorKokoro } from './kokoro.ts'
 
 type Alignment = {
   characters: string[]
@@ -20,8 +21,9 @@ export async function agenSuara(v: Video) {
   const naskah: NaskahApaPun = JSON.parse(v.naskah!)
   const teks = narasiDari(naskah).map((n) => n.trim()).join(' ')
 
-  // Jalur suara: langganan ElevenLabs sendiri, atau ElevenLabs lewat fal.ai (bayar per pemakaian).
+  // Jalur suara: Kokoro di VPS sendiri (gratis), langganan ElevenLabs, atau ElevenLabs lewat fal.ai (bayar per pemakaian).
   const lewat = process.env.SUARA_LEWAT || (process.env.ELEVENLABS_API_KEY ? 'elevenlabs' : process.env.FAL_KEY ? 'fal' : 'tanpa')
+  if (lewat === 'kokoro') return suaraKokoro(v, naskah, teks)
   if (lewat === 'fal') return suaraFal(v, teks)
 
   // Tanpa kunci apa pun: video tetap dibuat tanpa suara, dengan waktu kata perkiraan.
@@ -68,8 +70,15 @@ export async function agenSuara(v: Video) {
   try {
     hasil = await bacakan(suara, arahan?.join(' ') ?? teks, teks)
   } catch (e) {
-    // Kredit ElevenLabs habis di tengah bulan: lanjut lewat fal.ai kalau FAL_KEY ada, supaya produksi tidak berhenti.
-    if (e instanceof Error && /quota|credits?/i.test(e.message) && process.env.FAL_KEY) return suaraFal(v, teks)
+    // Kredit ElevenLabs habis di tengah bulan: lanjut dengan Kokoro supaya produksi tidak berhenti
+    // (KOKORO_CADANGAN=0 untuk mematikan), atau lewat fal.ai kalau FAL_KEY ada.
+    if (e instanceof Error && /quota|credits?/i.test(e.message)) {
+      if (process.env.KOKORO_CADANGAN !== '0') {
+        catat(v.id, 'Bayu', 'kredit ElevenLabs habis, narasi dibuat dengan Kokoro')
+        return suaraKokoro(v, naskah, teks)
+      }
+      if (process.env.FAL_KEY) return suaraFal(v, teks)
+    }
     throw e
   }
   if (hasil.model !== MODEL_SUARA) catat(v.id, 'Bayu', `model ${MODEL_SUARA} ditolak, dibaca dengan ${hasil.model} tanpa arahan`)
@@ -88,6 +97,34 @@ export async function agenSuara(v: Video) {
   mkdirSync('remotion/public/audio', { recursive: true })
   const nama = `audio/${v.id}.mp3`
   writeFileSync(`remotion/public/${nama}`, Buffer.from(audio_base64, 'base64'))
+  olahSuara(v, nama)
+  return lanjut(v, nama, kata)
+}
+
+/**
+ * Kokoro di VPS sendiri (kokoro.ts). Tanpa audio tag: Kokoro membaca tag [..] sebagai kata, jadi arahan suara dilewati
+ * dan intonasi mengikuti tanda baca naskah. Kutipan tokoh tetap dibaca suara tokohnya sendiri.
+ */
+async function suaraKokoro(v: Video, naskah: NaskahApaPun, teks: string) {
+  const narator = naratorKokoro()
+  mkdirSync('remotion/public/audio', { recursive: true })
+  const nama = `audio/${v.id}.mp3`
+  const bagian = adalahCerita(naskah) && process.env.DUA_SUARA !== '0' ? bagiSuara(naskah, narator, 'kokoro') : null
+  if (bagian) {
+    try {
+      const kata = await buatDuaSuara(bagian, `remotion/public/${nama}`, null, 'kokoro')
+      catat(v.id, 'Bayu', `narasi Kokoro ${new Set(bagian.map((b) => b.suara)).size} suara (${bagian.length} bagian)`)
+      olahSuara(v, nama)
+      return lanjut(v, nama, kata)
+    } catch (e) {
+      catat(v.id, 'Bayu', `dua suara Kokoro gagal, pakai satu suara: ${e instanceof Error ? e.message.slice(0, 160) : e}`)
+    }
+  }
+  const { mp3, token } = await bacakanKokoro(narator, teks)
+  const { kata, rata } = kataNaskah(token, teks)
+  if (rata) catat(v.id, 'Bayu', `waktu kata Kokoro tidak cocok dengan naskah (${token.length} token, ${kata.length} kata), subtitle disebar menurut panjang kata`)
+  writeFileSync(`remotion/public/${nama}`, mp3)
+  catat(v.id, 'Bayu', `narasi Kokoro (${narator})`)
   olahSuara(v, nama)
   return lanjut(v, nama, kata)
 }

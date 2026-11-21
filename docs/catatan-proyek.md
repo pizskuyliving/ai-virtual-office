@@ -20,6 +20,8 @@ Aturan wajib dan susunan kode ada di `CLAUDE.md`; file ini melengkapinya. Dituli
   3. Cek dengan `sudo -u studio -H claude -p "halo"`.
 - Fitur "Connect Claude" di dashboard sengaja tidak dibuat. Alasannya: siapa pun yang berhasil masuk ke dashboard akan bisa mengganti akun yang menjalankan agen.
 - ElevenLabs dibeli lewat aplikasi iOS. Langganan dikelola di Apple ID dan tidak bisa top-up. Kunci API diketik pemilik di `.env` server.
+- Sejak 21 Nov 2026: swap 4 GB (`/swapfile`, tercatat di fstab), Docker dari apt, dan container `kokoro` (`--memory 1.5g`, hanya `127.0.0.1:8880`).
+- Pelajaran 21 Nov: `/tmp` penuh 12 GB oleh bundle Remotion dan folder `studio-*` sisa restart. Menghapusnya manual ikut membuang bundle yang sedang dipakai, sehingga VID-74 dan VID-75 gagal render sampai `sudo systemctl restart ai-virtual-office`. Sekarang `src/bersih-tmp.ts` membersihkan saat server mulai dan bundle yang hilang dibuat ulang sendiri.
 
 ## YouTube
 - Disambungkan lewat dashboard (OAuth Web application, redirect `PUBLIC_URL/api/youtube/kembali`). Aplikasi OAuth berstatus "In production", jadi token tidak mati setelah 7 hari.
@@ -47,7 +49,8 @@ Aturan wajib dan susunan kode ada di `CLAUDE.md`; file ini melengkapinya. Dituli
 - Image/video generation dan fal.ai tidak dipakai.
 
 ## Audio
-- Suara narasi memakai ElevenLabs `eleven_v4` dengan tag emosi dari `arahan-suara.ts`, dan cadangan `multilingual_v2`. Penutup tidak boleh datar.
+- Sejak 21 Nov 2026 narasi memakai **Kokoro** di VPS (gratis, tanpa kuota), narator `am_fenrir` yang dipilih pemilik dari uji dengar. Kredit ElevenLabs habis dan tidak bisa top-up. Kokoro tidak membaca audio tag, jadi arahan emosi dilewati. Waktu kata dari `/dev/captioned_speech`: tanda baca keluar sebagai token sendiri dan digabung ke kata naskah (`cocokkanKata`); kalau susunan huruf berbeda (angka dibaca sebagai kata), waktu disebar menurut panjang kata dan dicatat di log.
+- ElevenLabs (`eleven_v4` dengan tag emosi dari `arahan-suara.ts`, cadangan `multilingual_v2`) tetap ada lewat `SUARA_LEWAT=elevenlabs`. Penutup tidak boleh datar.
 - Musik latar kecil, efek sedang. Gunakan nilai di `remotion/efek.ts`, jangan menulis angka volume baru.
 - Loudness -14 LUFS dengan gain tetap + limiter (`dsp.batasPuncak`), karena loudnorm linear diam-diam jatuh ke mode dinamis.
 - Pustaka suara: efek dari Freesound CC0 dan ElevenLabs (sekali buat, bukan per video), musik dari ElevenLabs Music atau unggahan Bos. YouTube Audio Library tidak boleh di-scrape.
@@ -72,6 +75,7 @@ Aturan wajib dan susunan kode ada di `CLAUDE.md`; file ini melengkapinya. Dituli
 - Tombol "Tarik & buat ulang" untuk video terjadwal tidak memakai jatah ide.
 
 ## Belum dites di produksi
+- Kokoro dalam video penuh: sinkron subtitle, durasi 60-90 detik, dan dua suara (uji 21 Nov baru lewat curl).
 - Tombol efek dan musik ElevenLabs di Pustaka (biaya kredit nyata belum dicek).
 - Analitik retensi setelah YouTube disambung ulang.
 - Dua suara (kutipan tokoh) dalam pemakaian nyata.

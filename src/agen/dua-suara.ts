@@ -2,6 +2,7 @@ import type { NaskahCerita } from '../../remotion/cerita/tipe.ts'
 import type { Kata } from '../../remotion/tipe.ts'
 import { bacaStereo, ffmpegRemotion } from '../olah-suara.ts'
 import { hurufKeKata } from './suara.ts'
+import { bacakanKokoro, kataNaskah } from './kokoro.ts'
 import { writeFileSync, unlinkSync } from 'node:fs'
 
 // Format cerita dengan lebih dari satu suara: narator membaca cerita, dan kalimat yang dikutip dari
@@ -9,30 +10,39 @@ import { writeFileSync, unlinkSync } from 'node:fs'
 // disambung, waktu katanya digeser sesuai posisi bagian, jadi subtitle tetap pas.
 
 /** Suara bawaan ElevenLabs (tersedia di semua akun). Bisa diganti lewat .env. */
-const SUARA = {
+const SUARA_EL = {
   pria: () => process.env.ELEVENLABS_VOICE_PRIA || 'JBFqnCBsd6RMkjVDRZzb',
   wanita: () => process.env.ELEVENLABS_VOICE_WANITA || 'EXAVITQu4vr4xnSDxMaL',
   tua: () => process.env.ELEVENLABS_VOICE_TUA || 'pqHfZKP75CvOlQylNhV4',
 }
+/** Suara Kokoro untuk tokoh pendamping (narator am_fenrir, lihat kokoro.ts). Bisa diganti lewat .env. */
+const SUARA_KOKORO = {
+  pria: () => process.env.SUARA_KOKORO_PRIA || 'am_michael',
+  wanita: () => process.env.SUARA_KOKORO_WANITA || 'af_heart',
+  tua: () => process.env.SUARA_KOKORO_TUA || 'bm_george',
+}
+
+export type Penyedia = 'elevenlabs' | 'kokoro'
 
 type Bagian = { teks: string; suara: string; kata: number }
 
 /** Suara untuk tokoh pendamping, dari kostumnya (gaun = perempuan, uban = orang tua). */
-function suaraTokoh(n: NaskahCerita, id: string) {
+function suaraTokoh(n: NaskahCerita, id: string, penyedia: Penyedia) {
   const t = n.tokoh.find((x) => x.id === id)
   if (!t) return null
+  const SUARA = penyedia === 'kokoro' ? SUARA_KOKORO : SUARA_EL
   if (t.kostum.pakaian === 'gaun') return SUARA.wanita()
   if (t.kostum.uban) return SUARA.tua()
   return SUARA.pria()
 }
 
 /** Pecah narasi menjadi bagian per suara, per kata (jumlah kata tidak berubah). Null kalau tidak ada kutipan tokoh. */
-export function bagiSuara(n: NaskahCerita, narator: string): Bagian[] | null {
+export function bagiSuara(n: NaskahCerita, narator: string, penyedia: Penyedia = 'elevenlabs'): Bagian[] | null {
   const hasil: Bagian[] = []
   let adaTokoh = false
   for (const shot of n.shot) {
     const pembicara = shot.tokoh.find((t) => t.bicara && t.id !== 'kamu')
-    const suaraKutip = pembicara ? suaraTokoh(n, pembicara.id) : null
+    const suaraKutip = pembicara ? suaraTokoh(n, pembicara.id, penyedia) : null
     let dalamKutip = false
     for (const w of shot.narasi.split(/\s+/).filter(Boolean)) {
       const buka = /^["“]/.test(w)
@@ -89,8 +99,20 @@ export async function bacakan(suara: string, teks: string, polos: string, kontek
   return { ...j, model }
 }
 
+/** Satu bagian dibacakan: mp3 + waktu kata yang jumlahnya sama dengan kata bagian itu. */
+async function bacaBagian(penyedia: Penyedia, bagian: Bagian[], i: number, teksArah: string): Promise<{ mp3: Buffer; kata: Kata[] }> {
+  const b = bagian[i]
+  if (penyedia === 'kokoro') {
+    const { mp3, token } = await bacakanKokoro(b.suara, b.teks)
+    return { mp3, kata: kataNaskah(token, b.teks).kata }
+  }
+  // Konteks kalimat sebelum/sesudah supaya intonasi tiap bagian tetap menyambung.
+  const { audio_base64, alignment } = await bacakan(b.suara, teksArah, b.teks, { previous_text: bagian[i - 1]?.teks, next_text: bagian[i + 1]?.teks })
+  return { mp3: Buffer.from(audio_base64, 'base64'), kata: hurufKeKata(alignment) }
+}
+
 /** Buat semua bagian, sambung jadi satu mp3, dan kembalikan waktu kata gabungan. */
-export async function buatDuaSuara(bagian: Bagian[], file: string, arahan: string[] | null = null): Promise<Kata[]> {
+export async function buatDuaSuara(bagian: Bagian[], file: string, arahan: string[] | null = null, penyedia: Penyedia = 'elevenlabs'): Promise<Kata[]> {
   const RATE = 44100
   const jeda = Math.round(0.12 * RATE)
   const potongan: Float32Array[] = []
@@ -105,17 +127,15 @@ export async function buatDuaSuara(bagian: Bagian[], file: string, arahan: strin
   })
   for (let i = 0; i < bagian.length; i++) {
     const b = bagian[i]
-    // Konteks kalimat sebelum/sesudah supaya intonasi tiap bagian tetap menyambung.
-    const { audio_base64, alignment } = await bacakan(b.suara, teksArah[i], b.teks, { previous_text: bagian[i - 1]?.teks, next_text: bagian[i + 1]?.teks })
+    const { mp3, kata: kataBagian } = await bacaBagian(penyedia, bagian, i, teksArah[i])
     const sementara = `${file}.bagian${i}.mp3`
-    writeFileSync(sementara, Buffer.from(audio_base64, 'base64'))
+    writeFileSync(sementara, mp3)
     let pcm: Float32Array
     try {
       pcm = bacaStereo(sementara)[0]
     } finally {
       unlinkSync(sementara)
     }
-    const kataBagian = hurufKeKata(alignment)
     if (kataBagian.length !== b.kata) throw new Error(`jumlah kata bagian ${i} tidak cocok (${kataBagian.length} vs ${b.kata})`)
     const geser = posisi / RATE
     for (const k of kataBagian) kata.push({ kata: k.kata, mulai: k.mulai + geser, selesai: k.selesai + geser })

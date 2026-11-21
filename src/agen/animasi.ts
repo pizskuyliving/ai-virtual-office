@@ -1,6 +1,6 @@
 import { bundle } from '@remotion/bundler'
 import { renderMedia, renderStill, selectComposition } from '@remotion/renderer'
-import { copyFileSync, mkdirSync } from 'node:fs'
+import { copyFileSync, existsSync, mkdirSync, rmSync } from 'node:fs'
 import { dirname, join, resolve } from 'node:path'
 import type { Video } from '../db.ts'
 import { PENUTUP_DETIK, type Kata, type PropsShort } from '../../remotion/tipe.ts'
@@ -16,9 +16,18 @@ import type { PropsCerita } from '../../remotion/cerita/Cerita.tsx'
 // Bundling (webpack) berat di RAM dan waktu, jadi cukup sekali per proses.
 // Ubah file di remotion/? Restart server supaya bundle dibuat ulang.
 let bundleSiap: Promise<string> | undefined
-const ambilBundle = () =>
+async function ambilBundle() {
+  // Bundle ada di /tmp dan bisa hilang saat proses masih jalan (pembersihan /tmp 21 Nov 2026 membuat VID-74 dan
+  // VID-75 gagal render). Bundle yang hilang atau gagal dibuat dibuang, lalu dibuat ulang.
+  if (bundleSiap) {
+    const lama = await bundleSiap.catch(() => null)
+    if (lama && existsSync(join(lama, 'index.html'))) return lama
+    bundleSiap = undefined
+    if (lama) rmSync(lama, { recursive: true, force: true })
+  }
   // Musik dan efek suara harus sudah ada sebelum bundle, karena isi public disalin saat bundling.
-  (bundleSiap ??= (siapkanAudio(), bundle({ entryPoint: resolve('remotion/index.ts'), publicDir: resolve('remotion/public') })))
+  return (bundleSiap ??= (siapkanAudio(), bundle({ entryPoint: resolve('remotion/index.ts'), publicDir: resolve('remotion/public') })))
+}
 
 export async function agenAnimasi(v: Video) {
   const kata: Kata[] = JSON.parse(v.kata!)
