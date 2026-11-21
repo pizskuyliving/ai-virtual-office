@@ -21,8 +21,13 @@ export const naratorKokoro = () => process.env.SUARA_KOKORO_NARATOR || 'am_fenri
 
 const RATE = 44100
 
-/** Jeda (detik) sesudah potongan, menurut tanda baca terakhirnya. Diukur dari narasi ElevenLabs lama (median jeda kalimat 0,4-0,55 detik). */
-export const JEDA = { titik: 0.38, tanya: 0.45, seru: 0.4, elipsis: 0.55, titikDua: 0.28, gantiSuara: 0.15, polos: 0.1, tambahShot: 0.12, dramatis: 0.3 }
+/**
+ * Jeda (detik) yang disisipkan sesudah potongan, menurut tanda baca terakhirnya. Jeda yang terdengar sekitar 0,2 detik
+ * lebih panjang (sisa napas di ujung kata + margin potong). Target: jeda kalimat terdengar 0,4-0,55 detik seperti
+ * narasi ElevenLabs lama. Setelan pertama (titik 0,38) terdengar 0,55-0,75 detik di VID-77: 22 jeda di atas 0,6 detik
+ * dibanding 5 di video ElevenLabs.
+ */
+export const JEDA = { titik: 0.24, tanya: 0.32, seru: 0.28, elipsis: 0.42, titikDua: 0.18, gantiSuara: 0.1, polos: 0.06, tambahShot: 0.08, dramatis: 0.22 }
 
 /** Tempo per bagian cerita, dikalikan KOKORO_KECEPATAN. Keputusan dan twist sengaja lebih pelan supaya terasa tegang. */
 export const TEMPO: Record<string, number> = { hook: 1, cerita: 0.97, keputusan: 0.92, jawaban: 0.97, twist: 0.94 }
