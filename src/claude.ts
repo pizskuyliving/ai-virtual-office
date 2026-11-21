@@ -119,12 +119,23 @@ async function lewatCliSekali(t: Tanya<z.ZodType>, skema: Record<string, unknown
     p.stdout.on('data', (d) => (out += d))
     p.stderr.on('data', (d) => (err += d))
     p.on('error', gagal)
-    p.on('close', (kode, sinyal) => (kode === 0 ? selesai(out) : gagal(new Error(`claude keluar dengan kode ${kode ?? sinyal}: ${err.slice(0, 500)}`))))
+    // Pesan error claude -p (mis. limit habis, login kedaluwarsa) sering ada di stdout sebagai JSON, bukan di stderr.
+    p.on('close', (kode, sinyal) => (kode === 0 ? selesai(out) : gagal(new Error(`claude keluar dengan kode ${kode ?? sinyal}: ${(err.trim() || alasanKeluar(out)).slice(0, 500)}`))))
     p.stdin.end(pesan)
   }).finally(() => rmSync(folder, { recursive: true, force: true }))
   const hasil = JSON.parse(keluaran)
   if (hasil.is_error) throw new Error(`claude -p gagal: ${String(hasil.result).slice(0, 500)}`)
   return hasil.structured_output ?? ambilJson(hasil.result)
+}
+
+/** Alasan gagal dari stdout claude -p: kolom result di JSON-nya, atau teks mentahnya. */
+function alasanKeluar(out: string): string {
+  try {
+    const j = JSON.parse(out) as { result?: unknown; subtype?: unknown }
+    return String(j.result ?? j.subtype ?? out).trim() || '(tanpa pesan)'
+  } catch {
+    return out.trim().slice(-500) || '(tanpa pesan)'
+  }
 }
 
 /** Output terstruktur API tidak menerima batas panjang dan batas angka; zod tetap memeriksanya setelah jawaban datang. */
