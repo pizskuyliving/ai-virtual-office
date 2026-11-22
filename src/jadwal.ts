@@ -82,6 +82,16 @@ export function ubahJadwal(nama: string, ubah: z.infer<typeof UbahJadwal>) {
   return daftarJadwal()
 }
 
+/**
+ * Pola tiap topik cari-topik otomatis, diundi di sini (model bahasa tidak bisa mengundi dengan adil).
+ * Simulasi keadaan ("you do X for N days") paling disukai penonton sejak VID-78 (22 Nov 2026), jadi sebagian besar
+ * topik simulasi dan sisanya topik lain secara acak supaya channel tidak monoton. POLA_SIMULASI = peluang (0-1).
+ */
+function undiPola(jumlah: number) {
+  const peluang = Math.min(1, Math.max(0, Number(process.env.POLA_SIMULASI ?? 0.75)))
+  return Array.from({ length: Math.max(1, jumlah) }, (_, i) => `topik ${i + 1} ${Math.random() < peluang ? 'SIMULASI' : 'BEBAS'}`).join(', ')
+}
+
 export function jalankanJadwal(nama: string, oleh: 'jadwal' | 'manual') {
   if (!(nama in TUGAS)) throw new Error('jadwal tidak dikenal')
   const n = nama
@@ -108,7 +118,9 @@ export function jalankanJadwal(nama: string, oleh: 'jadwal' | 'manual') {
   berjalan.add(n)
   db.prepare('UPDATE jadwal SET terakhir = ?, hasil = ? WHERE nama = ?').run(`${tanggal} ${jam}`, 'berjalan', n)
   catat(null, 'manajer', `${namaLog(t)} mulai (${oleh === 'jadwal' ? 'terjadwal' : 'dijalankan Bos'})`)
-  const p = spawn('bash', ['deploy/jadwal.sh', t.manajer ?? n], { env: { ...process.env, JUMLAH_TOPIK: String(b.jumlah), FORMAT_VIDEO: t.format ?? '' }, stdio: 'ignore' })
+  const pola = t.format ? undiPola(b.jumlah) : ''
+  if (pola) catat(null, 'manajer', `${namaLog(t)}: pola topik diundi: ${pola}`)
+  const p = spawn('bash', ['deploy/jadwal.sh', t.manajer ?? n], { env: { ...process.env, JUMLAH_TOPIK: String(b.jumlah), FORMAT_VIDEO: t.format ?? '', POLA_TOPIK: pola }, stdio: 'ignore' })
   const selesai = (ok: boolean, ket: string) => {
     berjalan.delete(n)
     db.prepare('UPDATE jadwal SET hasil = ? WHERE nama = ?').run(ok ? 'selesai' : `gagal: ${ket}`, n)

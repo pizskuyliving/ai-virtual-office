@@ -13,5 +13,5 @@ SETTINGS=()
 [ -f /etc/claude-code/managed-settings.json ] || SETTINGS=(--settings "$APP/kantor/satpam.settings.json")
 {
   echo "=== $(date '+%F %T') $MANAJER ${FORMAT_VIDEO:-}"
-  claude -p --permission-mode dontAsk --allowedTools WebSearch WebFetch ${CLAUDE_CLI_MODEL:+--model "$CLAUDE_CLI_MODEL"} "${SETTINGS[@]}" < <(sed -e "s/{{JUMLAH}}/${JUMLAH_TOPIK:-2}/g" -e "s/{{FORMAT}}/${FORMAT_VIDEO:-cerita}/g" "$APP/kantor/jadwal/$MANAJER.md")
+  claude -p --permission-mode dontAsk --allowedTools WebSearch WebFetch ${CLAUDE_CLI_MODEL:+--model "$CLAUDE_CLI_MODEL"} "${SETTINGS[@]}" < <(sed -e "s/{{JUMLAH}}/${JUMLAH_TOPIK:-2}/g" -e "s/{{FORMAT}}/${FORMAT_VIDEO:-cerita}/g" -e "s/{{POLA}}/${POLA_TOPIK:-semua topik SIMULASI}/g" "$APP/kantor/jadwal/$MANAJER.md")
 } >> "$APP/kantor/laporan/log-$MANAJER.txt" 2>&1

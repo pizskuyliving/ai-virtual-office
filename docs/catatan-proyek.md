@@ -81,7 +81,7 @@ Aturan wajib dan susunan kode ada di `CLAUDE.md`; file ini melengkapinya. Dituli
 - Tombol "Tarik & buat ulang" untuk video terjadwal tidak memakai jatah ide.
 
 ## Status terakhir (21 Nov 2026 malam)
-- 22 Nov: VID-78 "You eat a bag of carrots daily for a month" (simulasi keadaan, HUD hari berjalan, perubahan tubuh terlihat) mendapat 1.000+ views dalam sehari, video lain puluhan. Pola "simulasi" ditambahkan ke prompt naskah (`naskah-cerita.ts`) dan riset terjadwal (`kantor/jadwal/riset.md`, `kantor/riset/CLAUDE.md`), sekitar separuh topik.
+- 22 Nov: VID-78 "You eat a bag of carrots daily for a month" (simulasi keadaan, HUD hari berjalan, perubahan tubuh terlihat) mendapat 1.000+ views dalam sehari, video lain puluhan. Pola "simulasi" ditambahkan ke prompt naskah (`naskah-cerita.ts`) dan riset terjadwal (`kantor/jadwal/riset.md`, `kantor/riset/CLAUDE.md`), diundi per topik di `src/jadwal.ts` (`POLA_SIMULASI`, bawaan 0.75: sekitar 3 dari 4 topik simulasi, sisanya bebas acak).
 - Server di `6f16525` setelah `sudo office-update` (cek: `sudo git -C /opt/ai-virtual-office log -1 --oneline`). Akun Claude di server: Bytex Studio Lab.
 - Narasi: Kokoro `am_fenrir` per kalimat. Video uji kedua (lift jatuh, Chicago 2018) sudah setara ElevenLabs dalam tempo dan porsi bicara; jeda kalimat masih 0,55-0,75 s, lalu dipersingkat di `6f16525` (belum diukur ulang).
 - Cara mengukur: unduh video dari Meja Bos, bandingkan dengan video ElevenLabs lama (porsi bicara, jumlah jeda di atas 0,35 dan 0,6 detik, loudness). Target: porsi bicara sekitar 47%, jeda kalimat 0,4-0,55 s, sekitar 5 jeda di atas 0,6 s per video 65 detik.
